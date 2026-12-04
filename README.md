@@ -19,6 +19,7 @@ Câu trả lời chỉ sử dụng các chỉ số liên quan đến câu hỏi.
 
 - Dashboard sử dụng CSS **Volt Free**, được lưu tại `static/vendor/volt/` cùng giấy phép và thông tin nguồn.
 - Menu dọc theo phong cách **Tabler**, mặc định thu gọn; nút **☰** bên trái mở menu trên cả máy tính và điện thoại và ẩn khi menu đang mở. Đóng bằng nút X hoặc Esc để hiện lại nút ☰; trên điện thoại có thêm vùng nền để bấm đóng menu.
+- [PR #7](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/7) thêm thanh vào nhanh **Không khí / Bản đồ / Báo cáo / Xanh Non** trên nội dung. Đổi mục vẫn giữ địa điểm; dùng Tab và Enter để chọn. Mở chat thì focus ô nhập, Esc đóng và trả focus về nút vừa bấm. Trên màn hình nhỏ các nút chia hai cột, cao tối thiểu 44 px; thanh này được ẩn khi in báo cáo.
 - **Tổng quan** chỉ hiển thị khu vực đang giám sát, các chỉ số và bản đồ. Menu mở từng màn hình chức năng riêng; đường dẫn như `#trends`, `#insights`, `#reports` hỗ trợ tải lại và nút Quay lại/Tiến của trình duyệt. Địa điểm đang chọn được dùng chung giữa các màn hình.
 - Thanh tìm kiếm trên đầu trang hỗ trợ tên địa điểm có hoặc không dấu và các mục chức năng; có thể chọn bằng chuột hoặc phím mũi tên/Enter.
 - Nút **Lấy vị trí hiện tại** cạnh danh sách xin quyền vị trí của trình duyệt, tìm địa điểm có tọa độ tham chiếu gần nhất trong danh sách và tự chọn để cập nhật dashboard. Hiển thị khoảng cách ước tính theo đường thẳng; tọa độ thiết bị chỉ được đối chiếu trong trình duyệt, không gửi lên máy chủ hay lưu lại. Cần HTTPS hoặc localhost; nếu từ chối quyền hoặc định vị lỗi vẫn có thể chọn thủ công.
@@ -89,6 +90,18 @@ Lần đầu tiên backend phải tải file dữ liệu tiếng ồn `Vietnam.z
 Sau đó file được giữ ở `.runtime/noise-vietnam.zip`, dùng chung cho các địa điểm và làm mới sau 24 giờ; khi tải lại thất bại, ứng dụng tiếp tục dùng file đã có.
 Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án ở lần dự đoán đầu tiên; chỉ dùng file mô hình từ nguồn tin cậy.
 
+## Kiểm tra Flask và SQL
+
+Health API được bổ sung ở [PR #6](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/6). Sau khi hợp nhất PR này, có thể kiểm tra backend bằng:
+
+```powershell
+curl.exe -i http://127.0.0.1:5000/api/health
+```
+
+HTTP 200 với `{"Flask":"ok","Database":"ok"}` nghĩa là Flask nhận được yêu cầu và SQL trả đúng kết quả `SELECT 1`. Lỗi kết nối, query, đóng kết nối hoặc kết quả bất thường trả HTTP 503 với `Database` là `unavailable`.
+
+Endpoint chỉ đọc, không tạo snapshot hay sửa schema, không gọi Open-Meteo/NoiseCapture. Nó cũng không kiểm tra mô hình chatbot hoặc dữ liệu nghiệp vụ. Kết quả test bằng SQL mock không thay cho việc thử kết nối SQL Server thật trên máy triển khai.
+
 ## Cấu hình
 
 Đặt bằng biến môi trường, không cần sửa code:
@@ -99,6 +112,7 @@ Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án 
 | `DB_NAME` | `GiamsatMT` | Tên database |
 | `DB_USER` / `DB_PASSWORD` | để trống | Để trống = dùng Windows Authentication |
 | `DB_DRIVER` | `ODBC Driver 17 for SQL Server` | Tên ODBC driver |
+| `DB_CONNECT_TIMEOUT` | `5` | Giới hạn đăng nhập SQL theo giây, tối thiểu 1; health API dùng cùng giá trị cho query timeout sau khi hợp nhất PR #6 |
 | `NOISE_RADIUS_KM` | `2` | Bán kính lấy dữ liệu tiếng ồn quanh tọa độ tiếng ồn của địa điểm đang chọn |
 | `CHATBOT_MODEL_DIR` | `models/xanhnon-qwen2.5-0.5b-vietnamese` | Thư mục mô hình Xanh Non; mặc định tính từ thư mục dự án |
 | `CHATBOT_CPU_THREADS` | `4` | Số luồng CPU chạy chatbot (giới hạn 1–8) |
@@ -115,6 +129,7 @@ Ví dụ (PowerShell): `$env:DB_SERVER = ".\SQLEXPRESS"; python app.py`
 
 | Trên giao diện | Endpoint |
 |---|---|
+| Kiểm tra Flask và SQL (PR #6) | `GET /api/health` |
 | Danh sách địa điểm | `GET /api/diadiem` |
 | Thẻ AQI, PM2.5, PM10, nhiệt độ, độ ẩm, tiếng ồn, tư vấn và dự đoán Random Forest | `GET /api/capnhat` |
 | Biểu đồ xu hướng PM2.5 | `GET /api/dulieu/lichsu?limit=12` |
@@ -222,6 +237,17 @@ Phản hồi JSON có `reply` và `truncated` (phản hồi chưa kết thúc t�
 
 Ngữ cảnh chatbot lấy từ kết quả `/api/capnhat` gần nhất của server cho địa điểm đang chọn, gồm thời gian và số đo. Phân loại AQI trong ngữ cảnh được tính từ giá trị US AQI hiện có; không suy ra AQI từ PM2.5 hoặc dùng nhãn phân tích đã lưu. Nếu chưa cập nhật dữ liệu, chatbot nhận thông tin rằng chưa có số đo. Mô hình có thể trả lời sai ở các câu hỏi mở; cần đối chiếu số liệu thực tế khi dùng câu trả lời. Khi một câu hỏi đang được xử lý, yêu cầu khác nhận HTTP 429; dữ liệu đầu vào sai nhận 400 và thiếu mô hình/thư viện nhận 503.
 
+[PR #8](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/8) tách thời gian từng nguồn khỏi giờ cập nhật dashboard:
+
+| Trường trong snapshot | Ý nghĩa |
+|---|---|
+| `ThoiGian` | Giờ cập nhật snapshot, không thay cho giờ của từng nguồn |
+| `DuLieu.ThoiGianNguonKhongKhi` | Giờ nguồn của số liệu không khí |
+| `DuLieu.ThoiGianNguonThoiTiet` | Giờ nguồn của nhiệt độ và độ ẩm |
+| `DuLieu.TiengOn_ChiTiet.DoGanNhat` | Lần đo gần nhất trong nguồn NoiseCapture, có thể là dữ liệu lịch sử |
+
+Thời gian chỉ đi kèm chỉ số có dữ liệu hợp lệ và liên quan câu hỏi. Giữ giờ và offset của nguồn; timestamp thiếu hoặc sai định dạng được bỏ qua, không lấy giờ refresh điền vào. Thêm metadata này không tự làm dữ liệu cũ thành số đo hiện tại.
+
 Kiểm tra phản hồi trực tiếp, JSON, xử lý bận và hủy khi mất kết nối: `.\.venv\Scripts\python.exe -m unittest discover -s tests`.
 
 Cách chạy dựa trên tài liệu Qwen về [llama.cpp và chuyển đổi GGUF](https://qwen.readthedocs.io/en/v2.5/run_locally/llama.cpp.html), [Transformers](https://qwen.readthedocs.io/en/v2.5/inference/chat.html), và [binary chính thức llama.cpp b11471](https://github.com/ggml-org/llama.cpp/releases/tag/b11471).
@@ -245,6 +271,16 @@ Chạy kiểm thử Python và kiểm tra phép nội suy/thang màu JavaScript:
 node tests/test_air_overlay.cjs
 ```
 
+Sau khi hợp nhất các PR liên quan, có thể chạy riêng phần health và thời gian nguồn:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_health.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_source_times.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_forecast_scope.py -v
+```
+
+Các bài này dùng kết nối SQL hoặc nguồn dự báo giả lập theo tình huống cần kiểm tra; test dự báo cố định giờ để không phụ thuộc ngày chạy. Chúng chưa kiểm tra SQL Server thật hoặc chất lượng câu trả lời từ model thật.
+
 Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu cố định nằm trong `tests/fixtures/`. Để chạy, cần ứng dụng tại `http://127.0.0.1:5000`, Microsoft Edge và thư viện tùy chọn:
 
 ```powershell
@@ -256,6 +292,14 @@ Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu
 ```
 
 Có thể đặt `TEST_BASE_URL` để dùng địa chỉ khác. Kết quả ảnh được ghi vào `.runtime/test-results/`; import các kịch bản không tự mở trình duyệt. Hai kiểm thử bản đồ dùng nền và API AQI thật, thay phản hồi chỉ số/báo cáo để không tạo thêm bản ghi giám sát. Kiểm thử địa điểm đọc dữ liệu và báo cáo đã lưu, sau đó giả lập phản hồi đến muộn và hội thoại để kiểm tra cách tách ngữ cảnh; cần có báo cáo TP.HCM đã lưu để kiểm tra xuất CSV.
+
+Riêng bài kiểm tra thanh vào nhanh trong PR #7 tự mở server tĩnh và giả lập API, không cần Flask, SQL hay model đang chạy:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_shortcuts.py
+```
+
+Bài này dùng Microsoft Edge để kiểm tra ở 1280 px, 390 px và 320 px: đổi mục, giữ địa điểm, bàn phím, đóng/mở chat, Quay lại/Tiến, tải lại và chế độ in. Kết quả nằm ở `.runtime/test-results/shortcuts-check.json`; đây không phải kiểm tra dữ liệu live.
 
 Chi tiết kết quả lần chạy gần nhất nằm trong `TEST_REPORT.md`.
 
