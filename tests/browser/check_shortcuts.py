@@ -30,7 +30,7 @@ def run():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="msedge", headless=True)
             try:
-                for width in (1280, 390):
+                for width in (1280, 390, 320):
                     context = browser.new_context(viewport={"width": width, "height": 900})
                     calls, errors = [], []
 
@@ -43,7 +43,7 @@ def run():
                         elif parsed.path == "/api/capnhat":
                             data = {"DiaDiem": by_id[identifier], "DuLieu": {"US_AQI": 45}}
                         elif parsed.path == "/api/bando/khongkhi":
-                            data = json.loads((ROOT / "tests/fixtures/aqi-hanoi.json").read_text(encoding="utf-8"))
+                            data = json.loads((ROOT / f"tests/fixtures/aqi-{identifier}.json").read_text(encoding="utf-8"))
                         elif parsed.path == "/api/chat/status":
                             data = {"state": "cold"}
                         else:
@@ -77,9 +77,33 @@ def run():
                     expect(chat_button).to_be_focused()
                     expect(chat_button).to_have_attribute("aria-expanded", "false")
                     expect(page.locator("body")).to_have_attribute("data-dashboard-view", "reports")
+                    page.go_back()
+                    expect(page.locator("body")).to_have_attribute("data-dashboard-view", "environmentMap")
+                    page.go_forward()
+                    expect(page.locator("body")).to_have_attribute("data-dashboard-view", "reports")
+                    air_link = nav.get_by_role("link", name="Không khí", exact=True)
+                    air_link.focus()
+                    air_link.press("Enter")
+                    expect(page.locator("body")).to_have_attribute("data-dashboard-view", "air")
+                    expect(page.locator("#mainContent")).to_be_focused()
+                    page.reload(wait_until="domcontentloaded")
+                    expect(page.locator("body")).to_have_attribute("data-dashboard-view", "air")
+                    expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
+                    expect(page.locator("#locationSelect")).to_have_value("tphcm")
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    for control in nav.locator("a, button").all():
+                        box = control.bounding_box()
+                        assert box and box["height"] >= 44, box
+                        assert box["x"] >= 0 and box["x"] + box["width"] <= width + 1, box
+                    page.emulate_media(media="print")
+                    expect(nav).to_be_hidden()
+                    page.emulate_media(media="screen")
+                    expect(nav).to_be_visible()
                     assert not errors, errors
                     assert all(method == "GET" for _, method in calls), calls
-                    results.append({"width": width, "routes": 3, "chat": True, "location_preserved": True})
+                    results.append({"width": width, "routes": 3, "chat": True,
+                                    "location_preserved": True, "keyboard": True,
+                                    "history_reload": True, "print": True, "no_overflow": True})
                     context.close()
             finally:
                 browser.close()
