@@ -59,7 +59,7 @@ def run():
                     page.locator("#locationSelect").select_option("tphcm")
                     expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
                     nav = page.get_by_role("navigation", name="Điều hướng nhanh", exact=True)
-                    for name, view in (("Không khí", "air"), ("Bản đồ", "environmentMap")):
+                    for name, view in (("Không khí", "air"), ("Bản đồ", "environmentMap"), ("Báo cáo", "reports")):
                         nav.get_by_role("link", name=name, exact=True).click()
                         expect(page.locator("body")).to_have_attribute("data-dashboard-view", view)
                         expect(page.locator(f"#{view}")).to_be_visible()
@@ -69,7 +69,7 @@ def run():
                         expect(page.locator("#locationSelect")).to_have_value("tphcm")
                     assert not errors, errors
                     assert all(method == "GET" for _, method in calls), calls
-                    results.append({"width": width, "routes": 2, "location_preserved": True})
+                    results.append({"width": width, "routes": 3, "location_preserved": True})
                     context.close()
             finally:
                 browser.close()
