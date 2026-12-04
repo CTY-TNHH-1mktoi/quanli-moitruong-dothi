@@ -16,21 +16,27 @@ class AirForecastScopeTests(unittest.TestCase):
     snapshot = {"DiaDiem": get_location("hanoi"),
                 "DuLieu": {"US_AQI": 42, "NhietDo": 24.8, "DoAm": 95}}
 
+    def setUp(self):
+        provider = patch.object(chatbot, "get_air_data", side_effect=air.AirDataUnavailable())
+        self.fetch = provider.start()
+        self.addCleanup(provider.stop)
+        clock = patch.object(air, "local_now", return_value=datetime(2026, 10, 28, 10, tzinfo=air.VN_TIME))
+        clock.start()
+        self.addCleanup(clock.stop)
+
     def test_future_air_phrasings_stay_on_topic_without_using_current_numbers(self):
         cases = [("mai không khí thế nào", "ngày mai"),
                  ("AQI mai bao nhiêu?", "ngày mai"),
                  ("Sáng mai bụi mịn có cao không?", "sáng mai"),
                  ("Không khí ngày kia tốt hơn không?", "ngày kia"),
                  ("Tối nay AQI thế nào?", "tối nay"),
-                 ("Dự báo AQI tuần tới chi tiết", "tuần tới"),
-                 ("Tháng tới không khí ra sao?", "tháng tới"),
                  ("Một giờ nữa có nên đi dạo không?", "một giờ nữa"),
                  ("Mai có nên chạy bộ không?", "ngày mai")]
         with patch.object(chatbot, "_load_runtime", side_effect=AssertionError("No forecast to generate")):
             for question, period in cases:
                 with self.subTest(question=question):
                     reply = chatbot.generate_reply(question, [], self.snapshot)["reply"]
-                    self.assertIn("chưa có dự báo chất lượng không khí", reply)
+                    self.assertIn("chưa lấy được dự báo không khí", reply)
                     self.assertIn(period, reply)
                     self.assertIn("Hà Nội", reply)
                     for unrelated in ["mưa", "42", "24.8", "95", "truy cập", "cập nhật bảng"]:
@@ -38,6 +44,14 @@ class AirForecastScopeTests(unittest.TestCase):
                     self.assertLess(len(reply.split()), 40)
                     self.assertEqual(chatbot._requested_fields(question), ())
                     self.assertIsNone(chatbot._grounded_reply(question, [], self.snapshot))
+
+    def test_questions_beyond_forecast_window_do_not_fetch_data(self):
+        for question in ("Dự báo AQI tuần tới chi tiết", "Tháng tới không khí ra sao?"):
+            with self.subTest(question=question):
+                reply = chatbot.generate_reply(question, [], self.snapshot)["reply"]
+                self.assertIn("5 ngày tới", reply)
+                self.assertNotIn("42", reply)
+        self.fetch.assert_not_called()
 
     def test_temporal_followups_inherit_only_the_latest_user_topic(self):
         history = [{"role": "user", "content": "AQI hiện tại thế nào?"},
@@ -78,7 +92,7 @@ class AirForecastScopeTests(unittest.TestCase):
 
     def test_forecast_does_not_relabel_another_city_as_selected_place(self):
         reply = chatbot.generate_reply("Mai không khí ở Đà Nẵng thế nào?", [], self.snapshot)["reply"]
-        self.assertIn("chưa có dự báo", reply)
+        self.assertIn("chưa lấy được dự báo", reply)
         self.assertNotIn("Hà Nội", reply)
         history = [{"role": "user", "content": "AQI Đà Nẵng bao nhiêu?"},
                    {"role": "assistant", "content": "Chưa có số liệu."}]
@@ -97,7 +111,7 @@ class AirForecastScopeTests(unittest.TestCase):
         self.assertEqual(streamed.status_code, 200)
         events = [json.loads(line[6:]) for line in streamed.get_data(as_text=True).splitlines()
                   if line.startswith("data: ")]
-        self.assertIn("chưa có dự báo chất lượng không khí ngày mai ở Hà Nội", complete.get_json()["reply"])
+        self.assertIn("chưa lấy được dự báo không khí ngày mai ở Hà Nội", complete.get_json()["reply"])
         self.assertEqual("".join(event["text"] for event in events if event["type"] == "delta"), complete.get_json()["reply"])
         self.assertEqual(events[-1], {"type": "done", **complete.get_json()})
 
