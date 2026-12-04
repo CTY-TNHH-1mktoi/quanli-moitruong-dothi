@@ -70,6 +70,39 @@ class SourceTimeTests(unittest.TestCase):
         self.assertIn("Độ ẩm: chưa có dữ liệu", text)
         self.assertNotIn("Thời gian dữ liệu thời tiết từ nguồn", text)
 
+    def test_noise_keeps_its_historical_measurement_time(self):
+        text = _dashboard_context(self.snapshot(TiengOn=60,
+                                                TiengOn_ChiTiet={"DoGanNhat": "2025-01-02T10:00:00Z"}), ("TiengOn",))
+        self.assertIn("Thời gian đo gần nhất trong nguồn NoiseCapture: 2025-01-02T10:00:00Z", text)
+        self.assertIn("không phải đo trực tiếp", text)
+        self.assertIn("không phải giờ vừa cập nhật", text)
+        self.assertNotIn("Thời gian dữ liệu không khí", text)
+
+    def test_missing_noise_reading_does_not_gain_a_measurement_time(self):
+        text = _dashboard_context(self.snapshot(TiengOn=None,
+                                                TiengOn_ChiTiet={"DoGanNhat": "2025-01-02T10:00:00Z"}), ("TiengOn",))
+        self.assertNotIn("2025-01-02", text)
+        self.assertNotIn("Thời gian đo gần nhất", text)
+
+    def test_unrelated_question_does_not_add_noise_metadata(self):
+        text = _dashboard_context(self.snapshot(TiengOn=60,
+                                                TiengOn_ChiTiet={"DoGanNhat": "2025-01-02T10:00:00Z"}), ("NhietDo",))
+        self.assertNotIn("NoiseCapture", text)
+        self.assertNotIn("2025-01-02", text)
+
+    def test_non_object_noise_metadata_is_ignored(self):
+        for detail in (None, [], "2025-01-02T10:00:00Z", 5):
+            with self.subTest(detail=detail):
+                text = _dashboard_context(self.snapshot(TiengOn=60, TiengOn_ChiTiet=detail), ("TiengOn",))
+                self.assertIn("không phải đo trực tiếp", text)
+                self.assertNotIn("Thời gian đo gần nhất", text)
+
+    def test_refresh_time_is_never_used_as_a_missing_source_time(self):
+        text = _dashboard_context(self.snapshot(TiengOn=60, TiengOn_ChiTiet={"DoGanNhat": None}))
+        self.assertIn("Cập nhật 2026-12-04 11:30", text)
+        self.assertNotIn("Thời gian dữ liệu", text)
+        self.assertNotIn("Thời gian đo gần nhất", text)
+
 
 if __name__ == "__main__":
     unittest.main()

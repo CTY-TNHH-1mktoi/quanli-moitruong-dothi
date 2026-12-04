@@ -356,6 +356,11 @@ def _dashboard_context(snapshot, selected_fields=None):
         prompt += f"Open-Meteo theo tọa độ tham chiếu {location['Ten']}.\n"
     if (selected_fields is None or "TiengOn" in selected_fields) and _reading(readings.get("TiengOn")) is not None:
         prompt += f"Tiếng ồn: tổng hợp quanh {location['TenKhuVucTiengOn']} (NoiseCapture), không phải đo trực tiếp.\n"
+        noise_detail = readings.get("TiengOn_ChiTiet")
+        noise_time = _source_timestamp(noise_detail.get("DoGanNhat")) if isinstance(noise_detail, dict) else None
+        if noise_time:
+            prompt += f"Thời gian đo gần nhất trong nguồn NoiseCapture: {noise_time}.\n"
+            prompt += "Đây là thời gian đo trong nguồn, không phải giờ vừa cập nhật bảng giám sát.\n"
     if selected_fields is not None and "US_AQI" not in selected_fields:
         return prompt
     aqi = _reading(readings.get("US_AQI"))
