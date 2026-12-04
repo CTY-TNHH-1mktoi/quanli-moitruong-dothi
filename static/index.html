@@ -80,6 +80,12 @@
   </header>
 
   <main class="container dashboard-content" id="mainContent" aria-busy="true" tabindex="-1">
+    <nav class="map-actions dashboard-shortcuts" aria-label="Điều hướng nhanh">
+      <a class="map-button" href="#air" data-section-shortcut><span>Không khí</span></a>
+      <a class="map-button" href="#environmentMap" data-section-shortcut><span>Bản đồ</span></a>
+      <a class="map-button" href="#reports" data-section-shortcut><span>Báo cáo</span></a>
+      <button class="map-button" type="button" data-open-chat aria-controls="chat" aria-expanded="false">Xanh Non</button>
+    </nav>
     <div id="dashboardViewContext" class="dashboard-view-context" hidden>
       <span><svg class="ui-icon" aria-hidden="true"><use href="#icon-pin"/></svg><strong id="dashboardViewLocation">Hà Nội</strong></span>
       <a href="#overview" id="backToOverview"><svg class="ui-icon" aria-hidden="true"><use href="#icon-arrow"/></svg>Về tổng quan</a>
