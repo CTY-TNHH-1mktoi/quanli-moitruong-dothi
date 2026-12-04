@@ -51,6 +51,40 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(response.get_json(), {"Flask": "ok", "Database": "unavailable"})
         self.assertNotIn("private", response.get_data(as_text=True))
 
+    def test_query_failure_still_closes_connection(self):
+        conn = MagicMock()
+        conn.cursor.return_value.execute.side_effect = pyodbc.Error("private SQL details")
+        with patch.object(backend, "get_conn", return_value=conn):
+            response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("private", response.get_data(as_text=True))
+        conn.close.assert_called_once()
+
+    def test_close_failure_returns_unavailable(self):
+        conn = MagicMock()
+        conn.cursor.return_value.execute.return_value.fetchone.return_value = (1,)
+        conn.close.side_effect = pyodbc.Error("private cleanup details")
+        with patch.object(backend, "get_conn", return_value=conn):
+            response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["Database"], "unavailable")
+        conn.close.assert_called_once()
+
+    def test_head_probes_database_without_returning_a_body(self):
+        conn = MagicMock()
+        conn.cursor.return_value.execute.return_value.fetchone.return_value = (1,)
+        with patch.object(backend, "get_conn", return_value=conn):
+            response = self.client.head("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, b"")
+        conn.close.assert_called_once()
+
+    def test_post_is_rejected_without_opening_a_connection(self):
+        with patch.object(backend, "get_conn") as connect:
+            response = self.client.post("/api/health")
+        self.assertEqual(response.status_code, 405)
+        connect.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
