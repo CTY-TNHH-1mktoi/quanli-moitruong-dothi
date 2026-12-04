@@ -67,9 +67,19 @@ def run():
                         expect(nav.locator(f'[href="#{view}"]')).to_have_attribute("aria-current", "page")
                         expect(page.locator("#mainContent")).to_be_focused()
                         expect(page.locator("#locationSelect")).to_have_value("tphcm")
+                    chat_button = nav.get_by_role("button", name="Xanh Non", exact=True)
+                    chat_button.click()
+                    expect(page.locator("#chat")).to_be_visible()
+                    expect(page.locator("#chatInput")).to_be_focused()
+                    expect(chat_button).to_have_attribute("aria-expanded", "true")
+                    page.locator("#chatInput").press("Escape")
+                    expect(page.locator("#chat")).to_be_hidden()
+                    expect(chat_button).to_be_focused()
+                    expect(chat_button).to_have_attribute("aria-expanded", "false")
+                    expect(page.locator("body")).to_have_attribute("data-dashboard-view", "reports")
                     assert not errors, errors
                     assert all(method == "GET" for _, method in calls), calls
-                    results.append({"width": width, "routes": 3, "location_preserved": True})
+                    results.append({"width": width, "routes": 3, "chat": True, "location_preserved": True})
                     context.close()
             finally:
                 browser.close()
