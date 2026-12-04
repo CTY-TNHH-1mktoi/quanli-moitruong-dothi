@@ -51,6 +51,7 @@ DB_NAME = os.getenv("DB_NAME", "GiamsatMT")
 DB_USER = os.getenv("DB_USER", "")          # để trống = dùng Windows Authentication
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_DRIVER = os.getenv("DB_DRIVER", "ODBC Driver 17 for SQL Server")
+DB_CONNECT_TIMEOUT = max(1, int(os.getenv("DB_CONNECT_TIMEOUT", "5")))
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -86,7 +87,7 @@ def get_conn():
         parts += [f"UID={DB_USER}", f"PWD={DB_PASSWORD}"]
     else:
         parts.append("Trusted_Connection=yes")
-    return pyodbc.connect(";".join(parts))
+    return pyodbc.connect(";".join(parts), timeout=DB_CONNECT_TIMEOUT)
 
 
 def rows_to_dicts(cursor):

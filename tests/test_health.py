@@ -12,6 +12,12 @@ class HealthTests(unittest.TestCase):
     def setUp(self):
         self.client = backend.app.test_client()
 
+    def test_database_login_has_a_finite_timeout(self):
+        with patch.object(backend.pyodbc, "connect") as connect, \
+                patch.object(backend, "DB_CONNECT_TIMEOUT", 3):
+            backend.get_conn()
+        self.assertEqual(connect.call_args.kwargs["timeout"], 3)
+
     def test_ready_database_returns_200_and_closes_connection(self):
         conn = MagicMock()
         conn.cursor.return_value.execute.return_value.fetchone.return_value = (1,)
