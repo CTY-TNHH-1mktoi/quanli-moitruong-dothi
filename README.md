@@ -19,6 +19,7 @@ Câu trả lời chỉ sử dụng các chỉ số liên quan đến câu hỏi.
 
 - Dashboard sử dụng CSS **Volt Free**, được lưu tại `static/vendor/volt/` cùng giấy phép và thông tin nguồn.
 - Menu dọc theo phong cách **Tabler**, mặc định thu gọn; nút **☰** bên trái mở menu trên cả máy tính và điện thoại và ẩn khi menu đang mở. Đóng bằng nút X hoặc Esc để hiện lại nút ☰; trên điện thoại có thêm vùng nền để bấm đóng menu.
+- [PR #7](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/7) thêm thanh vào nhanh **Không khí / Bản đồ / Báo cáo / Xanh Non** trên nội dung. Đổi mục vẫn giữ địa điểm; dùng Tab và Enter để chọn. Mở chat thì focus ô nhập, Esc đóng và trả focus về nút vừa bấm. Trên màn hình nhỏ các nút chia hai cột, cao tối thiểu 44 px; thanh này được ẩn khi in báo cáo.
 - **Tổng quan** chỉ hiển thị khu vực đang giám sát, các chỉ số và bản đồ. Menu mở từng màn hình chức năng riêng; đường dẫn như `#trends`, `#insights`, `#reports` hỗ trợ tải lại và nút Quay lại/Tiến của trình duyệt. Địa điểm đang chọn được dùng chung giữa các màn hình.
 - Thanh tìm kiếm trên đầu trang hỗ trợ tên địa điểm có hoặc không dấu và các mục chức năng; có thể chọn bằng chuột hoặc phím mũi tên/Enter.
 - Nút **Lấy vị trí hiện tại** cạnh danh sách xin quyền vị trí của trình duyệt, tìm địa điểm có tọa độ tham chiếu gần nhất trong danh sách và tự chọn để cập nhật dashboard. Hiển thị khoảng cách ước tính theo đường thẳng; tọa độ thiết bị chỉ được đối chiếu trong trình duyệt, không gửi lên máy chủ hay lưu lại. Cần HTTPS hoặc localhost; nếu từ chối quyền hoặc định vị lỗi vẫn có thể chọn thủ công.
@@ -270,6 +271,14 @@ Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu
 ```
 
 Có thể đặt `TEST_BASE_URL` để dùng địa chỉ khác. Kết quả ảnh được ghi vào `.runtime/test-results/`; import các kịch bản không tự mở trình duyệt. Hai kiểm thử bản đồ dùng nền và API AQI thật, thay phản hồi chỉ số/báo cáo để không tạo thêm bản ghi giám sát. Kiểm thử địa điểm đọc dữ liệu và báo cáo đã lưu, sau đó giả lập phản hồi đến muộn và hội thoại để kiểm tra cách tách ngữ cảnh; cần có báo cáo TP.HCM đã lưu để kiểm tra xuất CSV.
+
+Riêng bài kiểm tra thanh vào nhanh trong PR #7 tự mở server tĩnh và giả lập API, không cần Flask, SQL hay model đang chạy:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_shortcuts.py
+```
+
+Bài này dùng Microsoft Edge để kiểm tra ở 1280 px, 390 px và 320 px: đổi mục, giữ địa điểm, bàn phím, đóng/mở chat, Quay lại/Tiến, tải lại và chế độ in. Kết quả nằm ở `.runtime/test-results/shortcuts-check.json`; đây không phải kiểm tra dữ liệu live.
 
 Chi tiết kết quả lần chạy gần nhất nằm trong `TEST_REPORT.md`.
 
