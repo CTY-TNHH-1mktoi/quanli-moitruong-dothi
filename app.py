@@ -19,6 +19,7 @@ import os
 import sqlite3
 import time
 import zipfile
+from contextlib import closing
 from datetime import datetime
 from decimal import Decimal
 from threading import Lock
@@ -50,6 +51,7 @@ DB_NAME = os.getenv("DB_NAME", "GiamsatMT")
 DB_USER = os.getenv("DB_USER", "")          # để trống = dùng Windows Authentication
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_DRIVER = os.getenv("DB_DRIVER", "ODBC Driver 17 for SQL Server")
+DB_CONNECT_TIMEOUT = max(1, int(os.getenv("DB_CONNECT_TIMEOUT", "5")))
 
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -85,7 +87,7 @@ def get_conn():
         parts += [f"UID={DB_USER}", f"PWD={DB_PASSWORD}"]
     else:
         parts.append("Trusted_Connection=yes")
-    return pyodbc.connect(";".join(parts))
+    return pyodbc.connect(";".join(parts), timeout=DB_CONNECT_TIMEOUT)
 
 
 def rows_to_dicts(cursor):
@@ -134,6 +136,20 @@ def database_error(exc):
 def locations():
     location_store.ensure_schema()
     return jsonify({"MacDinh": DEFAULT_LOCATION, "DiaDiem": LOCATIONS})
+
+
+@app.get("/api/health")
+def health():
+    """Check Flask and SQL without collecting or writing monitoring data."""
+    try:
+        with closing(get_conn()) as conn:
+            conn.timeout = DB_CONNECT_TIMEOUT
+            row = conn.cursor().execute("SELECT 1").fetchone()
+            if not row or row[0] != 1:
+                return jsonify({"Flask": "ok", "Database": "unavailable"}), 503
+    except pyodbc.Error:
+        return jsonify({"Flask": "ok", "Database": "unavailable"}), 503
+    return jsonify({"Flask": "ok", "Database": "ok"})
 
 
 # ---------------------------------------------------------------------------
