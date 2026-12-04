@@ -3,57 +3,29 @@
 Ứng dụng web hiển thị thời tiết và chất lượng môi trường theo địa điểm được chọn tại Hà Nội và các thành phố khác ở Việt Nam.
 Backend Flask gọi Open-Meteo và NoiseCapture, lưu vào SQL Server; frontend (HTML/JS) đọc dữ liệu từ backend và hiển thị. Hai mô hình Random Forest phân loại tham khảo chất lượng không khí và tiếng ồn từ dữ liệu mới nhất.
 
-## Làm việc nhóm trên GitHub
+## Dữ liệu và kiến thức Xanh Non
 
-Repository: [CTY-TNHH-1mktoi/quanli-moitruong-dothi](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi). Owner `trxyan` duyệt và quyết định hợp nhất PR vào `main`; thành viên làm việc trên `member/<github-username>`. Các tài khoản thành viên ghi trong README ban đầu là `247480201033-code` và `tadangduong1504-art`; cần xác nhận liên hệ với bảng phân công trước khi gán assignee/reviewer.
+Đã bổ sung bộ hội thoại tiếng Việt có lọc và mẫu hỏi đáp môi trường tại `data/xanhnon/`. Chatbot tra cứu 20 chủ đề có nguồn qua `chat_knowledge.py`; số đo hiện tại vẫn đọc từ bảng giám sát. Hai bộ hội thoại gốc dùng cho fine-tune, không làm nguồn khẳng định về AQI. Chuẩn bị dữ liệu không tự thay trọng số mô hình. Xem [hướng dẫn dữ liệu và LoRA](data/xanhnon/README.md).
 
-[Kịch bản, phân công và lệnh thực hiện cho Giang, Kiên, Dương, Nghĩa](docs/team/KICH_BAN_GITHUB.md). Các file trong `docs/team/templates/` là bản nháp để thành viên rà soát, chỉnh sửa và kiểm chứng trên nhánh của mình. Mã hiện có được nhập như bản nền chung; commit tiếp theo thể hiện phần việc mới thực tế.
+Đã train và kích hoạt bản **XanhNon-Style-v2** qua `models/xanhnon-active.json`: 60 bước học hỗn hợp và 21 bước tập trung cách diễn đạt. Trên 11 tình huống hồi quy, luồng ứng dụng đạt 11/11; riêng phần sinh tự do đạt 8/11 nên các câu so sánh bụi, tiếp nối về phổi và phân loại AQI giả định sử dụng kiến thức/quy tắc đã kiểm chứng. Chi tiết và giới hạn tại [thông tin bản mô hình](models/xanhnon-style-lora-v2/README.md).
 
-[Bộ lệnh terminal riêng, mỗi người một file dự án](docs/team/terminal/README.md): Giang `README.md`, Kiên `app.py`, Dương `static/index.html`, Nghĩa `chatbot.py`. Hướng dẫn đi từ clone/cấu hình tài khoản đến sửa cơ bản, hoàn thiện, commit/push và tạo PR. Giang (owner `trxyan`) ủy quyền trợ lý thực hiện phần của mình; ba thành viên còn lại tự thực hiện bằng tài khoản cá nhân.
+`chat_scope.py` nhận diện chủ đề trước khi sinh câu trả lời. Câu hỏi ngoài chuyên môn đi qua luồng hội thoại của mô hình, không bị ép trả câu giới thiệu cố định. Luồng này giữ ngữ cảnh liên quan và không đưa số liệu bảng giám sát vào câu hỏi ngoài môi trường. Các câu hỏi môi trường tiếp tục ưu tiên dữ liệu và kiến thức có nguồn; câu nối tiếp ngắn được xét theo các lượt hỏi trước. Bộ lọc đầu ra loại câu giới thiệu cũ nếu mô hình sinh lại.
 
-## Phân công và phạm vi nghiệm thu
+Bộ nhận ý định hỗ trợ câu hỏi giới thiệu trợ lý, chức năng, cách dùng ứng dụng và gợi ý hoạt động qua nhiều cách diễn đạt thông thường, gồm một số từ viết tắt. Câu như “hôm nay nên làm gì?” hoặc “đi dạo ổn không?” dùng US AQI của địa điểm đang chọn; gợi ý được giới hạn theo chất lượng không khí. Thiếu AQI sẽ được báo rõ. Câu hỏi về thời điểm khác, địa điểm khác, bệnh lý hay cách tập luyện không nhận kết luận đơn giản từ AQI hiện tại.
 
-Nguyễn Trường Giang là owner GitHub `trxyan`, phụ trách chốt phạm vi, hướng dẫn chạy, đối chiếu tiêu chí nghiệm thu và điều phối hợp nhất PR. Trong đợt này, mỗi thành viên sửa một file; kết quả kiểm chứng được ghi trong mô tả PR.
+Câu trả lời chỉ sử dụng các chỉ số liên quan đến câu hỏi. Câu hỏi thời tiết hiện tại thông thường được trả lời trực tiếp bằng nhiệt độ, độ ẩm; hỏi riêng một chỉ số chỉ nhận chỉ số đó. Thông báo thiếu dữ liệu chỉ áp dụng khi dữ liệu đó cần để trả lời. Các câu nhận xét về thông tin không được nêu trong câu hỏi được lọc khỏi phản hồi, kể cả khi hiển thị trực tiếp.
 
-| Thành viên | Vai trò | File phụ trách trong đợt này | Đầu ra mới |
-|---|---|---|---|
-| Nguyễn Trường Giang (`trxyan`) | Điều phối và phân tích yêu cầu | `README.md` | Phân công, phạm vi và checklist nghiệm thu |
-| Trịnh Trung Kiên | Backend và dữ liệu | `app.py` | API health kiểm tra Flask và kết nối SQL, phản hồi lỗi an toàn |
-| Tạ Đăng Dương | Frontend và UI/UX | `static/index.html` | Điều hướng nhanh các mục không khí, bản đồ, báo cáo, hội thoại |
-| Trần Trọng Nghĩa | Mô hình và tích hợp AI | `chatbot.py` | Thời gian nguồn không khí, thời tiết và tiếng ồn trong ngữ cảnh chatbot |
+## Giao diện
 
-Các đầu ra mới của Kiên, Dương và Nghĩa đang được giao, chưa được triển khai trong bản nền. Từng người dùng tài khoản của mình; Giang xác nhận username trước khi gán reviewer hoặc cấp quyền cộng tác.
-
-### Phạm vi được chốt
-
-- Dashboard theo địa điểm tại Hà Nội và các thành phố khác ở Việt Nam; khi chuyển địa điểm, dữ liệu, lịch sử và báo cáo phải theo đúng lựa chọn.
-- Lưu snapshot nguồn, danh mục địa điểm, mẫu AQI và báo cáo vào SQL Server; báo cáo đã lưu mở lại từ dữ liệu được lưu.
-- Bản đồ theo tọa độ địa điểm và lớp màu AQI, có thời gian nguồn và thông tin khi bấm bản đồ.
-- Random Forest phân loại tham khảo khi đủ đầu vào; chatbot Xanh Non dùng dữ liệu địa điểm đang chọn và cho phép sinh đến khi mô hình tự kết thúc.
-- Không khí/thời tiết lấy từ mô hình Open-Meteo; tiếng ồn lấy từ bộ dữ liệu NoiseCapture tổng hợp theo vùng. Đây là các nguồn tham khảo, không đại diện cho cảm biến thời gian thực tại từng đường phố. Khi thiếu dữ liệu, giao diện và AI phải nêu rõ tình trạng thiếu.
-
-### Quy trình nghiệm thu
-
-1. Thành viên cập nhật nhánh từ bản nền chung, sửa file được giao và chạy kiểm tra tương ứng trong hướng dẫn terminal.
-2. PR ghi rõ thay đổi, lệnh kiểm tra, kết quả thực tế và giới hạn còn lại; đối chiếu với checklist bên dưới.
-3. Giang đối chiếu phạm vi và bằng chứng; reviewer có quyền ghi thực hiện review theo quy định repository. PR do Giang tạo cần người khác review nếu nhánh đích yêu cầu.
-4. Owner hợp nhất khi đáp ứng quy định nhánh và ghi nhận kết quả nghiệm thu thực tế trong PR.
-
-### Checklist nghiệm thu của đợt này
-
-| Phần việc / người phụ trách | Thao tác kiểm tra | Điều kiện đạt | Trạng thái |
-|---|---|---|---|
-| Backend / Kiên | Gọi `GET /api/health` với kết nối SQL hoạt động | HTTP 200; trường `Database` là `ok`; kết nối được đóng | Chờ triển khai và kiểm chứng |
-| Backend lỗi SQL / Kiên | Giả lập lỗi kết nối SQL, gọi cùng endpoint | HTTP 503; không lộ mật khẩu, chuỗi kết nối hoặc traceback | Chờ triển khai và kiểm chứng |
-| UI / Dương | Bấm Không khí, Bản đồ, Báo cáo, Chatbot; thử Tab và Enter | Chuyển đúng `#air`, `#locationMap`, `#reports`, `#chat`; thao tác được bằng bàn phím | Chờ triển khai và kiểm chứng |
-| UI màn hình nhỏ / Dương | Mở dashboard ở chiều rộng 390 px | Menu và nội dung không tràn ngang, không che thao tác chính | Chờ kiểm chứng sau thay đổi |
-| AI thời gian nguồn / Nghĩa | Tạo snapshot có thời gian nguồn không khí, thời tiết và `TiengOn_ChiTiet.DoGanNhat`; kiểm tra ngữ cảnh | Ngữ cảnh giữ đúng thời gian được cung cấp và phân biệt tiếng ồn tổng hợp với đo trực tiếp | Chờ triển khai và kiểm chứng |
-| AI thiếu dữ liệu / Nghĩa | Tạo snapshot thiếu thời gian nguồn hoặc chỉ số tiếng ồn; kiểm tra ngữ cảnh và kiểm thử hồi quy | Không bịa thời gian hoặc số đo; nêu rõ chỉ số chưa có dữ liệu; streaming tiếp tục hoạt động | Chờ triển khai và kiểm chứng |
-| Tài liệu / Giang | Đối chiếu phân công, phạm vi, cách chạy và checklist với hướng dẫn terminal | File được giao và điều kiện đạt rõ ràng; các mục chưa thực hiện có trạng thái chờ | Đã rà soát tài liệu ngày 10/10/2026; PR chờ review |
-
-**Bằng chứng của bản nền ngày 10/10/2026:** 34/34 kiểm thử Python với mock đạt trong 21,525 giây; 13 kiểm tra nội suy/thang màu JavaScript đạt; kiểm tra cú pháp các file JavaScript trực tiếp trong `static/` thành công. Lệnh chạy lại và kết quả được ghi trong [TEST_REPORT.md](TEST_REPORT.md). Những kết quả này kiểm chứng bản nền, chưa chứng minh các thay đổi mới đang giao cho Kiên, Dương và Nghĩa.
-
-Mỗi PR nghiệm thu phải ghi ngày kiểm tra, người kiểm tra, môi trường, lệnh hoặc bước thao tác, kết quả thực tế và giới hạn còn lại. Chỉ đổi trạng thái sang đạt khi có bằng chứng; các kiểm thử trình duyệt/API/SQL trực tiếp ngày 07/10/2026 được giữ nguyên ngày trong báo cáo. Hợp nhất vào `main` cần đáp ứng quy định review của repository.
+- Dashboard sử dụng CSS **Volt Free**, được lưu tại `static/vendor/volt/` cùng giấy phép và thông tin nguồn.
+- Menu dọc theo phong cách **Tabler**, mặc định thu gọn; nút **☰** bên trái mở menu trên cả máy tính và điện thoại và ẩn khi menu đang mở. Đóng bằng nút X hoặc Esc để hiện lại nút ☰; trên điện thoại có thêm vùng nền để bấm đóng menu.
+- [PR #7](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/7) thêm thanh vào nhanh **Không khí / Bản đồ / Báo cáo / Xanh Non** trên nội dung. Đổi mục vẫn giữ địa điểm; dùng Tab và Enter để chọn. Mở chat thì focus ô nhập, Esc đóng và trả focus về nút vừa bấm. Trên màn hình nhỏ các nút chia hai cột, cao tối thiểu 44 px; thanh này được ẩn khi in báo cáo.
+- **Tổng quan** chỉ hiển thị khu vực đang giám sát, các chỉ số và bản đồ. Menu mở từng màn hình chức năng riêng; đường dẫn như `#trends`, `#insights`, `#reports` hỗ trợ tải lại và nút Quay lại/Tiến của trình duyệt. Địa điểm đang chọn được dùng chung giữa các màn hình.
+- Thanh tìm kiếm trên đầu trang hỗ trợ tên địa điểm có hoặc không dấu và các mục chức năng; có thể chọn bằng chuột hoặc phím mũi tên/Enter.
+- Nút **Lấy vị trí hiện tại** cạnh danh sách xin quyền vị trí của trình duyệt, tìm địa điểm có tọa độ tham chiếu gần nhất trong danh sách và tự chọn để cập nhật dashboard. Hiển thị khoảng cách ước tính theo đường thẳng; tọa độ thiết bị chỉ được đối chiếu trong trình duyệt, không gửi lên máy chủ hay lưu lại. Cần HTTPS hoặc localhost; nếu từ chối quyền hoặc định vị lỗi vẫn có thể chọn thủ công.
+- Chuông trên đầu trang mở **lịch sử cảnh báo của địa điểm đang chọn**. Số trên chuông là số cảnh báo gần nhất đã tải; các trạng thái đang tải, chưa có cảnh báo và lỗi được hiển thị trong bảng thông báo.
+- **Xanh Non** xuất hiện dưới dạng bong bóng chat góc phải. Thu gọn vẫn giữ hội thoại và tiếp tục nhận câu trả lời; dấu báo hiện khi có phản hồi mới.
+- Các điều chỉnh giao diện nằm trong `static/dashboard.css` và `static/dashboard.js`. Khi in báo cáo, menu và bong bóng chat được ẩn.
 
 ## Cấu trúc
 
@@ -90,7 +62,9 @@ demoth1/
     ├── script.js      Gọi API, đổ dữ liệu, vẽ biểu đồ
     ├── chat.js        Gửi câu hỏi và hiển thị hội thoại
     ├── reports.js     Tạo, mở, xuất báo cáo
-    └── style.css      Giao diện
+    ├── style.css      Các thành phần hiển thị dữ liệu
+    ├── dashboard.css  Giao diện Volt, menu dọc và khung chat nổi
+    └── dashboard.js   Điều hướng menu và thao tác giao diện
 ```
 
 ## Yêu cầu
@@ -116,6 +90,18 @@ Lần đầu tiên backend phải tải file dữ liệu tiếng ồn `Vietnam.z
 Sau đó file được giữ ở `.runtime/noise-vietnam.zip`, dùng chung cho các địa điểm và làm mới sau 24 giờ; khi tải lại thất bại, ứng dụng tiếp tục dùng file đã có.
 Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án ở lần dự đoán đầu tiên; chỉ dùng file mô hình từ nguồn tin cậy.
 
+## Kiểm tra Flask và SQL
+
+Health API được bổ sung ở [PR #6](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/6). Sau khi hợp nhất PR này, có thể kiểm tra backend bằng:
+
+```powershell
+curl.exe -i http://127.0.0.1:5000/api/health
+```
+
+HTTP 200 với `{"Flask":"ok","Database":"ok"}` nghĩa là Flask nhận được yêu cầu và SQL trả đúng kết quả `SELECT 1`. Lỗi kết nối, query, đóng kết nối hoặc kết quả bất thường trả HTTP 503 với `Database` là `unavailable`.
+
+Endpoint chỉ đọc, không tạo snapshot hay sửa schema, không gọi Open-Meteo/NoiseCapture. Nó cũng không kiểm tra mô hình chatbot hoặc dữ liệu nghiệp vụ. Kết quả test bằng SQL mock không thay cho việc thử kết nối SQL Server thật trên máy triển khai.
+
 ## Cấu hình
 
 Đặt bằng biến môi trường, không cần sửa code:
@@ -126,10 +112,12 @@ Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án 
 | `DB_NAME` | `GiamsatMT` | Tên database |
 | `DB_USER` / `DB_PASSWORD` | để trống | Để trống = dùng Windows Authentication |
 | `DB_DRIVER` | `ODBC Driver 17 for SQL Server` | Tên ODBC driver |
+| `DB_CONNECT_TIMEOUT` | `5` | Giới hạn đăng nhập SQL theo giây, tối thiểu 1; health API dùng cùng giá trị cho query timeout sau khi hợp nhất PR #6 |
 | `NOISE_RADIUS_KM` | `2` | Bán kính lấy dữ liệu tiếng ồn quanh tọa độ tiếng ồn của địa điểm đang chọn |
 | `CHATBOT_MODEL_DIR` | `models/xanhnon-qwen2.5-0.5b-vietnamese` | Thư mục mô hình Xanh Non; mặc định tính từ thư mục dự án |
 | `CHATBOT_CPU_THREADS` | `4` | Số luồng CPU chạy chatbot (giới hạn 1–8) |
-| `CHATBOT_MAX_NEW_TOKENS` | `-1` | Sinh đến khi mô hình tự kết thúc; đặt 32–4096 nếu muốn giới hạn mỗi phản hồi |
+| `CHATBOT_MAX_NEW_TOKENS` | `256` | Giới hạn sinh mặc định cho câu hỏi ngắn (32–4096); đặt `-1` để sinh đến EOS |
+| `CHATBOT_DETAIL_MAX_NEW_TOKENS` | `768` | Ngân sách cho câu hỏi yêu cầu chi tiết (32–4096), luôn ít nhất bằng ngân sách mặc định |
 | `CHATBOT_BACKEND` | `auto` | Ưu tiên llama.cpp khi có binary và GGUF; dùng `transformers` để chọn cách chạy PyTorch |
 | `CHATBOT_LLAMA_SERVER` | `.runtime/llama-bin/llama-server.exe` trên Windows | Đường dẫn binary llama.cpp |
 | `CHATBOT_GGUF_PATH` | `models/xanhnon-f16.gguf` | File GGUF chuyển đổi từ gói mô hình |
@@ -141,6 +129,7 @@ Ví dụ (PowerShell): `$env:DB_SERVER = ".\SQLEXPRESS"; python app.py`
 
 | Trên giao diện | Endpoint |
 |---|---|
+| Kiểm tra Flask và SQL (PR #6) | `GET /api/health` |
 | Danh sách địa điểm | `GET /api/diadiem` |
 | Thẻ AQI, PM2.5, PM10, nhiệt độ, độ ẩm, tiếng ồn, tư vấn và dự đoán Random Forest | `GET /api/capnhat` |
 | Biểu đồ xu hướng PM2.5 | `GET /api/dulieu/lichsu?limit=12` |
@@ -201,7 +190,9 @@ Lớp màu dùng dữ liệu **Open-Meteo / CAMS Global**, không phải AccuWea
 
 ## Chatbot Xanh Non
 
-Gói `xanhnon-model.zip` đã được giải nén vào `models/xanhnon-qwen2.5-0.5b-vietnamese/`, gồm `model.safetensors`, cấu hình, tokenizer và giấy phép đi kèm. Các tệp phải nằm cùng thư mục. `models/` không được đưa vào Git vì trọng số khoảng 1 GB; khi chuyển dự án sang máy khác, cần sao chép thư mục này hoặc giải nén ZIP lại.
+Ưu tiên hiện tại là giao tiếp tự nhiên, ngữ cảnh nhiều lượt và biết hỏi lại khi tư vấn; cá nhân hóa để giai đoạn có đăng nhập. Xem [tiêu chí và cơ chế huấn luyện tự động](docs/tieu-chi-xanhnon.md). Câu hỏi về ngày mai sử dụng dự báo không khí theo giờ Open-Meteo/CAMS; câu hỏi hiện tại có thể đọc lại SQL khi bộ nhớ tạm trống. Những lần đọc bổ sung cho chatbot không tạo bản ghi giám sát mới.
+
+Gói `xanhnon-model.zip` đã được giải nén vào `models/xanhnon-qwen2.5-0.5b-vietnamese/`, gồm `model.safetensors`, cấu hình, tokenizer và giấy phép đi kèm. Các tệp phải nằm cùng thư mục. Hai tệp trọng số lớn (`model.safetensors` và `models/xanhnon-f16.gguf`) được lưu bằng Git LFS. Sau khi clone, cài Git LFS và chạy `git lfs pull` để tải đủ mô hình.
 
 Chatbot ưu tiên llama.cpp trên CPU và sử dụng mẫu hội thoại của tokenizer trong gói ZIP. Câu hỏi và trọng số được xử lý trên máy; không gọi dịch vụ chatbot bên ngoài và không tải thêm mô hình. Internet vẫn cần cho các API môi trường hiện có. Khi thiếu bản GGUF hoặc binary, chế độ `auto` dùng PyTorch/Transformers với trọng số safetensors gốc.
 
@@ -209,11 +200,17 @@ Mô hình được nạp trước ở nền khi chạy `app.py`; giao diện hi�
 
 Phản hồi được hiển thị từng đoạn ngay khi mô hình sinh chữ. Trong phép thử trên máy này, llama.cpp đạt khoảng 10 token/giây, so với khoảng 2 token/giây của PyTorch float32. Khi kiểm tra trên giao diện với dữ liệu môi trường thực tế, hai câu ngắn có chữ đầu tiên sau khoảng 1,5–4,7 giây và hoàn tất sau 6–18 giây; câu hỏi dài và lịch sử dài vẫn cần thêm thời gian. PyTorch vẫn dùng float32 trên CPU hoặc float16 trên CUDA khi chọn backend `transformers`; các cách INT8 từng làm mô hình trả lời lệch chủ đề đã được bỏ khỏi cấu hình.
 
-Chatbot không bị ép trả lời trong 2–3 câu. Mặc định `CHATBOT_MAX_NEW_TOKENS=-1`: phản hồi tiếp tục cho đến khi mô hình sinh tín hiệu kết thúc (EOS), không dừng ở mốc 2048 token và không cần bấm Viết tiếp. llama.cpp bật `--context-shift` để tiếp tục sinh khi cửa sổ ngữ cảnh đầy; giữ đầu vào và phần trả lời gần nhất. Cách chạy này dựa trên [tài liệu server llama.cpp b11471](https://github.com/ggml-org/llama.cpp/blob/b11471/tools/server/README.md). PyTorch tự nối các khối sinh văn bản đến EOS, giữ đầu vào cùng các token mới nhất trong giới hạn ngữ cảnh của mô hình. Nếu chủ động cấu hình giới hạn 32–4096 token, nút **Viết tiếp** vẫn có thể dùng khi phản hồi bị cắt.
+Xanh Non mặc định trả lời thẳng, khoảng 2–3 câu ngắn: kết luận, lý do và tối đa một lưu ý. Các câu hỏi ngắn về việc ra ngoài hoặc AQI hiện tại được trả lời trực tiếp từ **US AQI hợp lệ của địa điểm đang chọn**, theo [thang AQI của AirNow/EPA](https://www.airnow.gov/aqi/aqi-basics/) và [hướng dẫn hoạt động](https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf). AQI thiếu, âm, không hữu hạn hoặc không phải số không được coi là 0; nhãn phân tích cũ không được dùng để suy đoán. Các câu hỏi định nghĩa ngắn “AQI/PM2.5/PM10 là gì?” dùng nội dung tham chiếu cố định; giải thích về bụi mịn có thêm [kiến thức EPA](https://www.epa.gov/pm-pollution/particulate-matter-pm-basics) trong ngữ cảnh. Những câu hỏi khác vẫn dùng mô hình tại máy, được nhắc bám số liệu và tránh thêm lời khuyên không liên quan. Câu hỏi giả định, thời gian khác, địa điểm khác được nêu rõ hoặc tình trạng sức khỏe riêng không dùng đường trả lời ngắn chỉ dựa vào AQI hiện có.
+
+Mặc định `CHATBOT_MAX_NEW_TOKENS=256`. Khi người dùng yêu cầu “chi tiết”, “từng bước”, “so sánh” hoặc “liệt kê”, mô hình dùng ngân sách `CHATBOT_DETAIL_MAX_NEW_TOKENS=768`; yêu cầu trả lời ngắn được ưu tiên. **Viết tiếp** giữ chế độ của câu hỏi trước. Nếu phản hồi chạm giới hạn token, giao diện hiện nút **Viết tiếp**; câu trả lời trực tiếp theo AQI luôn hoàn chỉnh. Token không tương đương số từ, nên mô hình vẫn có thể viết quá số câu đề nghị.
+
+`chat_output.py` lọc lời chào/kết kiểu diễn văn và các đoạn chép chỉ dẫn nội bộ trước khi trả JSON hoặc phát sự kiện `delta`. Luồng trực tiếp chờ từng câu hoặc dòng được kiểm tra rồi mới hiển thị; tổng các đoạn hiển thị bằng nội dung `done.reply`. Các lưu ý sức khỏe có nội dung thực tế vẫn được giữ. Phản hồi cũ gửi trong lịch sử cũng được làm sạch để tránh lặp lại chỉ dẫn bị chép; cờ `truncated` vẫn phản ánh việc mô hình chạm giới hạn sinh.
+
+Có thể đặt `CHATBOT_MAX_NEW_TOKENS=-1` để mô hình tiếp tục đến tín hiệu kết thúc (EOS). llama.cpp bật `--context-shift`; PyTorch nối các khối sinh văn bản và giữ ngữ cảnh trong giới hạn của mô hình. Cách chạy này dựa trên [tài liệu server llama.cpp b11471](https://github.com/ggml-org/llama.cpp/blob/b11471/tools/server/README.md). Khởi động lại `app.py` sau khi đổi cấu hình hoặc mã chatbot.
 
 Ngữ cảnh đầu vào tối đa 8192 token; ứng dụng bỏ các lượt cũ nhất khi cần. Với phản hồi rất dài, giao diện giữ toàn bộ nội dung hiển thị và gửi tối đa 32768 ký tự cuối trong lịch sử mỗi phản hồi. Giao diện và kết nối sinh văn bản với llama.cpp không tự cắt phản hồi theo thời gian. Nút **Dừng trả lời** chỉ dừng khi người dùng bấm, giữ phần đã nhận và cho phép viết tiếp. PyTorch không còn cắt phản hồi sau 60 giây.
 
-Khi chuyển dự án sang máy Windows khác, sao chép cả `.runtime/llama-bin/` và `models/xanhnon-f16.gguf` để dùng chế độ CPU nhanh. Hai thư mục `.runtime/` và `models/` được bỏ qua trong Git. Máy khác nền tảng cần binary llama.cpp phù hợp, đặt bằng `CHATBOT_LLAMA_SERVER`, hoặc dùng backend `transformers`.
+Khi chuyển dự án sang máy Windows khác, chạy `git lfs pull` để lấy `models/xanhnon-f16.gguf`; binary trong `.runtime/llama-bin/` đã có trong Git để dùng chế độ CPU nhanh. Chỉ log, dữ liệu tải về và kết quả kiểm thử trong `.runtime/` được bỏ qua. Máy khác nền tảng cần binary llama.cpp phù hợp, đặt bằng `CHATBOT_LLAMA_SERVER`, hoặc dùng backend `transformers`.
 
 Để tạo lại GGUF từ đúng trọng số gốc (bộ chuyển đổi b11471 đã có trong `.runtime/llama-converter/`):
 
@@ -238,13 +235,34 @@ $env:USE_TF = '0'
 
 Phản hồi JSON có `reply` và `truncated` (phản hồi chưa kết thúc tự nhiên). Thêm `"stream": true` để nhận `text/event-stream`: các sự kiện `status`, `delta` chứa đoạn chữ, `done` chứa toàn bộ phản hồi, hoặc `error`. `GET /api/chat/status` trả trạng thái `cold`, `loading`, `ready` hoặc `error`. Nếu mất kết nối trong lúc trả lời, ứng dụng dừng phần sinh văn bản còn lại. Câu hỏi tối đa 8000 ký tự; lịch sử tối đa 4 lượt hỏi đáp, với vai trò `user` và `assistant` xen kẽ, mỗi mục tối đa 32768 ký tự. Yêu cầu JSON tối đa 2 MiB. Hội thoại lưu trong bộ nhớ của trang và được xóa khi tải lại trang hoặc chọn **Cuộc trò chuyện mới**. Không lưu hội thoại vào SQL Server.
 
-Ngữ cảnh chatbot lấy từ kết quả `/api/capnhat` gần nhất của server cho địa điểm đang chọn, gồm thời gian, số đo và phân loại AQI trên bảng giám sát. Nếu chưa cập nhật dữ liệu, chatbot nhận thông tin rằng chưa có số đo. Mô hình có thể trả lời sai; cần đối chiếu số liệu thực tế khi dùng câu trả lời. Khi một câu hỏi đang được xử lý, yêu cầu khác nhận HTTP 429; dữ liệu đầu vào sai nhận 400 và thiếu mô hình/thư viện nhận 503.
+Ngữ cảnh chatbot lấy từ kết quả `/api/capnhat` gần nhất của server cho địa điểm đang chọn, gồm thời gian và số đo. Phân loại AQI trong ngữ cảnh được tính từ giá trị US AQI hiện có; không suy ra AQI từ PM2.5 hoặc dùng nhãn phân tích đã lưu. Nếu chưa cập nhật dữ liệu, chatbot nhận thông tin rằng chưa có số đo. Mô hình có thể trả lời sai ở các câu hỏi mở; cần đối chiếu số liệu thực tế khi dùng câu trả lời. Khi một câu hỏi đang được xử lý, yêu cầu khác nhận HTTP 429; dữ liệu đầu vào sai nhận 400 và thiếu mô hình/thư viện nhận 503.
+
+[PR #8](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/8) tách thời gian từng nguồn khỏi giờ cập nhật dashboard:
+
+| Trường trong snapshot | Ý nghĩa |
+|---|---|
+| `ThoiGian` | Giờ cập nhật snapshot, không thay cho giờ của từng nguồn |
+| `DuLieu.ThoiGianNguonKhongKhi` | Giờ nguồn của số liệu không khí |
+| `DuLieu.ThoiGianNguonThoiTiet` | Giờ nguồn của nhiệt độ và độ ẩm |
+| `DuLieu.TiengOn_ChiTiet.DoGanNhat` | Lần đo gần nhất trong nguồn NoiseCapture, có thể là dữ liệu lịch sử |
+
+Thời gian chỉ đi kèm chỉ số có dữ liệu hợp lệ và liên quan câu hỏi. Giữ giờ và offset của nguồn; timestamp thiếu hoặc sai định dạng được bỏ qua, không lấy giờ refresh điền vào. Thêm metadata này không tự làm dữ liệu cũ thành số đo hiện tại.
 
 Kiểm tra phản hồi trực tiếp, JSON, xử lý bận và hủy khi mất kết nối: `.\.venv\Scripts\python.exe -m unittest discover -s tests`.
 
 Cách chạy dựa trên tài liệu Qwen về [llama.cpp và chuyển đổi GGUF](https://qwen.readthedocs.io/en/v2.5/run_locally/llama.cpp.html), [Transformers](https://qwen.readthedocs.io/en/v2.5/inference/chat.html), và [binary chính thức llama.cpp b11471](https://github.com/ggml-org/llama.cpp/releases/tag/b11471).
 
+Các câu nối tiếp chỉ đổi thời gian như **“mai thế nào”**, **“tư vấn cho mình mai thế nào”**, **“còn ngày kia?”** giữ chủ đề, chỉ số và địa điểm của câu hỏi trước. Bộ xử lý dùng cùng câu hỏi đã khôi phục ngữ cảnh cho việc chọn dữ liệu và tạo phản hồi JSON/stream. Thời gian mới thay thời gian cũ; lời cảm ơn không làm mất chủ đề. Một câu hỏi mới có chủ đề rõ ràng được ưu tiên, và yêu cầu ngoài phạm vi chặn việc kế thừa ngữ cảnh môi trường cũ. Câu trả lời hoặc số liệu cũ của chatbot không được dùng làm số đo mới.
+
+Nếu câu nối tiếp chưa có chủ đề hoặc lượt trước đề cập cả thời tiết và không khí, Xanh Non hỏi một câu làm rõ, ví dụ: **“Bạn muốn xem thời tiết hay chất lượng không khí ngày mai?”**. Lựa chọn ngắn như “thời tiết”, “không khí” hoặc “cả hai” giữ thời gian và địa điểm của yêu cầu đang chờ; câu hỏi mới có chủ đề rõ ràng được ưu tiên. Việc hỏi làm rõ không gọi mô hình hay truy vấn dữ liệu quan trắc.
+
+Xanh Non có nút **Hữu ích / Góp ý** dưới câu trả lời. Chỉ nội dung được người dùng chủ động gửi mới lưu tại máy. Bản sửa đã kiểm tra được nối vào tác vụ huấn luyện tự động, có lọc trùng và giữ riêng dữ liệu đánh giá; mô hình thử vẫn cần đạt kiểm tra chất lượng trước khi áp dụng. Xem [cơ chế học từ góp ý và cách duyệt](docs/hoc-tu-gop-y.md).
+
+Theo yêu cầu tự học, khung chat tự ghi nhận câu hỏi mới phù hợp. Cách hỏi có đáp án rõ từ kho kiến thức đã kiểm tra được ghi nhớ và tự đưa vào dữ liệu train theo giờ; câu thiếu nguồn chờ bổ sung. Không lấy câu trả lời tự sinh hoặc số đo hiện tại làm sự thật để học lại. Xem [tự học từ câu hỏi mới](docs/tu-hoc-tu-cau-hoi.md).
+
 ## Kiểm thử
+
+Trong lúc train nền, chatbot vẫn dùng bản GGUF đang được áp dụng khi đủ RAM (tối thiểu 3 GiB để nạp, 2 GiB khi đã nạp), với tối đa 2 luồng CPU. Các câu có kiến thức và số liệu đã kiểm tra được trả lời trực tiếp. Đặt `CHATBOT_CHAT_DURING_TRAINING=0` để chỉ phục vụ các câu này khi train; mô hình Transformers không được nạp thêm cùng lượt train. Thay đổi này không tự thay trọng số đang dùng bằng adapter thử nghiệm.
 
 Chạy kiểm thử Python và kiểm tra phép nội suy/thang màu JavaScript:
 
@@ -253,6 +271,16 @@ Chạy kiểm thử Python và kiểm tra phép nội suy/thang màu JavaScript:
 node tests/test_air_overlay.cjs
 ```
 
+Sau khi hợp nhất các PR liên quan, có thể chạy riêng phần health và thời gian nguồn:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_health.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_source_times.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_forecast_scope.py -v
+```
+
+Các bài này dùng kết nối SQL hoặc nguồn dự báo giả lập theo tình huống cần kiểm tra; test dự báo cố định giờ để không phụ thuộc ngày chạy. Chúng chưa kiểm tra SQL Server thật hoặc chất lượng câu trả lời từ model thật.
+
 Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu cố định nằm trong `tests/fixtures/`. Để chạy, cần ứng dụng tại `http://127.0.0.1:5000`, Microsoft Edge và thư viện tùy chọn:
 
 ```powershell
@@ -260,9 +288,18 @@ Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu
 .\.venv\Scripts\python.exe tests/browser/check_air_map.py
 .\.venv\Scripts\python.exe tests/browser/check_map.py
 .\.venv\Scripts\python.exe tests/browser/check_locations.py
+.\.venv\Scripts\python.exe tests/browser/check_geolocation.py
 ```
 
 Có thể đặt `TEST_BASE_URL` để dùng địa chỉ khác. Kết quả ảnh được ghi vào `.runtime/test-results/`; import các kịch bản không tự mở trình duyệt. Hai kiểm thử bản đồ dùng nền và API AQI thật, thay phản hồi chỉ số/báo cáo để không tạo thêm bản ghi giám sát. Kiểm thử địa điểm đọc dữ liệu và báo cáo đã lưu, sau đó giả lập phản hồi đến muộn và hội thoại để kiểm tra cách tách ngữ cảnh; cần có báo cáo TP.HCM đã lưu để kiểm tra xuất CSV.
+
+Riêng bài kiểm tra thanh vào nhanh trong PR #7 tự mở server tĩnh và giả lập API, không cần Flask, SQL hay model đang chạy:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_shortcuts.py
+```
+
+Bài này dùng Microsoft Edge để kiểm tra ở 1280 px, 390 px và 320 px: đổi mục, giữ địa điểm, bàn phím, đóng/mở chat, Quay lại/Tiến, tải lại và chế độ in. Kết quả nằm ở `.runtime/test-results/shortcuts-check.json`; đây không phải kiểm tra dữ liệu live.
 
 Chi tiết kết quả lần chạy gần nhất nằm trong `TEST_REPORT.md`.
 
