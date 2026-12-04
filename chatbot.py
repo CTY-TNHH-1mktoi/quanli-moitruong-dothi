@@ -9,7 +9,7 @@ from queue import Empty, Queue
 import re
 from threading import Event, Lock, Thread
 import unicodedata
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from native_chatbot import NativeChatbot
 from chat_output import ReplyFilter, clean_reply, has_dangling_intro
@@ -304,6 +304,17 @@ def _requested_fields(message, history=()):
     return ()
 
 
+def _source_timestamp(value):
+    if not isinstance(value, str) or not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?", value):
+        return None
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return value
+
+
 def _dashboard_context(snapshot, selected_fields=None):
     location = (snapshot or {}).get("DiaDiem") or get_location()
     prompt = f"Địa điểm đang chọn trên bảng giám sát: {location['Ten']}.\n"
@@ -330,6 +341,11 @@ def _dashboard_context(snapshot, selected_fields=None):
         prompt += "Đây là số liệu đã cũ; không mô tả như điều kiện hiện tại.\n"
     if (snapshot or {}).get("ThoiTietCu") and any(field in {"NhietDo", "DoAm"} for field, _, _ in fields):
         prompt += f"Nhiệt độ/độ ẩm là số liệu cũ từ {snapshot.get('ThoiGianThoiTiet', 'chưa rõ')}, không phải thời điểm vừa lấy AQI.\n"
+    if any(field in {"US_AQI", "PM25", "PM10"} and _reading(readings.get(field)) is not None
+           for field, _, _ in fields):
+        air_time = _source_timestamp(readings.get("ThoiGianNguonKhongKhi"))
+        if air_time:
+            prompt += f"Thời gian dữ liệu không khí từ nguồn: {air_time}.\n"
     if any(field != "TiengOn" for field, _, _ in fields):
         prompt += f"Open-Meteo theo tọa độ tham chiếu {location['Ten']}.\n"
     if (selected_fields is None or "TiengOn" in selected_fields) and _reading(readings.get("TiengOn")) is not None:
