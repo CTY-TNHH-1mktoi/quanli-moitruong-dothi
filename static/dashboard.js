@@ -5,6 +5,7 @@
   const toggle = document.querySelector('#sidebarToggle');
   const backdrop = document.querySelector('#sidebarBackdrop');
   const links = [...document.querySelectorAll('[data-section-link]')];
+  const shortcuts = [...document.querySelectorAll('[data-section-shortcut]')];
   const label = document.querySelector('#currentSectionLabel');
   const refresh = document.querySelector('#refreshDashboard');
   const main = document.querySelector('#mainContent');
@@ -39,8 +40,8 @@
   setMenu(false);
 
   function activate(link) {
-    links.forEach((item) => {
-      const active = item === link;
+    [...links, ...shortcuts].forEach((item) => {
+      const active = item.hash === link.hash;
       item.classList.toggle('active', active);
       if (active) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
@@ -73,7 +74,7 @@
     });
   }
 
-  links.forEach((link) => link.addEventListener('click', (event) => {
+  [...links, ...shortcuts].forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
     showView(link.hash.slice(1), {push: true, focus: true});
     if (mobile.matches) setMenu(false);
