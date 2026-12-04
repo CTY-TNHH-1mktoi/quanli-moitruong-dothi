@@ -19,6 +19,7 @@ import os
 import sqlite3
 import time
 import zipfile
+from contextlib import closing
 from datetime import datetime
 from decimal import Decimal
 from threading import Lock
@@ -134,6 +135,17 @@ def database_error(exc):
 def locations():
     location_store.ensure_schema()
     return jsonify({"MacDinh": DEFAULT_LOCATION, "DiaDiem": LOCATIONS})
+
+
+@app.get("/api/health")
+def health():
+    """Check Flask and SQL without collecting or writing monitoring data."""
+    try:
+        with closing(get_conn()) as conn:
+            conn.cursor().execute("SELECT 1").fetchone()
+    except pyodbc.Error:
+        return jsonify({"Flask": "ok", "Database": "unavailable"}), 503
+    return jsonify({"Flask": "ok", "Database": "ok"})
 
 
 # ---------------------------------------------------------------------------
