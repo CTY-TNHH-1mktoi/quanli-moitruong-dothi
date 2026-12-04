@@ -237,6 +237,17 @@ Phản hồi JSON có `reply` và `truncated` (phản hồi chưa kết thúc t�
 
 Ngữ cảnh chatbot lấy từ kết quả `/api/capnhat` gần nhất của server cho địa điểm đang chọn, gồm thời gian và số đo. Phân loại AQI trong ngữ cảnh được tính từ giá trị US AQI hiện có; không suy ra AQI từ PM2.5 hoặc dùng nhãn phân tích đã lưu. Nếu chưa cập nhật dữ liệu, chatbot nhận thông tin rằng chưa có số đo. Mô hình có thể trả lời sai ở các câu hỏi mở; cần đối chiếu số liệu thực tế khi dùng câu trả lời. Khi một câu hỏi đang được xử lý, yêu cầu khác nhận HTTP 429; dữ liệu đầu vào sai nhận 400 và thiếu mô hình/thư viện nhận 503.
 
+[PR #8](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/8) tách thời gian từng nguồn khỏi giờ cập nhật dashboard:
+
+| Trường trong snapshot | Ý nghĩa |
+|---|---|
+| `ThoiGian` | Giờ cập nhật snapshot, không thay cho giờ của từng nguồn |
+| `DuLieu.ThoiGianNguonKhongKhi` | Giờ nguồn của số liệu không khí |
+| `DuLieu.ThoiGianNguonThoiTiet` | Giờ nguồn của nhiệt độ và độ ẩm |
+| `DuLieu.TiengOn_ChiTiet.DoGanNhat` | Lần đo gần nhất trong nguồn NoiseCapture, có thể là dữ liệu lịch sử |
+
+Thời gian chỉ đi kèm chỉ số có dữ liệu hợp lệ và liên quan câu hỏi. Giữ giờ và offset của nguồn; timestamp thiếu hoặc sai định dạng được bỏ qua, không lấy giờ refresh điền vào. Thêm metadata này không tự làm dữ liệu cũ thành số đo hiện tại.
+
 Kiểm tra phản hồi trực tiếp, JSON, xử lý bận và hủy khi mất kết nối: `.\.venv\Scripts\python.exe -m unittest discover -s tests`.
 
 Cách chạy dựa trên tài liệu Qwen về [llama.cpp và chuyển đổi GGUF](https://qwen.readthedocs.io/en/v2.5/run_locally/llama.cpp.html), [Transformers](https://qwen.readthedocs.io/en/v2.5/inference/chat.html), và [binary chính thức llama.cpp b11471](https://github.com/ggml-org/llama.cpp/releases/tag/b11471).
@@ -259,6 +270,16 @@ Chạy kiểm thử Python và kiểm tra phép nội suy/thang màu JavaScript:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 node tests/test_air_overlay.cjs
 ```
+
+Sau khi hợp nhất các PR liên quan, có thể chạy riêng phần health và thời gian nguồn:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_health.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_source_times.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_forecast_scope.py -v
+```
+
+Các bài này dùng kết nối SQL hoặc nguồn dự báo giả lập theo tình huống cần kiểm tra; test dự báo cố định giờ để không phụ thuộc ngày chạy. Chúng chưa kiểm tra SQL Server thật hoặc chất lượng câu trả lời từ model thật.
 
 Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu cố định nằm trong `tests/fixtures/`. Để chạy, cần ứng dụng tại `http://127.0.0.1:5000`, Microsoft Edge và thư viện tùy chọn:
 
