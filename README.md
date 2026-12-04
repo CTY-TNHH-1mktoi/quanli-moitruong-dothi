@@ -89,6 +89,18 @@ Lần đầu tiên backend phải tải file dữ liệu tiếng ồn `Vietnam.z
 Sau đó file được giữ ở `.runtime/noise-vietnam.zip`, dùng chung cho các địa điểm và làm mới sau 24 giờ; khi tải lại thất bại, ứng dụng tiếp tục dùng file đã có.
 Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án ở lần dự đoán đầu tiên; chỉ dùng file mô hình từ nguồn tin cậy.
 
+## Kiểm tra Flask và SQL
+
+Health API được bổ sung ở [PR #6](https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi/pull/6). Sau khi hợp nhất PR này, có thể kiểm tra backend bằng:
+
+```powershell
+curl.exe -i http://127.0.0.1:5000/api/health
+```
+
+HTTP 200 với `{"Flask":"ok","Database":"ok"}` nghĩa là Flask nhận được yêu cầu và SQL trả đúng kết quả `SELECT 1`. Lỗi kết nối, query, đóng kết nối hoặc kết quả bất thường trả HTTP 503 với `Database` là `unavailable`.
+
+Endpoint chỉ đọc, không tạo snapshot hay sửa schema, không gọi Open-Meteo/NoiseCapture. Nó cũng không kiểm tra mô hình chatbot hoặc dữ liệu nghiệp vụ. Kết quả test bằng SQL mock không thay cho việc thử kết nối SQL Server thật trên máy triển khai.
+
 ## Cấu hình
 
 Đặt bằng biến môi trường, không cần sửa code:
@@ -99,6 +111,7 @@ Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án 
 | `DB_NAME` | `GiamsatMT` | Tên database |
 | `DB_USER` / `DB_PASSWORD` | để trống | Để trống = dùng Windows Authentication |
 | `DB_DRIVER` | `ODBC Driver 17 for SQL Server` | Tên ODBC driver |
+| `DB_CONNECT_TIMEOUT` | `5` | Giới hạn đăng nhập SQL theo giây, tối thiểu 1; health API dùng cùng giá trị cho query timeout sau khi hợp nhất PR #6 |
 | `NOISE_RADIUS_KM` | `2` | Bán kính lấy dữ liệu tiếng ồn quanh tọa độ tiếng ồn của địa điểm đang chọn |
 | `CHATBOT_MODEL_DIR` | `models/xanhnon-qwen2.5-0.5b-vietnamese` | Thư mục mô hình Xanh Non; mặc định tính từ thư mục dự án |
 | `CHATBOT_CPU_THREADS` | `4` | Số luồng CPU chạy chatbot (giới hạn 1–8) |
@@ -115,6 +128,7 @@ Ví dụ (PowerShell): `$env:DB_SERVER = ".\SQLEXPRESS"; python app.py`
 
 | Trên giao diện | Endpoint |
 |---|---|
+| Kiểm tra Flask và SQL (PR #6) | `GET /api/health` |
 | Danh sách địa điểm | `GET /api/diadiem` |
 | Thẻ AQI, PM2.5, PM10, nhiệt độ, độ ẩm, tiếng ồn, tư vấn và dự đoán Random Forest | `GET /api/capnhat` |
 | Biểu đồ xu hướng PM2.5 | `GET /api/dulieu/lichsu?limit=12` |
