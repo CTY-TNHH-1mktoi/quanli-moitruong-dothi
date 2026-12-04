@@ -346,6 +346,12 @@ def _dashboard_context(snapshot, selected_fields=None):
         air_time = _source_timestamp(readings.get("ThoiGianNguonKhongKhi"))
         if air_time:
             prompt += f"Thời gian dữ liệu không khí từ nguồn: {air_time}.\n"
+    if any(field in {"NhietDo", "DoAm"} and
+           _reading(readings.get(field), nonnegative=field != "NhietDo") is not None
+           for field, _, _ in fields):
+        weather_time = _source_timestamp(readings.get("ThoiGianNguonThoiTiet"))
+        if weather_time:
+            prompt += f"Thời gian dữ liệu thời tiết từ nguồn: {weather_time}.\n"
     if any(field != "TiengOn" for field, _, _ in fields):
         prompt += f"Open-Meteo theo tọa độ tham chiếu {location['Ten']}.\n"
     if (selected_fields is None or "TiengOn" in selected_fields) and _reading(readings.get("TiengOn")) is not None:

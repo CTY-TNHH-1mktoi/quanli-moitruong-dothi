@@ -48,6 +48,28 @@ class SourceTimeTests(unittest.TestCase):
         self.assertNotIn("2026-12-04", text)
         self.assertNotIn("PM2.5", text)
 
+    def test_air_and_weather_source_times_stay_separate(self):
+        text = _dashboard_context(self.snapshot(ThoiGianNguonKhongKhi="2026-12-04T09:00",
+                                                ThoiGianNguonThoiTiet="2026-12-04T10:15"))
+        self.assertIn("Thời gian dữ liệu không khí từ nguồn: 2026-12-04T09:00", text)
+        self.assertIn("Thời gian dữ liệu thời tiết từ nguồn: 2026-12-04T10:15", text)
+
+    def test_temperature_context_only_shows_weather_source_time(self):
+        text = _dashboard_context(self.snapshot(ThoiGianNguonKhongKhi="2026-12-04T09:00",
+                                                ThoiGianNguonThoiTiet="2026-12-04T10:15"), ("NhietDo",))
+        self.assertIn("Thời gian dữ liệu thời tiết từ nguồn: 2026-12-04T10:15", text)
+        self.assertNotIn("Thời gian dữ liệu không khí từ nguồn", text)
+
+    def test_negative_temperature_can_have_a_source_time(self):
+        text = _dashboard_context(self.snapshot(NhietDo=-3, ThoiGianNguonThoiTiet="2026-12-04T10:15"), ("NhietDo",))
+        self.assertIn("Nhiệt độ: -3", text)
+        self.assertIn("Thời gian dữ liệu thời tiết từ nguồn: 2026-12-04T10:15", text)
+
+    def test_missing_humidity_does_not_gain_weather_source_time(self):
+        text = _dashboard_context(self.snapshot(DoAm=None, ThoiGianNguonThoiTiet="2026-12-04T10:15"), ("DoAm",))
+        self.assertIn("Độ ẩm: chưa có dữ liệu", text)
+        self.assertNotIn("Thời gian dữ liệu thời tiết từ nguồn", text)
+
 
 if __name__ == "__main__":
     unittest.main()
