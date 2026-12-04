@@ -29,8 +29,20 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(response.get_json(), {"Flask": "ok", "Database": "ok"})
         conn.cursor.return_value.execute.assert_called_once_with("SELECT 1")
         conn.close.assert_called_once()
+        self.assertEqual(conn.timeout, backend.DB_CONNECT_TIMEOUT)
         fetch.assert_not_called()
         schema.assert_not_called()
+
+    def test_missing_or_unexpected_probe_result_is_not_healthy(self):
+        for row in (None, (), (0,)):
+            with self.subTest(row=row):
+                conn = MagicMock()
+                conn.cursor.return_value.execute.return_value.fetchone.return_value = row
+                with patch.object(backend, "get_conn", return_value=conn):
+                    response = self.client.get("/api/health")
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.get_json()["Database"], "unavailable")
+                conn.close.assert_called_once()
 
     def test_connection_failure_returns_503_without_connection_details(self):
         with patch.object(backend, "get_conn", side_effect=pyodbc.Error("PWD=private-value;SERVER=private-host")):

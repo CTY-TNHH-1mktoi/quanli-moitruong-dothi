@@ -143,7 +143,10 @@ def health():
     """Check Flask and SQL without collecting or writing monitoring data."""
     try:
         with closing(get_conn()) as conn:
-            conn.cursor().execute("SELECT 1").fetchone()
+            conn.timeout = DB_CONNECT_TIMEOUT
+            row = conn.cursor().execute("SELECT 1").fetchone()
+            if not row or row[0] != 1:
+                return jsonify({"Flask": "ok", "Database": "unavailable"}), 503
     except pyodbc.Error:
         return jsonify({"Flask": "ok", "Database": "unavailable"}), 503
     return jsonify({"Flask": "ok", "Database": "ok"})
