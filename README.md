@@ -146,6 +146,7 @@ Các API đọc dữ liệu/báo cáo nhận `?location=<MaDiaDiem>`, ví dụ `
 
 - `/api/capnhat` gọi API môi trường, lưu vào 3 bảng `NguonDL`, `CanhBao`, `PhanTichAI` rồi trả kết quả.
   Mỗi địa điểm có bộ nhớ đệm 10 phút riêng. Các yêu cầu đồng thời cho cùng địa điểm dùng chung một lần cập nhật. Khi khởi động lại, ứng dụng có thể dùng lại snapshot vừa lưu trong SQL Server.
+  Snapshot hỏng, sai địa điểm hoặc hết hạn được bỏ qua để cập nhật lại. Phản hồi nguồn sai JSON/cấu trúc, chỉ số sai kiểu, không hữu hạn hoặc âm (trừ nhiệt độ) trả HTTP 502 trước khi dự đoán và lưu số đo. Giá trị thiếu vẫn là `null`; thiếu US AQI thì phân tích trả `Chưa có dữ liệu`, không suy AQI từ PM2.5. Số đo và giờ nguồn hợp lệ được giữ nguyên.
 - Trường `DuDoanRF` trong phản hồi `/api/capnhat` chứa `ChatLuongKhongKhi` và `MucTiengOn` khi `TrangThai` là `ok`. Nếu thiếu một trong 5 chỉ số (`PM25`, `PM10`, `NhietDo`, `DoAm`, `TiengOn`), `TrangThai` là `thieu_du_lieu`; nếu không nạp/chạy được mô hình thì là `loi_mo_hinh`. Khi đó API vẫn trả dữ liệu và phân tích US AQI. Toàn bộ phản hồi, gồm dự đoán RF, AQI, các khí, thời gian nguồn và metadata tiếng ồn, được lưu vào `NguonDL.ChiTiet` dạng JSON Unicode.
 - Giao diện tự làm mới mỗi 10 phút.
 

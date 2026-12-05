@@ -15,6 +15,7 @@ Chạy:
 """
 import io
 import json
+import math
 import os
 import sqlite3
 import time
@@ -169,6 +170,31 @@ def get_noise(location=None):
 # ---------------------------------------------------------------------------
 # GỌI API MÔI TRƯỜNG
 # ---------------------------------------------------------------------------
+class EnvironmentSourceError(Exception):
+    """The upstream response cannot be used as monitoring data."""
+
+
+def environment_current(response, fields):
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise EnvironmentSourceError("Nguồn môi trường không trả JSON hợp lệ.") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("current"), dict):
+        raise EnvironmentSourceError("Nguồn môi trường thiếu đối tượng current.")
+    current = payload["current"]
+    for field in fields:
+        value = current.get(field)
+        if value is None:
+            continue
+        try:
+            valid = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+        except OverflowError:
+            valid = False
+        if not valid or (field != "temperature_2m" and value < 0):
+            raise EnvironmentSourceError("Nguồn môi trường trả chỉ số không hợp lệ.")
+    return current
+
+
 def fetch_environment(location=None):
     location = location or get_location()
     weather = requests.get(
@@ -182,6 +208,7 @@ def fetch_environment(location=None):
         timeout=15,
     )
     weather.raise_for_status()
+    w = environment_current(weather, ("temperature_2m", "relative_humidity_2m"))
     air = requests.get(
         AIR_URL,
         params={
@@ -194,7 +221,8 @@ def fetch_environment(location=None):
         timeout=15,
     )
     air.raise_for_status()
-    w, a = weather.json()["current"], air.json()["current"]
+    a = environment_current(air, ("pm2_5", "pm10", "carbon_monoxide", "nitrogen_dioxide",
+                                  "sulphur_dioxide", "ozone", "us_aqi"))
     noise = get_noise(location)
     return {
         "NhietDo": w.get("temperature_2m"),
@@ -238,11 +266,11 @@ def build_alerts(d):
 
 
 def build_analysis(d):
-    """Trả về (KetQua, NhanXet, KhuyenNghi) dựa trên US AQI (hoặc PM2.5)."""
+    """Trả về (KetQua, NhanXet, KhuyenNghi) dựa trên US AQI của nguồn."""
     aqi = d.get("US_AQI")
     if aqi is None:
-        pm = d.get("PM25") or 0
-        aqi = 25 if pm < 12 else 75 if pm < 35.5 else 125 if pm < 55.5 else 175 if pm < 150 else 250
+        return ("Chưa có dữ liệu", "Nguồn chưa có US AQI để phân loại chất lượng không khí.",
+                "Kiểm tra lại dữ liệu US AQI từ nguồn trước khi đánh giá.")
 
     if aqi <= 50:
         return ("Tốt", f"Chất lượng không khí tốt (AQI {aqi}).",
@@ -308,8 +336,8 @@ def update_environment(location):
     # Đủ 10 phút -> mới gọi API
     try:
         d = fetch_environment(location)
-    except requests.RequestException as e:
-        return jsonify({"loi": f"Không gọi được API môi trường: {e}"}), 502
+    except (requests.RequestException, EnvironmentSourceError):
+        return jsonify({"loi": "Không đọc được dữ liệu hợp lệ từ API môi trường. Hãy thử lại."}), 502
 
     # Model labels are based on demo thresholds, separate from the US AQI analysis.
     # A missing/noisy model must not prevent the live readings from being saved.
