@@ -362,8 +362,8 @@ def update_environment(location):
 
 @app.route("/api/dulieu/moinhat")
 def dulieu_moinhat():
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     rows = query("SELECT TOP 1 * FROM NguonDL WHERE MaDiaDiem = ? ORDER BY ThoiGian DESC, Manguon DESC", (location["MaDiaDiem"],))
     return jsonify(rows[0] if rows else {})
 
@@ -372,8 +372,8 @@ def dulieu_moinhat():
 def dulieu_lichsu():
     """Dữ liệu cho biểu đồ, thứ tự cũ -> mới. Ví dụ: /api/dulieu/lichsu?limit=12"""
     limit = min(max(request.args.get("limit", 12, type=int), 1), 500)
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     rows = query("SELECT TOP (?) * FROM NguonDL WHERE MaDiaDiem = ? ORDER BY ThoiGian DESC, Manguon DESC", (limit, location["MaDiaDiem"]))
     return jsonify(list(reversed(rows)))
 
@@ -381,8 +381,8 @@ def dulieu_lichsu():
 @app.route("/api/canhbao")
 def canhbao():
     limit = min(max(request.args.get("limit", 20, type=int), 1), 200)
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     return jsonify(query("""SELECT TOP (?) c.* FROM CanhBao c JOIN NguonDL n ON n.Manguon=c.Manguon
                             WHERE n.MaDiaDiem=? ORDER BY c.ThoiGian DESC, c.Macanhbao DESC""", (limit, location["MaDiaDiem"])))
 
@@ -390,8 +390,8 @@ def canhbao():
 @app.route("/api/phantich")
 def phantich():
     limit = min(max(request.args.get("limit", 1, type=int), 1), 50)
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     return jsonify(query("""SELECT TOP (?) p.* FROM PhanTichAI p JOIN NguonDL n ON n.Manguon=p.Manguon
                             WHERE n.MaDiaDiem=? ORDER BY p.ThoiGian DESC, p.Maphantich DESC""", (limit, location["MaDiaDiem"])))
 
