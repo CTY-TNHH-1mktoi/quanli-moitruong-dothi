@@ -1,15 +1,43 @@
+# Python environments and generated caches
 __pycache__/
-.pytest_cache/
+*.py[cod]
 .venv/
-iscape_data/
-.runtime/*
-!.runtime/llama-bin/
-!.runtime/llama-converter/
-tmp/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Local configuration and database backups
 .env
 .env.*
 !.env.example
 *.mdf
 *.ldf
+*.bak
 recovery/
+
+# Runtime downloads and output; keep the bundled tools
+.runtime/*
+!.runtime/llama-bin/
+!.runtime/llama-converter/
+iscape_data/
 data/training-restored/
+tmp/
+*.log
+
+# Document previews and extracted text (existing tracked files remain tracked)
+/docs/system-analysis-design/qa/render/
+/docs/system-analysis-design/qa/render-final/
+/docs/system-analysis-design/qa/page-text/
+/docs/system-analysis-design/qa/native-word.pdf
+
+# Local editor and operating-system files
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+~$*.docx
