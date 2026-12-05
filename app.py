@@ -106,7 +106,7 @@ def rows_to_dicts(cursor):
 
 
 def query(sql, params=()):
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         cur = conn.cursor()
         cur.execute(sql, params)
         return rows_to_dicts(cur)
@@ -316,7 +316,7 @@ def update_environment(location):
 
     now = datetime.now()
     try:
-        with get_conn() as conn:
+        with closing(get_conn()) as conn, conn:
             cur = conn.cursor()
             cur.execute(
                 """INSERT INTO NguonDL (TenNguon, ThoiGian, PM25, PM10, NhietDo, DoAm, TiengOn, MaDiaDiem)

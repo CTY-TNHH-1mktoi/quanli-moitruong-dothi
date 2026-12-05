@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import json
 import math
 from pathlib import Path
+from contextlib import closing
 from threading import Lock
 
 from flask import Blueprint, jsonify, request
@@ -182,7 +183,7 @@ class ReportRepository:
             if not self._schema_ready:
                 sql = Path(__file__).with_name("report_schema.sql").read_text(encoding="utf-8")
                 self.ensure_locations()
-                with self.connection_factory() as conn:
+                with closing(self.connection_factory()) as conn, conn:
                     conn.cursor().execute(sql)
                     conn.commit()
                 self._schema_ready = True
@@ -192,7 +193,7 @@ class ReportRepository:
         self.ensure_schema()
         now = datetime.now()
         start = now - timedelta(days=days)
-        with self.connection_factory() as conn:
+        with closing(self.connection_factory()) as conn, conn:
             cur = conn.cursor()
             cur.execute("""SELECT Manguon, TenNguon, ThoiGian, PM25, PM10, NhietDo, DoAm, TiengOn, MaDiaDiem
                            FROM NguonDL WHERE ThoiGian >= ? AND ThoiGian <= ? AND MaDiaDiem = ?
@@ -216,7 +217,7 @@ class ReportRepository:
     def list(self, limit, offset=0, location_id=DEFAULT_LOCATION):
         get_location(location_id)
         self.ensure_schema()
-        with self.connection_factory() as conn:
+        with closing(self.connection_factory()) as conn, conn:
             cur = conn.cursor()
             cur.execute("""SELECT MaBaoCao, TieuDe, TuNgay, DenNgay, ThoiGianTao,
                            SoNgay, SoBanGhi, SoCanhBao, MaDiaDiem FROM dbo.BaoCaoMT WHERE MaDiaDiem = ?
@@ -227,7 +228,7 @@ class ReportRepository:
     def get(self, report_id, location_id=DEFAULT_LOCATION):
         location = get_location(location_id)
         self.ensure_schema()
-        with self.connection_factory() as conn:
+        with closing(self.connection_factory()) as conn, conn:
             cur = conn.cursor()
             cur.execute("SELECT NoiDung FROM dbo.BaoCaoMT WHERE MaBaoCao = ? AND MaDiaDiem = ?", report_id, location_id)
             row = cur.fetchone()
