@@ -16,7 +16,10 @@ class AirDataTests(unittest.TestCase):
     def data():
         start = datetime(2026, 10, 19)
         return {"utc_offset_seconds": 25200, "current": {"time": "2026-10-19T10:00", "us_aqi": 42},
+                "current_units": {"us_aqi": "USAQI", "pm2_5": "μg/m³", "pm10": "μg/m³"},
+                "hourly_units": {"us_aqi": "USAQI", "pm2_5": "μg/m³", "pm10": "μg/m³"},
                 "hourly": {"time": [(start + timedelta(hours=i)).isoformat() for i in range(72)],
+                           "pm2_5": [None]*72, "pm10": [None]*72,
                            "us_aqi": [42]*24 + [120]*12 + [175]*12 + [50]*24}}
 
     def test_forecast_is_for_local_tomorrow_not_current_aqi_and_not_rain(self):

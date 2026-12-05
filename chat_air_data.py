@@ -14,6 +14,8 @@ from chat_knowledge import normalized
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 VN_TIME = timezone(timedelta(hours=7))
 CACHE_SECONDS = 600
+# Open-Meteo SDK Unit.swift: US AQI is an index, PM values are concentrations.
+AIR_UNITS = {"us_aqi": ("USAQI",), "pm2_5": ("μg/m³", "µg/m³"), "pm10": ("μg/m³", "µg/m³")}
 _cache = {}
 _lock = Lock()
 
@@ -52,12 +54,19 @@ def get_air_data(location):
         hourly = payload.get("hourly")
         if not isinstance(current, dict) or not isinstance(hourly, dict):
             raise ValueError("Missing air data")
-        if not isinstance(hourly.get("time"), list) or not isinstance(hourly.get("us_aqi"), list):
+        if not isinstance(hourly.get("time"), list):
             raise ValueError("Missing hourly array")
-        if len(hourly["time"]) != len(hourly["us_aqi"]):
-            raise ValueError("Mismatched hourly array")
+        for section in ("current_units", "hourly_units"):
+            units = payload.get(section)
+            if not isinstance(units, dict) or any(units.get(field) not in allowed
+                                                 for field, allowed in AIR_UNITS.items()):
+                raise ValueError("Missing or incompatible air units")
+        for field in AIR_UNITS:
+            if not isinstance(hourly.get(field), list) or len(hourly[field]) != len(hourly["time"]):
+                raise ValueError("Mismatched hourly array")
         result = {"MaDiaDiem": location["MaDiaDiem"], "LayLuc": local_now().isoformat(),
-                  "current": current, "hourly": hourly}
+                  "current": current, "hourly": hourly,
+                  "current_units": payload["current_units"], "hourly_units": payload["hourly_units"]}
     except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
         raise AirDataUnavailable("Chưa lấy được dữ liệu không khí từ Open-Meteo/CAMS.") from exc
     with _lock:
