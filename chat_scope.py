@@ -83,6 +83,7 @@ def future_period(message):
         return "ngày mai"
     words = {"ngay": "ngày", "kia": "kia", "sang": "sáng", "trua": "trưa",
              "chieu": "chiều", "toi": "tối", "dem": "đêm", "nay": "nay",
+             "buoi": "buổi", "vao": "vào",
              "cuoi": "cuối", "tuan": "tuần", "thang": "tháng", "nam": "năm",
              "sau": "sau", "mot": "một", "hai": "hai", "ba": "ba",
              "gio": "giờ", "phut": "phút", "nua": "nữa", "sap": "sắp"}

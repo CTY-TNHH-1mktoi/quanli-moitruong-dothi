@@ -50,6 +50,7 @@ class ForecastPeriodTests(unittest.TestCase):
                 self.assertTrue(is_time_followup(message))
                 self.assertEqual(strip_time_references(message), "")
                 self.assertIn("sáng", future_period(message))
+        self.assertEqual(future_period("Ngày kia vào buổi tối"), "ngày kia vào buổi tối")
         history = [{"role": "user", "content": "AQI sáng ngày kia thế nào?"},
                    {"role": "assistant", "content": "Đang xem dự báo."}]
         resolved = chatbot._dialogue_question("Còn bây giờ?", history)
