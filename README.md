@@ -54,7 +54,7 @@ $env:DB_NAME = 'GiamsatMT'
 .\.venv\Scripts\python.exe app.py
 ```
 
-Mở **http://127.0.0.1:5000**. Cấu hình lấy từ biến môi trường của tiến trình; `app.py` không tự đọc file `.env`. Mặc định ứng dụng nạp chatbot ở nền. Đặt `CHATBOT_PRELOAD=0` để hoãn đến câu hỏi cần model đầu tiên; đây không phải chế độ tắt chatbot.
+Mở **http://127.0.0.1:5000**. Cấu hình SQL/model được đọc khi import module; đặt biến môi trường trước khi chạy, không dựa vào file `.env` vì repo không nạp file này trước bước đọc cấu hình. Mặc định ứng dụng nạp chatbot ở nền. Đặt `CHATBOT_PRELOAD=0` để hoãn đến câu hỏi cần model đầu tiên; đây không phải chế độ tắt chatbot.
 
 Trên Windows, `run_project.cmd` dùng llama.cpp với `models/xanhnon-style-v2-f16.gguf` và giới hạn 256 token. Nếu cần giữ cấu hình backend/model tự chọn, chạy `app.py` như trên. Xem [khác biệt giữa hai cách chạy](docs/huong-dan-chi-tiet.md#cách-chạy).
 
@@ -89,7 +89,7 @@ Chạy từ thư mục gốc repo:
 node tests/test_air_overlay.cjs
 ```
 
-Các bài Python trên dùng SQL giả lập. Cách chạy các nhóm khác và kiểm tra bằng Edge có trong [hướng dẫn kiểm thử](docs/huong-dan-chi-tiet.md#kiểm-thử).
+Các bài Python trên dùng SQL giả lập. Xem [chọn nhóm kiểm tra offline](docs/kiem-thu-offline.md) để kiểm tra bản đồ, giờ nguồn và JSON/SSE của chat khi không có SQL/model. Cách chạy kiểm thử tích hợp có trong [hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md#kiểm-thử).
 
 ## Tài liệu
 

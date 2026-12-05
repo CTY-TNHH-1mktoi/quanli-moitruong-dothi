@@ -104,7 +104,7 @@ python -m venv .venv
 
 Nếu `.venv` đã tồn tại thì bỏ bước tạo môi trường, cài thư viện và chạy lại các kiểm tra ở trên. `requirements.txt` ghim `scikit-learn==1.8.0` để khớp với file mô hình; không giả định môi trường sẵn có đã đủ thư viện.
 
-Đặt cấu hình bằng `$env:TEN_BIEN = 'gia_tri'` trong cùng cửa sổ PowerShell trước khi chạy. `app.py` không tự đọc `.env`; `DB_USER` có giá trị thì dùng SQL Authentication, còn để trống thì dùng Windows Authentication. Khi dùng Windows Authentication, tài khoản Windows chạy Python cần quyền vào database.
+Đặt cấu hình bằng `$env:TEN_BIEN = 'gia_tri'` trong cùng cửa sổ PowerShell trước khi chạy. Các module đọc cấu hình SQL/model khi import; repo không có bước nạp `.env` trước đó. `DB_USER` có giá trị thì dùng SQL Authentication, còn để trống thì dùng Windows Authentication. Khi dùng Windows Authentication, tài khoản Windows chạy Python cần quyền vào database.
 
 Hai cách chạy có cấu hình khác nhau:
 
@@ -294,6 +294,8 @@ Xanh Non có nút **Hữu ích / Góp ý** dưới câu trả lời. Chỉ nội
 Theo yêu cầu tự học, khung chat tự ghi nhận câu hỏi mới phù hợp. Cách hỏi có đáp án rõ từ kho kiến thức đã kiểm tra được ghi nhớ và tự đưa vào dữ liệu train theo giờ; câu thiếu nguồn chờ bổ sung. Không lấy câu trả lời tự sinh hoặc số đo hiện tại làm sự thật để học lại. Xem [tự học từ câu hỏi mới](tu-hoc-tu-cau-hoi.md).
 
 ## Kiểm thử
+
+Nếu chỉ kiểm tra mã trong môi trường riêng hoặc sparse checkout, dùng [các nhóm offline đã phân loại](kiem-thu-offline.md). Hướng dẫn đó tách SQL/API/model giả lập khỏi các bài cần dịch vụ thật, không yêu cầu khởi động ứng dụng.
 
 Trong lúc train nền, chatbot vẫn dùng bản GGUF đang được áp dụng khi đủ RAM (tối thiểu 3 GiB để nạp, 2 GiB khi đã nạp), với tối đa 2 luồng CPU. Các câu có kiến thức và số liệu đã kiểm tra được trả lời trực tiếp. Đặt `CHATBOT_CHAT_DURING_TRAINING=0` để chỉ phục vụ các câu này khi train; mô hình Transformers không được nạp thêm cùng lượt train. Thay đổi này không tự thay trọng số đang dùng bằng adapter thử nghiệm.
 

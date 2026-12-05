@@ -7,6 +7,7 @@
 | Tài liệu | Nội dung |
 |---|---|
 | [Hướng dẫn chi tiết](huong-dan-chi-tiet.md) | Cài đặt, biến môi trường, API, bản đồ, báo cáo và kiểm thử |
+| [Kiểm tra offline](kiem-thu-offline.md) | Chọn nhóm mock, chạy Edge trên server tĩnh và hiểu giới hạn kết quả |
 | [Đóng góp mã nguồn](../CONTRIBUTING.md) | Nhánh thành viên, cách kiểm tra và mở PR |
 | [Phân tích và thiết kế hệ thống](system-analysis-design/BAO_CAO_TONG_HOP.md) | Chức năng, kiến trúc, dữ liệu và sơ đồ hệ thống |
 

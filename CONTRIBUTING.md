@@ -34,7 +34,7 @@ node tests/test_air_overlay.cjs
 git diff --check
 ```
 
-Các nhóm Python trên dùng SQL giả lập. Với giao diện, xem các kịch bản trong `tests/browser/` và [hướng dẫn kiểm thử](docs/huong-dan-chi-tiet.md#kiểm-thử).
+Các nhóm Python trên dùng SQL giả lập. [Hướng dẫn kiểm tra offline](docs/kiem-thu-offline.md) chỉ rõ phần nào được mock và các bài có thể chạy khi thiếu model/runtime. Với giao diện, xem các kịch bản trong `tests/browser/` và [hướng dẫn kiểm thử tích hợp](docs/huong-dan-chi-tiet.md#kiểm-thử).
 
 ## File và dữ liệu
 
