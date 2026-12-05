@@ -1555,7 +1555,7 @@ tests/browser/check_geolocation.py; ảnh kết quả
 
 TC04
 FR03 | Snapshot cùng địa điểm còn hạn dưới 600 giây | Gửi cập nhật đồng thời. Các yêu cầu dùng lại kết quả còn hạn và không ghi chéo dữ liệu nơi khác. | Kiểm thử cache và cách ly; hồ sơ API/SQL 07/10.
-test_locations; TEST_REPORT.md
+test_locations; docs/archive/TEST_REPORT.md
 
 TC05
 FR03 | Nguồn trả lỗi hoặc pyodbc phát sinh ngoại lệ | Gửi cập nhật. Mã lỗi và trường loi đúng; giao diện không báo tải mới thành công. | Đặc tả nghiệm thu lỗi giao dịch; chưa có kết quả riêng cho mọi điểm lỗi.
@@ -1563,7 +1563,7 @@ app.update_environment; test_locations
 
 TC06
 FR03, FR09 | Thiếu TiengOn trong bộ năm giá trị | Chạy phân loại. Trả thieu_du_lieu; dữ liệu còn lại được trình bày, không lấy tiếng ồn nơi khác. | Đã kiểm tra mô hình và trường thiếu trong hồ sơ.
-environment_predictor.py; TEST_REPORT.md
+environment_predictor.py; docs/archive/TEST_REPORT.md
 
 TC07
 FR04 | Snapshot có metadata nguồn và thời gian riêng | Mở tổng quan. Giá trị, đơn vị, địa điểm và ghi chú tiếng ồn đúng snapshot. | Đã kiểm tra dữ liệu thật 27/10.
@@ -1571,7 +1571,7 @@ home-live-desktop.png; live-verification.json
 
 TC08
 FR05 | Nền OSM sẵn sàng; sau đó giả lập tải nền lỗi | Nhấn marker, zoom, về vị trí và thử lại. Giữ dấu tham chiếu; lỗi nền không biến thành dữ liệu AQI giả. | Đã có hồ sơ kiểm tra 07/10; không chạy lại trong phiên biên soạn.
-tests/browser/check_map.py; TEST_REPORT.md
+tests/browser/check_map.py; docs/archive/TEST_REPORT.md
 
 TC09
 FR06 | Phạm vi quá rộng, ngoài vùng hoặc mẫu nguồn thiếu | Gọi lưới. Không quá 196 điểm; dữ liệu thiếu giữ trống; phạm vi sai trả lỗi phù hợp. | Kiểm thử đơn vị có mock.
@@ -1605,7 +1605,7 @@ test_environment_reports
 
 TC15
 FR10, FR11 | days là 1, 7, 30; thử thêm true, 2 và giá trị sai | Tạo, lưu và mở báo cáo. Kỳ hợp lệ trả 201; kỳ sai trả 400; nội dung mở lại khớp snapshot. | Đơn vị có mock; lưu mở SQL thật có hồ sơ 07/10.
-test_environment_reports; test_locations; TEST_REPORT.md
+test_environment_reports; test_locations; docs/archive/TEST_REPORT.md
 
 TC16
 FR11 | Mã báo cáo tồn tại nhưng location khác | Gọi chi tiết bằng mã nơi khác. Trả 404, không tiết lộ nội dung báo cáo qua nhầm ngữ cảnh. | Kiểm thử cách ly báo cáo theo địa điểm.
