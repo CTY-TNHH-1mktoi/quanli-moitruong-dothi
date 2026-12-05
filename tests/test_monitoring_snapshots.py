@@ -1,0 +1,105 @@
+"""Restore persisted snapshots with mocked SQL and a fixed clock."""
+
+from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
+import json
+import unittest
+from unittest.mock import patch
+
+import pyodbc
+
+import app as backend
+from location_catalog import get_location
+
+
+class MonitoringSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.stack = ExitStack()
+        self.addCleanup(self.stack.close)
+        self.client = backend.app.test_client()
+        self.now = datetime(2026, 12, 5, 10)
+        self.epoch = self.now.timestamp()
+        self.cache = {}
+        self.stack.enter_context(patch.object(backend, "environment_cache", self.cache))
+        self.stack.enter_context(patch.object(backend, "environment_locks", {}))
+        self.stack.enter_context(patch.object(backend.location_store, "ensure_schema"))
+        self.stack.enter_context(patch.object(backend.time, "time", return_value=self.epoch))
+        self.query = self.stack.enter_context(patch.object(backend, "query"))
+        self.update = self.stack.enter_context(patch.object(
+            backend, "update_environment", side_effect=lambda place: backend.jsonify({"refreshed": place["MaDiaDiem"]})))
+        self.saved = {"Manguon": 17, "DiaDiem": get_location("tphcm"),
+                      "ThoiGian": self.now.isoformat(),
+                      "DuLieu": {"PM25": None, "US_AQI": 75,
+                                 "ThoiGianNguonKhongKhi": "2026-12-05T09:45:00+07:00",
+                                 "TiengOn_ChiTiet": {"DoGanNhat": "2023-01-02T00:00:00Z"}}}
+
+    def set_row(self, content, timestamp=None):
+        self.query.return_value = [{"ChiTiet": content, "ThoiGian": timestamp or self.now.isoformat()}]
+
+    def refresh(self):
+        return self.client.get("/api/capnhat?location=tphcm")
+
+    def assert_refreshes(self):
+        self.cache.clear()
+        self.update.reset_mock()
+        response = self.refresh()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"refreshed": "tphcm"})
+        self.update.assert_called_once_with(get_location("tphcm"))
+        self.assertEqual(self.cache, {})
+
+    def test_recent_snapshot_is_reused_without_changing_source_values_or_times(self):
+        self.set_row(json.dumps(self.saved))
+        for _ in range(2):
+            response = self.refresh()
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json(), self.saved)
+        self.query.assert_called_once()
+        self.update.assert_not_called()
+        self.assertEqual(self.cache["tphcm"], {"time": self.epoch, "result": self.saved})
+
+    def test_broken_json_or_wrong_top_level_types_are_not_cached(self):
+        for content in (None, "{", "null", "[]", '"text"', "12", "true"):
+            with self.subTest(content=content):
+                self.set_row(content)
+                self.assert_refreshes()
+
+    def test_wrong_place_and_invalid_nested_objects_are_not_reused(self):
+        cases = [{}, {**self.saved, "DiaDiem": get_location("hanoi")}]
+        for field in ("DiaDiem", "DuLieu"):
+            cases.extend({**self.saved, field: value} for value in (None, [], "wrong", 3))
+        for saved in cases:
+            with self.subTest(saved=saved):
+                self.set_row(json.dumps(saved))
+                self.assert_refreshes()
+
+    def test_bad_saved_time_does_not_turn_into_a_client_error(self):
+        for timestamp in (None, "bad", "2026-99-05", [], 123):
+            with self.subTest(timestamp=timestamp):
+                self.query.return_value = [{"ChiTiet": json.dumps(self.saved), "ThoiGian": timestamp}]
+                self.assert_refreshes()
+
+    def test_future_and_expired_snapshots_are_not_marked_fresh(self):
+        for seconds in (1, -backend.API_REFRESH_SECONDS, -86400):
+            with self.subTest(seconds=seconds):
+                self.set_row(json.dumps(self.saved), (self.now + timedelta(seconds=seconds)).isoformat())
+                self.assert_refreshes()
+
+    def test_aware_saved_time_uses_its_original_offset(self):
+        timestamp = datetime.fromtimestamp(self.epoch, timezone.utc).isoformat()
+        self.set_row(json.dumps(self.saved), timestamp)
+        self.assertEqual(self.refresh().get_json(), self.saved)
+        self.update.assert_not_called()
+        self.assertEqual(self.cache["tphcm"]["time"], self.epoch)
+
+    def test_sql_failure_still_returns_503_without_refreshing(self):
+        self.query.side_effect = pyodbc.Error("private connection details")
+        with patch.object(backend.app.logger, "exception"):
+            response = self.refresh()
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("private", response.get_data(as_text=True))
+        self.update.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
