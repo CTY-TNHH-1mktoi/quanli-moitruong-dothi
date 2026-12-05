@@ -59,7 +59,8 @@ def expand_shorthand(question):
 
 
 _FUTURE_TIME = (
-    r"(?:ngay kia|(?:(?:sang|trua|chieu|toi|dem) )?(?:ngay )?mai|"
+    r"(?:(?:(?:buoi )?(?:sang|trua|chieu|toi|dem) )?(?:ngay kia|(?:ngay )?mai)"
+    r"(?: (?:vao )?buoi (?:sang|trua|chieu|toi|dem))?|"
     r"(?:sang|trua|chieu|toi|dem) nay|cuoi tuan(?: nay| toi)?|"
     r"(?:ngay|tuan|thang|nam) (?:sau|toi)|"
     r"(?:mot|hai|ba|\d+) (?:gio|phut|ngay) nua|sap toi)"

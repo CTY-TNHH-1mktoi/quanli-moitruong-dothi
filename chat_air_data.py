@@ -119,7 +119,10 @@ def forecast_window(message, now=None):
         end=start+timedelta(hours=1)
         return (start,end) if end>now else None
     periods = {"sang": (5, 12), "trua": (11, 14), "chieu": (12, 18), "toi": (18, 24), "dem": (20, 24)}
-    part = re.search(r"\b(sang|trua|chieu|toi|dem) (?:ngay )?(mai|nay)\b", question)
+    day_phrase = r"(?:ngay kia|(?:ngay )?mai|(?:hom )?nay)"
+    part = re.search(r"\b(sang|trua|chieu|toi|dem) " + day_phrase + r"\b", question)
+    if not part:
+        part = re.search(r"\b" + day_phrase + r" (?:vao )?buoi (sang|trua|chieu|toi|dem)\b", question)
     if part:
         first, last = periods[part[1]]
         start += timedelta(hours=first)
