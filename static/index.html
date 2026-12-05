@@ -50,7 +50,7 @@
     </nav>
     <div class="sidebar-footer"><span class="sidebar-status-dot"></span><span>Open-Meteo · NoiseCapture<small>Nguồn dữ liệu môi trường</small></span></div>
   </aside>
-  <button type="button" id="sidebarBackdrop" class="sidebar-backdrop" aria-label="Đóng menu" hidden></button>
+  <button type="button" id="sidebarBackdrop" class="sidebar-backdrop" aria-label="Đóng menu" tabindex="-1" hidden></button>
   <header class="header dashboard-header">
     <div class="header-start">
       <button type="button" class="icon-button menu-toggle" id="sidebarToggle" aria-label="Mở menu điều hướng" aria-controls="dashboardSidebar" aria-expanded="false"><svg class="ui-icon"><use href="#icon-menu"/></svg></button>
@@ -236,6 +236,7 @@
       </div>
       <div class="trend-card">
         <div class="trend-header"><div><span>Xu hướng PM2.5</span><strong id="trendLabel">—</strong></div><div class="trend-value"><span id="trendValue">—</span> <small>µg/m³</small></div></div>
+        <p class="trend-time" id="trendTime" role="status">Đang tải lịch sử PM2.5…</p>
         <canvas id="trendCanvas" aria-label="Biểu đồ xu hướng PM2.5"></canvas>
         <div class="chart-labels" id="chartLabels"></div>
       </div>

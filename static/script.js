@@ -197,6 +197,10 @@ function renderCurrentFailed() {
 const canvas = $('#trendCanvas');
 let trendPoints = [];               // [{ v: giá trị PM2.5, t: thời gian }]
 
+function trendTimestamp(value) {
+  return typeof value === 'string' && value.trim() ? parseDate(value) : null;
+}
+
 function renderTrend(rows) {
   trendPoints = rows
     .filter((r) => r.PM25 !== null && r.PM25 !== undefined)
@@ -208,6 +212,10 @@ function renderTrend(rows) {
 
   $('#trendValue').textContent = formatNumber(last, 1);
   $('#trendLabel').textContent = describeTrend(trendPoints);
+  const latest = trendPoints[n - 1];
+  $('#trendTime').textContent = !latest ? 'Chưa có bản ghi PM2.5.'
+    : trendTimestamp(latest.t) ? `Bản ghi gần nhất: ${formatFull(latest.t)}`
+    : 'Bản ghi gần nhất chưa có thời gian hợp lệ.';
 
   // Nhãn thời gian: tối đa 5 mốc, lấy từ dữ liệu thật
   const labels = $('#chartLabels');
@@ -216,7 +224,21 @@ function renderTrend(rows) {
     const count = Math.min(5, n);
     const indexes = new Set(Array.from({ length: count }, (_, i) => Math.round((i * (n - 1)) / Math.max(count - 1, 1))));
     [...indexes].forEach((idx) => {
-      labels.append(el('span', '', idx === n - 1 ? 'Hiện tại' : formatClock(trendPoints[idx].t)));
+      const stamp = trendPoints[idx].t;
+      const date = trendTimestamp(stamp);
+      if (!date) {
+        const unknown = el('span', '', '—');
+        unknown.setAttribute('aria-label', 'Chưa rõ thời gian');
+        labels.append(unknown);
+        return;
+      }
+      const marker = el('time');
+      marker.dateTime = stamp;
+      marker.title = formatFull(stamp);
+      marker.setAttribute('aria-label', marker.title);
+      marker.append(el('span', '', formatClock(stamp)),
+        el('small', '', `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`));
+      labels.append(marker);
     });
   }
 
@@ -261,7 +283,7 @@ function drawTrend() {
   $('#chartLabels').style.paddingLeft = `${pad.left}px`;
   $('#chartLabels').style.paddingRight = `${pad.right}px`;
   const description = trendPoints.length
-    ? `Biểu đồ xu hướng PM2.5 gồm ${trendPoints.length} lần đo, gần nhất là ${formatNumber(values[values.length - 1], 1)} µg/m³`
+    ? `Biểu đồ xu hướng PM2.5 gồm ${trendPoints.length} bản ghi, gần nhất là ${formatNumber(values[values.length - 1], 1)} µg/m³. ${$('#trendTime').textContent}`
     : 'Biểu đồ xu hướng PM2.5, chưa có dữ liệu';
   canvas.setAttribute('aria-label', `${description}. Trục dọc từ 0 đến ${max} µg/m³, mỗi mốc ${step} µg/m³.`);
 
@@ -338,6 +360,7 @@ function renderTrendFailed() {
   trendPoints = [];
   $('#trendValue').textContent = '—';
   $('#trendLabel').textContent = 'Không tải được lịch sử';
+  $('#trendTime').textContent = 'Chưa tải được lịch sử PM2.5.';
   $('#chartLabels').replaceChildren();
   drawTrend();
 }
