@@ -120,22 +120,47 @@ def forecast_window(message, now=None):
     return start, end
 
 
-def forecast_aqi(data, window):
-    if window is None:
-        return []
+def hourly_indices(times, window):
+    """Select exactly one sample at each whole hour in a half-open window."""
+    if not window or not isinstance(times, list):
+        return None
     start, end = window
-    points = []
-    for stamp, value in zip(data["hourly"]["time"], data["hourly"]["us_aqi"]):
+    if (start.tzinfo is None or end.tzinfo is None or start >= end
+            or any((stamp.minute, stamp.second, stamp.microsecond) != (0, 0, 0)
+                   for stamp in (start, end))):
+        return None
+    expected = {start + timedelta(hours=i)
+                for i in range(int((end - start).total_seconds() // 3600))}
+    selected = {}
+    for index, stamp in enumerate(times):
         try:
             moment = datetime.fromisoformat(stamp)
             moment = moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)
         except (TypeError, ValueError):
             continue
-        value = number(value)
-        if value is not None and start <= moment < end:
-            points.append((moment, value))
-    # Don't summarize a partial day as if a whole-day forecast were available.
-    expected = int((end - start).total_seconds() // 3600)
-    if expected <= 0 or len({stamp for stamp, _ in points}) != expected:
+        if start <= moment < end:
+            if moment not in expected or moment in selected:
+                return None
+            selected[moment] = index
+    if set(selected) != expected:
+        return None
+    return sorted(selected.items())
+
+
+def forecast_aqi(data, window):
+    hourly = data.get("hourly") if isinstance(data, dict) else None
+    if not isinstance(hourly, dict):
         return []
-    return sorted(points)
+    times, values = hourly.get("time"), hourly.get("us_aqi")
+    if not isinstance(times, list) or not isinstance(values, list) or len(times) != len(values):
+        return []
+    selected = hourly_indices(times, window)
+    if not selected:
+        return []
+    points = []
+    for moment, index in selected:
+        value = number(values[index])
+        if value is None:
+            return []
+        points.append((moment, value))
+    return points
