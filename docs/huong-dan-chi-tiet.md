@@ -11,7 +11,7 @@ Backend Flask gọi Open-Meteo và NoiseCapture, lưu vào SQL Server; frontend 
 
 Đã bổ sung bộ hội thoại tiếng Việt có lọc và mẫu hỏi đáp môi trường tại `data/xanhnon/`. Chatbot tra cứu 20 chủ đề có nguồn qua `chat_knowledge.py`; số đo hiện tại vẫn đọc từ bảng giám sát. Hai bộ hội thoại gốc dùng cho fine-tune, không làm nguồn khẳng định về AQI. Chuẩn bị dữ liệu không tự thay trọng số mô hình. Xem [hướng dẫn dữ liệu và LoRA](../data/xanhnon/README.md).
 
-Đã train và kích hoạt bản **XanhNon-Style-v2** qua `models/xanhnon-active.json`: 60 bước học hỗn hợp và 21 bước tập trung cách diễn đạt. Trên 11 tình huống hồi quy, luồng ứng dụng đạt 11/11; riêng phần sinh tự do đạt 8/11 nên các câu so sánh bụi, tiếp nối về phổi và phân loại AQI giả định sử dụng kiến thức/quy tắc đã kiểm chứng. Cấu hình bản được chọn nằm trong [manifest mô hình](../models/xanhnon-active.json).
+[Manifest mô hình](../models/xanhnon-active.json) ghi bản **XanhNon-Style-v2**, kích hoạt ngày 19/10/2026: 60 bước học hỗn hợp và 21 bước tập trung cách diễn đạt. Kết quả 11/11 tình huống hồi quy qua luồng ứng dụng và 8/11 ở phần sinh tự do thuộc lần đánh giá trước; các câu so sánh bụi, tiếp nối về phổi và phân loại AQI giả định sử dụng kiến thức/quy tắc đã kiểm chứng. Các kết quả này không xác nhận model đang được nạp trên máy hiện tại; cần kiểm tra file và cấu hình runtime bên dưới.
 
 `chat_scope.py` nhận diện chủ đề trước khi sinh câu trả lời. Câu hỏi ngoài chuyên môn đi qua luồng hội thoại của mô hình, không bị ép trả câu giới thiệu cố định. Luồng này giữ ngữ cảnh liên quan và không đưa số liệu bảng giám sát vào câu hỏi ngoài môi trường. Các câu hỏi môi trường tiếp tục ưu tiên dữ liệu và kiến thức có nguồn; câu nối tiếp ngắn được xét theo các lượt hỏi trước. Bộ lọc đầu ra loại câu giới thiệu cũ nếu mô hình sinh lại.
 
@@ -78,6 +78,22 @@ demoth1/
 - ODBC Driver 17 for SQL Server
 - Kết nối Internet (gọi Open-Meteo và tải dữ liệu tiếng ồn)
 
+## Kiểm tra trước khi chạy
+
+Kiểm tra Python, thư viện và driver mà không kết nối database hoặc khởi động chatbot:
+
+```powershell
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -B -c "import pyodbc; print(pyodbc.drivers())"
+```
+
+`pip check` cần báo `No broken requirements found.`; nó không kiểm tra SQL Server, file model hay khả năng chạy binary. Cài gói `pyodbc` không tự cài ODBC Driver. Tên trong `pyodbc.drivers()` phải khớp `DB_DRIVER`; nếu dùng driver khác, đặt biến này trước khi chạy ứng dụng.
+
+Với bản clone đầy đủ, kiểm tra `environment_rf.joblib`, thư mục `models/` và `.runtime/llama-bin/`. `git lfs pull` chỉ tải đối tượng LFS, không khôi phục các thư mục bị sparse checkout loại ra. Bản checkout chỉ có mã nguồn có thể chạy các bài mock trong [phần kiểm thử](#kiểm-thử); thiếu trọng số/binary không chứng minh chức năng suy luận bị lỗi.
+
+Khi chọn chatbot, biến `CHATBOT_MODEL_DIR` và `CHATBOT_GGUF_PATH` được ưu tiên. Nếu không đặt, `chatbot.py` dùng kết quả đọc `models/xanhnon-active.json`; manifest vắng hoặc không hợp lệ thì dùng đường dẫn mô hình gốc. `model_release.py` kiểm tra GGUF, trọng số nền và adapter; trường hợp thiếu adapter chỉ chấp nhận GGUF khớp hash đã ghi. Xem tên trong manifest chưa đủ để kết luận model nào đang chạy.
+
 ## Cách chạy
 
 ```powershell
@@ -86,7 +102,20 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Nếu `.venv` đã tồn tại thì chỉ cần chạy hai lệnh cuối. Môi trường `.venv` trong dự án đã được cài `scikit-learn==1.8.0` để khớp với file mô hình.
+Nếu `.venv` đã tồn tại thì bỏ bước tạo môi trường, cài thư viện và chạy lại các kiểm tra ở trên. `requirements.txt` ghim `scikit-learn==1.8.0` để khớp với file mô hình; không giả định môi trường sẵn có đã đủ thư viện.
+
+Đặt cấu hình bằng `$env:TEN_BIEN = 'gia_tri'` trong cùng cửa sổ PowerShell trước khi chạy. `app.py` không tự đọc `.env`; `DB_USER` có giá trị thì dùng SQL Authentication, còn để trống thì dùng Windows Authentication. Khi dùng Windows Authentication, tài khoản Windows chạy Python cần quyền vào database.
+
+Hai cách chạy có cấu hình khác nhau:
+
+| Lệnh | Cách chọn chatbot |
+|---|---|
+| `.\.venv\Scripts\python.exe app.py` | Giữ biến môi trường đã đặt; nếu không có thì đọc manifest rồi dùng đường dẫn dự phòng |
+| `.\run_project.cmd` | Đặt `CHATBOT_BACKEND=llama_cpp`, `CHATBOT_GGUF_PATH` tới `models/xanhnon-style-v2-f16.gguf` và `CHATBOT_MAX_NEW_TOKENS=256` trước khi gọi Python |
+
+`run_project.cmd` mở trang đang có nếu `/api/chat/status` trả HTTP thành công; thao tác đó không áp dụng cấu hình mới và không xác nhận SQL hay model đã sẵn sàng. `app.py` cũng kiểm tra ứng dụng tại cổng 5000 trước khi khởi động. Mã hiện dùng cố định `127.0.0.1:5000`, không đọc biến `PORT`.
+
+Mặc định `CHATBOT_PRELOAD=1` nạp model ở nền. Đặt `0` chỉ hoãn nạp tới câu hỏi cần model đầu tiên. Khi chỉ kiểm tra mã bằng mock, dùng lệnh unittest, không cần chạy `app.py`.
 
 Mở trình duyệt tại **http://localhost:5000**
 
@@ -118,13 +147,13 @@ Endpoint chỉ đọc, không tạo snapshot hay sửa schema, không gọi Open
 | `DB_DRIVER` | `ODBC Driver 17 for SQL Server` | Tên ODBC driver |
 | `DB_CONNECT_TIMEOUT` | `5` | Giới hạn đăng nhập SQL theo giây, tối thiểu 1; health API dùng cùng giá trị cho query timeout |
 | `NOISE_RADIUS_KM` | `2` | Bán kính lấy dữ liệu tiếng ồn quanh tọa độ tiếng ồn của địa điểm đang chọn |
-| `CHATBOT_MODEL_DIR` | `models/xanhnon-qwen2.5-0.5b-vietnamese` | Thư mục mô hình Xanh Non; mặc định tính từ thư mục dự án |
+| `CHATBOT_MODEL_DIR` | `base_model` trong manifest hợp lệ; nếu thiếu thì `models/xanhnon-qwen2.5-0.5b-vietnamese` | Biến môi trường ghi đè thư mục mô hình nền |
 | `CHATBOT_CPU_THREADS` | `4` | Số luồng CPU chạy chatbot (giới hạn 1–8) |
 | `CHATBOT_MAX_NEW_TOKENS` | `256` | Giới hạn sinh mặc định cho câu hỏi ngắn (32–4096); đặt `-1` để sinh đến EOS |
 | `CHATBOT_DETAIL_MAX_NEW_TOKENS` | `768` | Ngân sách cho câu hỏi yêu cầu chi tiết (32–4096), luôn ít nhất bằng ngân sách mặc định |
 | `CHATBOT_BACKEND` | `auto` | Ưu tiên llama.cpp khi có binary và GGUF; dùng `transformers` để chọn cách chạy PyTorch |
 | `CHATBOT_LLAMA_SERVER` | `.runtime/llama-bin/llama-server.exe` trên Windows | Đường dẫn binary llama.cpp |
-| `CHATBOT_GGUF_PATH` | `models/xanhnon-f16.gguf` | File GGUF chuyển đổi từ gói mô hình |
+| `CHATBOT_GGUF_PATH` | `gguf` trong manifest hợp lệ; nếu thiếu thì `models/xanhnon-f16.gguf` | Biến môi trường ghi đè file GGUF; `run_project.cmd` đặt đường dẫn Style-v2 |
 | `CHATBOT_PRELOAD` | `1` | Nạp mô hình ở nền khi khởi động; đặt `0` để nạp khi hỏi lần đầu |
 
 Ví dụ (PowerShell): `$env:DB_SERVER = ".\SQLEXPRESS"; python app.py`
@@ -196,13 +225,13 @@ Lớp màu dùng dữ liệu **Open-Meteo / CAMS Global**, không phải AccuWea
 
 Ưu tiên hiện tại là giao tiếp tự nhiên, ngữ cảnh nhiều lượt và biết hỏi lại khi tư vấn; cá nhân hóa để giai đoạn có đăng nhập. Xem [tiêu chí và cơ chế huấn luyện tự động](tieu-chi-xanhnon.md). Câu hỏi về ngày mai sử dụng dự báo không khí theo giờ Open-Meteo/CAMS; câu hỏi hiện tại có thể đọc lại SQL khi bộ nhớ tạm trống. Những lần đọc bổ sung cho chatbot không tạo bản ghi giám sát mới.
 
-Gói `xanhnon-model.zip` đã được giải nén vào `models/xanhnon-qwen2.5-0.5b-vietnamese/`, gồm `model.safetensors`, cấu hình, tokenizer và giấy phép đi kèm. Các tệp phải nằm cùng thư mục. Hai tệp trọng số lớn (`model.safetensors` và `models/xanhnon-f16.gguf`) được lưu bằng Git LFS. Sau khi clone, cài Git LFS và chạy `git lfs pull` để tải đủ mô hình.
+Mô hình nền nằm ở `models/xanhnon-qwen2.5-0.5b-vietnamese/`, gồm `model.safetensors`, cấu hình, tokenizer và giấy phép đi kèm. Các tệp phải nằm cùng thư mục. Trọng số nền và các GGUF gốc/Style-v2 dùng Git LFS theo `.gitattributes`. Sau khi clone đầy đủ, cài Git LFS và chạy `git lfs pull`; với sparse checkout, xem [kiểm tra trước khi chạy](#kiểm-tra-trước-khi-chạy).
 
 Chatbot ưu tiên llama.cpp trên CPU và sử dụng mẫu hội thoại của tokenizer trong gói ZIP. Câu hỏi và trọng số được xử lý trên máy; không gọi dịch vụ chatbot bên ngoài và không tải thêm mô hình. Internet vẫn cần cho các API môi trường hiện có. Khi thiếu bản GGUF hoặc binary, chế độ `auto` dùng PyTorch/Transformers với trọng số safetensors gốc.
 
 Mô hình được nạp trước ở nền khi chạy `app.py`; giao diện hiển thị trạng thái khởi động/sẵn sàng. File safetensors gốc được chuyển sang GGUF F16 bằng bộ chuyển đổi chính thức của llama.cpp; không thay bằng mô hình khác. Binary CPU Windows b11471 và giấy phép đi kèm nằm trong `.runtime/llama-bin/`. Flask tự mở một tiến trình llama.cpp ẩn, chỉ lắng nghe ở `127.0.0.1` trên cổng trống; tiến trình được đóng khi dừng ứng dụng. Log nằm tại `.runtime/xanhnon-server.log`.
 
-Phản hồi được hiển thị từng đoạn ngay khi mô hình sinh chữ. Trong phép thử trên máy này, llama.cpp đạt khoảng 10 token/giây, so với khoảng 2 token/giây của PyTorch float32. Khi kiểm tra trên giao diện với dữ liệu môi trường thực tế, hai câu ngắn có chữ đầu tiên sau khoảng 1,5–4,7 giây và hoàn tất sau 6–18 giây; câu hỏi dài và lịch sử dài vẫn cần thêm thời gian. PyTorch vẫn dùng float32 trên CPU hoặc float16 trên CUDA khi chọn backend `transformers`; các cách INT8 từng làm mô hình trả lời lệch chủ đề đã được bỏ khỏi cấu hình.
+Phản hồi được hiển thị từng đoạn ngay khi mô hình sinh chữ. Phép thử cũ ghi nhận llama.cpp khoảng 10 token/giây, so với khoảng 2 token/giây của PyTorch float32; hai câu ngắn có chữ đầu tiên sau khoảng 1,5–4,7 giây và hoàn tất sau 6–18 giây. Đây là số đo lịch sử, không phải tốc độ đã kiểm tra trên máy hiện tại; câu hỏi dài và lịch sử dài vẫn cần thêm thời gian. PyTorch vẫn dùng float32 trên CPU hoặc float16 trên CUDA khi chọn backend `transformers`; các cách INT8 từng làm mô hình trả lời lệch chủ đề đã được bỏ khỏi cấu hình.
 
 Xanh Non mặc định trả lời thẳng, khoảng 2–3 câu ngắn: kết luận, lý do và tối đa một lưu ý. Các câu hỏi ngắn về việc ra ngoài hoặc AQI hiện tại được trả lời trực tiếp từ **US AQI hợp lệ của địa điểm đang chọn**, theo [thang AQI của AirNow/EPA](https://www.airnow.gov/aqi/aqi-basics/) và [hướng dẫn hoạt động](https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf). AQI thiếu, âm, không hữu hạn hoặc không phải số không được coi là 0; nhãn phân tích cũ không được dùng để suy đoán. Các câu hỏi định nghĩa ngắn “AQI/PM2.5/PM10 là gì?” dùng nội dung tham chiếu cố định; giải thích về bụi mịn có thêm [kiến thức EPA](https://www.epa.gov/pm-pollution/particulate-matter-pm-basics) trong ngữ cảnh. Những câu hỏi khác vẫn dùng mô hình tại máy, được nhắc bám số liệu và tránh thêm lời khuyên không liên quan. Câu hỏi giả định, thời gian khác, địa điểm khác được nêu rõ hoặc tình trạng sức khỏe riêng không dùng đường trả lời ngắn chỉ dựa vào AQI hiện có.
 

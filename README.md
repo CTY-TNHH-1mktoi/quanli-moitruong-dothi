@@ -18,7 +18,7 @@ Cần **Git LFS**, **Python 3.13**, **SQL Server** và **ODBC Driver 17 for SQL 
 
 ```powershell
 git lfs install
-git clone https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi.git
+git clone --branch main https://github.com/CTY-TNHH-1mktoi/quanli-moitruong-dothi.git
 cd quanli-moitruong-dothi
 git lfs pull
 ```
@@ -29,6 +29,16 @@ git lfs pull
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+`pyodbc` là thư viện Python; ODBC Driver cần cài riêng trên Windows. Có thể kiểm tra môi trường mà chưa mở kết nối SQL hoặc nạp model:
+
+```powershell
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -B -c "import pyodbc; print(pyodbc.drivers())"
+```
+
+Danh sách driver cần có tên khớp `DB_DRIVER`. Nếu chỉ sửa mã hoặc tài liệu trong sparse checkout, xem [cách kiểm tra khi thiếu model/runtime](docs/huong-dan-chi-tiet.md#kiểm-tra-trước-khi-chạy).
 
 ### 3. Chuẩn bị database
 
@@ -44,7 +54,9 @@ $env:DB_NAME = 'GiamsatMT'
 .\.venv\Scripts\python.exe app.py
 ```
 
-Mở **http://127.0.0.1:5000**. Trên Windows, có thể dùng `run_project.cmd` sau khi đã cài đủ thư viện và mô hình.
+Mở **http://127.0.0.1:5000**. Cấu hình lấy từ biến môi trường của tiến trình; `app.py` không tự đọc file `.env`. Mặc định ứng dụng nạp chatbot ở nền. Đặt `CHATBOT_PRELOAD=0` để hoãn đến câu hỏi cần model đầu tiên; đây không phải chế độ tắt chatbot.
+
+Trên Windows, `run_project.cmd` dùng llama.cpp với `models/xanhnon-style-v2-f16.gguf` và giới hạn 256 token. Nếu cần giữ cấu hình backend/model tự chọn, chạy `app.py` như trên. Xem [khác biệt giữa hai cách chạy](docs/huong-dan-chi-tiet.md#cách-chạy).
 
 ```powershell
 curl.exe -i http://127.0.0.1:5000/api/health
