@@ -218,10 +218,12 @@ def _system_prompt(snapshot, detailed=False, selected_fields=None):
     return prompt
 
 
-def _reading(value, nonnegative=True):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+def _reading(value, nonnegative=True, maximum=None):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return value if not nonnegative or value >= 0 else None
+    if (nonnegative and value < 0) or (maximum is not None and value > maximum):
+        return None
+    return value if math.isfinite(value) else None
 
 
 def _aqi_guidance(aqi):
@@ -332,7 +334,8 @@ def _dashboard_context(snapshot, selected_fields=None):
         fields = tuple(item for item in fields if item[0] in selected_fields)
     values = []
     for field, label, unit in fields:
-        value = _reading(readings.get(field), nonnegative=field != "NhietDo")
+        value = _reading(readings.get(field), nonnegative=field != "NhietDo",
+                         maximum=100 if field == "DoAm" else None)
         values.append(f"{label}: {value:g} {unit}".rstrip() if value is not None
                       else f"{label}: chưa có dữ liệu")
     timestamp = str((snapshot or {}).get("ThoiGian", "chưa rõ"))[:16].replace("T", " ")
@@ -347,7 +350,8 @@ def _dashboard_context(snapshot, selected_fields=None):
         if air_time:
             prompt += f"Thời gian dữ liệu không khí từ nguồn: {air_time}.\n"
     if any(field in {"NhietDo", "DoAm"} and
-           _reading(readings.get(field), nonnegative=field != "NhietDo") is not None
+           _reading(readings.get(field), nonnegative=field != "NhietDo",
+                    maximum=100 if field == "DoAm" else None) is not None
            for field, _, _ in fields):
         weather_time = _source_timestamp(readings.get("ThoiGianNguonThoiTiet"))
         if weather_time:
@@ -416,9 +420,7 @@ def _weather_reply(message, history, snapshot):
         stamp = str(snapshot.get("ThoiGianThoiTiet") or snapshot.get("ThoiGian") or "chưa rõ")[:16].replace("T", " ")
         return f"Số liệu thời tiết ở {location['Ten']} đã cũ (cập nhật {stamp}). Bạn cập nhật lại để mình xem tình hình hiện tại nhé."
     temperature = _reading(readings.get("NhietDo"), nonnegative=False)
-    humidity = _reading(readings.get("DoAm"))
-    if humidity is not None and humidity > 100:
-        humidity = None
+    humidity = _reading(readings.get("DoAm"), maximum=100)
     if fields == ("NhietDo",):
         return (f"Ở {location['Ten']} hiện là {temperature:g} °C." if temperature is not None
                 else f"Mình chưa có số đo nhiệt độ ở {location['Ten']}.")
@@ -1022,6 +1024,11 @@ def _generate_raw(message, history, snapshot, on_text=None, cancelled=None):
     # Old replies can contain copied instructions; keep them out of future turns.
     history = [{**item, "content": clean_reply(item["content"])} if item["role"] == "assistant" else item
                for item in history]
+    # Apply the same humidity bounds to compact evidence and dashboard prompts.
+    # Copy the snapshot so validation never changes cached/source readings.
+    if snapshot and "DoAm" in (snapshot.get("DuLieu") or {}):
+        snapshot = {**snapshot, "DuLieu": {**snapshot["DuLieu"],
+                    "DoAm": _reading(snapshot["DuLieu"]["DoAm"], maximum=100)}}
     if MODEL_PROMPT_PROFILE in {'grounded-v15','grounded-v16'}:
         if MODEL_PROMPT_PROFILE == 'grounded-v16':
             from chat_briefing_v16 import compact_messages

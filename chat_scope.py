@@ -59,7 +59,8 @@ def expand_shorthand(question):
 
 
 _FUTURE_TIME = (
-    r"(?:ngay kia|(?:(?:sang|trua|chieu|toi|dem) )?(?:ngay )?mai|"
+    r"(?:(?:(?:buoi )?(?:sang|trua|chieu|toi|dem) )?(?:ngay kia|(?:ngay )?mai)"
+    r"(?: (?:vao )?buoi (?:sang|trua|chieu|toi|dem))?|"
     r"(?:sang|trua|chieu|toi|dem) nay|cuoi tuan(?: nay| toi)?|"
     r"(?:ngay|tuan|thang|nam) (?:sau|toi)|"
     r"(?:mot|hai|ba|\d+) (?:gio|phut|ngay) nua|sap toi)"
@@ -82,6 +83,7 @@ def future_period(message):
         return "ngày mai"
     words = {"ngay": "ngày", "kia": "kia", "sang": "sáng", "trua": "trưa",
              "chieu": "chiều", "toi": "tối", "dem": "đêm", "nay": "nay",
+             "buoi": "buổi", "vao": "vào",
              "cuoi": "cuối", "tuan": "tuần", "thang": "tháng", "nam": "năm",
              "sau": "sau", "mot": "một", "hai": "hai", "ba": "ba",
              "gio": "giờ", "phut": "phút", "nua": "nữa", "sap": "sắp"}

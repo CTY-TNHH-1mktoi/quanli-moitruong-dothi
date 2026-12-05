@@ -28,6 +28,7 @@ Bổ sung 30 mẫu huấn luyện `environment_advice`: 25 mẫu train và 5 m�
 
 - Dữ liệu hiện tại: bộ nhớ ứng dụng, bản ghi SQL của đúng địa điểm, rồi truy vấn không khí chỉ đọc khi thiếu/cũ.
 - Dự báo: Open-Meteo/CAMS, theo giờ, múi giờ Việt Nam, phạm vi 5 ngày. Khoảng thấp–cao của các giờ không được gọi là AQI trung bình cả ngày. Thiếu giờ hợp lệ thì không tóm tắt thành dự báo đủ ngày.
+- Kiểm tra dữ liệu nguồn, lưới giờ, buổi/ngày trong câu nối tiếp và độ ẩm được mô tả ở [Kiểm tra dữ liệu dự báo cho Xanh Non](kiem-thu-du-bao-chat.md), kèm phạm vi mock và phần chưa thử bằng nguồn/model thật.
 - Khuyến nghị: thang US AQI và hướng dẫn hoạt động EPA/AirNow, với nguồn ghi trong kho kiến thức. Không coi nồng độ PM là giá trị AQI.
 - Nguồn chính: https://open-meteo.com/en/docs/air-quality-api ; https://www.airnow.gov/aqi/aqi-basics/ ; https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf
 
