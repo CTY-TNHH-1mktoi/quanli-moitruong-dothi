@@ -288,12 +288,17 @@ def capnhat():
                         WHERE MaDiaDiem = ? AND ChiTiet IS NOT NULL
                         ORDER BY ThoiGian DESC, Manguon DESC""", (identifier,))
         if rows:
-            timestamp = datetime.fromisoformat(rows[0]["ThoiGian"]).timestamp()
-            if 0 <= time.time() - timestamp < API_REFRESH_SECONDS:
-                saved = json.loads(rows[0]["ChiTiet"])
-                if saved.get("DiaDiem", {}).get("MaDiaDiem") == identifier:
-                    environment_cache[identifier] = {"time": timestamp, "result": saved}
-                    return jsonify(saved)
+            try:
+                timestamp = datetime.fromisoformat(rows[0].get("ThoiGian")).timestamp()
+                saved = json.loads(rows[0].get("ChiTiet"))
+            except (ValueError, TypeError, OverflowError, OSError):
+                saved = None
+            if (isinstance(saved, dict) and isinstance(saved.get("DiaDiem"), dict)
+                    and saved["DiaDiem"].get("MaDiaDiem") == identifier
+                    and isinstance(saved.get("DuLieu"), dict)
+                    and 0 <= time.time() - timestamp < API_REFRESH_SECONDS):
+                environment_cache[identifier] = {"time": timestamp, "result": saved}
+                return jsonify(saved)
         return update_environment(location)
 
 
