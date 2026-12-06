@@ -12,7 +12,7 @@
 
 ## Cài đặt và chạy
 
-Cần **Git LFS**, **Python 3.13**, **SQL Server** và **ODBC Driver 17 for SQL Server**. Cần Internet để lấy dữ liệu môi trường. Node.js và Microsoft Edge chỉ cần cho các bài kiểm tra JavaScript/trình duyệt.
+Cách chạy dưới đây dùng **Python 3.13**, **SQL Server**, **ODBC Driver 17 for SQL Server** và **Git LFS** để lấy trọng số. Cần Internet để lấy dữ liệu môi trường. Nếu chỉ sửa mã hoặc tài liệu, có thể dùng checkout thiếu model và chạy các bài mock; không cần SQL Server đang chạy. Node.js và Microsoft Edge chỉ cần cho các bài kiểm tra JavaScript/trình duyệt.
 
 ### 1. Lấy mã nguồn và mô hình
 
@@ -39,6 +39,8 @@ python -m venv .venv
 ```
 
 Danh sách driver cần có tên khớp `DB_DRIVER`. Nếu chỉ sửa mã hoặc tài liệu trong sparse checkout, xem [cách kiểm tra khi thiếu model/runtime](docs/huong-dan-chi-tiet.md#kiểm-tra-trước-khi-chạy).
+
+Nếu thiếu file hoặc gặp lỗi cài đặt, dùng [hướng dẫn chẩn đoán môi trường](docs/chan-doan-moi-truong.md) để phân biệt thiếu thư viện, driver, đối tượng LFS và cấu hình lúc import.
 
 ### 3. Chuẩn bị database
 
