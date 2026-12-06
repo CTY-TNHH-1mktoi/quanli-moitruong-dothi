@@ -145,6 +145,9 @@ def hourly_indices(times, window):
                 for i in range(int((end - start).total_seconds() // 3600))}
     selected = {}
     for index, stamp in enumerate(times):
+        # fromisoformat also accepts a date alone; it is not an hourly reading.
+        if not isinstance(stamp, str) or not re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", stamp):
+            continue
         try:
             moment = datetime.fromisoformat(stamp)
             moment = moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)

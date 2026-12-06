@@ -49,6 +49,10 @@ class AirForecastGridTests(unittest.TestCase):
         self.data["hourly"]["time"][1] = "not-a-date"
         self.assertEqual(air.forecast_aqi(self.data, self.window), [])
 
+    def test_date_without_clock_cannot_replace_the_midnight_sample(self):
+        self.data["hourly"]["time"][0] = self.start.date().isoformat()
+        self.assertEqual(air.forecast_aqi(self.data, self.window), [])
+
     def test_invalid_windows_do_not_summarize_partial_hours(self):
         for window in (None, (self.start, self.start),
                        (self.start, self.start + timedelta(minutes=90)),
@@ -83,6 +87,12 @@ class WeatherForecastGridTests(unittest.TestCase):
     def test_fractional_hours_cannot_stand_in_for_the_missing_hour(self):
         self.data["hourly"]["time"][0] = "2026-12-06T05:00:00.000001+07:00"
         self.assertEqual(weather.forecast_weather(self.data, self.window, ["NhietDo"]), {})
+
+    def test_weather_date_without_clock_does_not_become_a_midnight_forecast(self):
+        start = self.start.replace(hour=0)
+        window = (start, start + timedelta(hours=1))
+        data = {"hourly": {"time": [start.date().isoformat()], "temperature_2m": [20]}}
+        self.assertEqual(weather.forecast_weather(data, window, ["NhietDo"]), {})
 
     def test_ambiguous_duplicates_reject_weather_even_when_all_hours_exist(self):
         self.data["hourly"]["time"].append(self.data["hourly"]["time"][0])
