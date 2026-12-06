@@ -175,6 +175,8 @@ Ví dụ (PowerShell): `$env:DB_SERVER = ".\SQLEXPRESS"; python app.py`
 
 Ngoài ra backend còn có `GET /api/dulieu/moinhat` và `GET /api/phantich` (giao diện hiện chưa dùng).
 
+[Tra cứu API hiện có](api-hien-co.md) ghi rõ kiểu phản hồi, giới hạn phân trang, kỳ báo cáo và những GET có thể chuẩn bị schema hoặc lưu dữ liệu.
+
 Các API đọc dữ liệu/báo cáo nhận `?location=<MaDiaDiem>`, ví dụ `/api/capnhat?location=tphcm`. API chat và tạo báo cáo nhận trường `"location"` trong JSON. Bỏ trường này thì dùng Hà Nội để giữ tương thích; mã không thuộc danh sách trả HTTP 400.
 
 - `/api/capnhat` gọi API môi trường, lưu vào 3 bảng `NguonDL`, `CanhBao`, `PhanTichAI` rồi trả kết quả.
