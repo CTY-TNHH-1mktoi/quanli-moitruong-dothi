@@ -1,0 +1,49 @@
+# Chọn bài kiểm tra trình duyệt
+
+[Về README](../README.md) · [Mục lục tài liệu](README.md)
+
+Các script trong [tests/browser](../tests/browser/) dùng Playwright với Microsoft Edge (`channel="msedge"`). Cài `requirements-dev.txt` vào cùng môi trường Python; cài Playwright không tự cài Microsoft Edge. Chạy script trực tiếp từ thư mục gốc repo, không dùng unittest discovery để thay cho các hàm `main()`/`run()` của chúng.
+
+## Server, mạng và lưu trữ
+
+| Script | Server và nguồn | Phần ghi dữ liệu |
+|---|---|---|
+| `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
+| `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
+| `check_map.py` | Dùng `TEST_BASE_URL`, danh mục và nền bản đồ thật; chỉ chặn một số API nghiệp vụ | Danh mục/bản đồ vẫn có thể chuẩn bị schema hoặc lưu cache SQL |
+| `check_air_map.py` | Dùng `TEST_BASE_URL`, nền bản đồ và API AQI thật ở phần đầu; phần lỗi/đến muộn dùng mock | API bản đồ vẫn có thể lưu mẫu vào SQL |
+| `check_locations.py` | Dùng `TEST_BASE_URL`; phần đầu chạy thật, phần sau mock một số API để kiểm tra phản hồi đến muộn/chat | Mở trang và đổi nơi có thể gọi cập nhật số đo; cần báo cáo TP.HCM đã lưu cho kiểm tra CSV |
+| `check_chat_feedback.py` | Tự mở Flask riêng ở cổng trống; chat và số đo dùng mock, route góp ý chạy HTTP thật | SQLite thật trong thư mục tạm, được dọn khi xong; không phải database góp ý đang sử dụng |
+| `check_chat_learning.py` | Tự mở Flask riêng ở cổng trống; route chat chạy thật với snapshot và sinh chữ giả lập | Kho câu hỏi/góp ý SQLite thật trong thư mục tạm; không train hoặc nạp model thật |
+
+Hai bài góp ý/tích lũy cô lập nơi lưu, nhưng không chặn toàn bộ HTTPS như bài shortcuts; trang vẫn có thể tải font hoặc tile bản đồ. Vì vậy không mô tả chúng là kiểm tra hoàn toàn không mạng. SQLite tạm cũng cần được ghi rõ là lưu trữ thật trong test, không gọi chung là SQL mock.
+
+`common.py` lấy `TEST_BASE_URL` lúc import, mặc định `http://127.0.0.1:5000`. Chỉ bốn bài dùng biến này trong bảng mới cần server có sẵn; đổi biến sau khi script đã import không đổi `BASE`. Ba bài tự mở server chọn cổng bằng `127.0.0.1:0`, bỏ qua `TEST_BASE_URL` và tự đóng server khi xong.
+
+Hàm `no_measurement_writes` chỉ thay phản hồi của `capnhat`, `dulieu/lichsu`, `canhbao`, `baocao` có query string. Nó không chặn danh mục hoặc API bản đồ. Do đó hai bài map vẫn có thể ghi SQL dù không tạo thêm bản ghi giám sát; không dùng chúng trong lượt chỉ cho phép SQL/API mock. Xem [các route có thể ghi SQL](api-hien-co.md#địa-điểm-và-dữ-liệu-trả-về).
+
+## Bài chạy riêng bằng mock
+
+Khi chỉ cần kiểm tra điều hướng, bàn phím, giữ địa điểm, in và bố cục ở 1280/390/320 px:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_shortcuts.py
+```
+
+Không khởi động `app.py` hoặc `run_project.cmd` trước bài này. Script dùng server tĩnh riêng, không cần SQL Server hoặc trọng số. Lỗi tải nền bản đồ là trạng thái dự kiến do chặn mạng; bài này không xác nhận tile hoặc nguồn AQI thật hoạt động.
+
+Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
+
+## Đọc và ghi kết quả
+
+Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
+
+| Bài | Tệp kết quả chính |
+|---|---|
+| Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
+| Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
+| Bản đồ, AQI, địa điểm | `map-*.png`, `air-map-*.png`, `locations-*.png` và kết luận trên stdout |
+| Góp ý | `feedback/result.json`, ảnh desktop/mobile trong cùng thư mục |
+| Tích lũy câu hỏi | `chat-learning/result.json`, ảnh desktop/mobile trong cùng thư mục |
+
+Ảnh hoặc JSON cũ không chứng minh lần chạy mới đã qua: ghi lại lệnh, mã thoát, HEAD và kết quả của chính lần đó. Thiếu Edge/Playwright hoặc thiếu server phải ghi chưa chạy/lỗi môi trường, không tính là pass hay lấy ảnh cũ thay thế. Kiểm tra bằng Edge không xác nhận các trình duyệt khác, trình đọc màn hình hoặc chất lượng câu trả lời model.

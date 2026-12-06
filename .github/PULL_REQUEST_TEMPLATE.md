@@ -1,25 +1,10 @@
-## Phần việc
+## Thay đổi
 
-- Thành viên / vai trò:
-- Issue liên quan: Closes #
-- Mục tiêu:
+<!-- Nêu ngắn phần sửa và lý do. Dẫn issue nếu có. -->
 
-## Thay đổi thực tế
+## Kiểm tra
 
-- File và nội dung đã thay đổi:
-- Lý do thay đổi:
-- Phần mã nền đã tham khảo:
+<!-- Ghi cách đã kiểm tra, kết quả và phần chưa thử. -->
 
-## Kiểm chứng
-
-- Lệnh hoặc thao tác đã thực hiện:
-- Kết quả thực tế, thời điểm chạy và môi trường:
-- Ảnh hoặc log đã bỏ thông tin riêng nếu cần:
-- Hạn chế hoặc kiểm tra chưa thực hiện:
-
-## Trước khi yêu cầu review
-
-- [ ] Đọc `git diff --cached` trước khi commit.
-- [ ] Nội dung mô tả khớp với thay đổi và kết quả kiểm tra.
-- [ ] Dữ liệu thiếu được giữ là thiếu; không dùng số liệu của địa điểm khác.
-- [ ] Có reviewer khác tác giả; owner quyết định merge vào `main`.
+- [ ] Đã xem lại diff.
+- [ ] Mô tả khớp với thay đổi và kết quả kiểm tra thực tế.
