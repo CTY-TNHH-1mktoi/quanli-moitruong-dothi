@@ -268,6 +268,9 @@ def create_report_blueprint(connection_factory, convert_rows, ensure_locations=N
     @blueprint.route("/api/baocao/<int:report_id>")
     def detail(report_id):
         location = get_location(request.args.get("location"))
+        # MaBaoCao is a positive SQL Server INT, not an arbitrary Python integer.
+        if not 1 <= report_id <= 2_147_483_647:
+            return jsonify({"loi": "Không tìm thấy báo cáo đã lưu."}), 404
         report = repository.get(report_id, location["MaDiaDiem"])
         return jsonify(report) if report else (jsonify({"loi": "Không tìm thấy báo cáo đã lưu."}), 404)
 

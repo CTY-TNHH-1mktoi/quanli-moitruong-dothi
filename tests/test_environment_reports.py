@@ -116,6 +116,20 @@ class ReportRouteTests(unittest.TestCase):
         self.repository.get.return_value = None
         self.assertEqual(self.client.get("/api/baocao/9999").status_code, 404)
 
+    def test_report_ids_outside_sql_int_range_do_not_reach_the_database(self):
+        self.repository.get.return_value = None
+        for report_id in (0, 2147483648, 10 ** 30):
+            with self.subTest(report_id=report_id):
+                response = self.client.get(f"/api/baocao/{report_id}?location=tphcm")
+                self.assertEqual(response.status_code, 404)
+                self.assertIn("Không tìm thấy", response.get_json()["loi"])
+        self.repository.get.assert_not_called()
+
+    def test_largest_sql_int_report_id_is_still_looked_up(self):
+        self.repository.get.return_value = None
+        self.assertEqual(self.client.get("/api/baocao/2147483647").status_code, 404)
+        self.repository.get.assert_called_once_with(2147483647, "hanoi")
+
     def test_sql_failure_does_not_claim_a_report_was_saved(self):
         self.repository.create.side_effect = pyodbc.Error("private server details")
         with self.assertLogs(level="ERROR"):
