@@ -17,6 +17,7 @@
 
 | Tài liệu | Nội dung |
 |---|---|
+| [Giao tiếp chat](giao-tiep-chat.md) | JSON/SSE, giới hạn lịch sử, trạng thái và cách xử lý lỗi giữa luồng |
 | [Dữ liệu và LoRA](../data/xanhnon/README.md) | Nguồn hội thoại, kiến thức tham chiếu và chuẩn bị dữ liệu |
 | [Tiêu chí Xanh Non](tieu-chi-xanhnon.md) | Mục tiêu hội thoại và điều kiện đánh giá |
 | [Học từ góp ý](hoc-tu-gop-y.md) | Ghi nhận, duyệt và sử dụng góp ý |
