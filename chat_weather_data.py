@@ -1,5 +1,4 @@
 """Read-only hourly weather forecasts for the selected place and Vietnam dates."""
-from datetime import datetime
 import math
 from threading import Lock
 import time
@@ -53,33 +52,21 @@ def get_weather_data(location):
 
 
 def forecast_weather(data, window, fields):
-    if not window:
+    hourly = data.get('hourly') if isinstance(data, dict) else None
+    if not isinstance(hourly, dict):
         return {}
-    start, end = window
-    expected = int((end - start).total_seconds() // 3600)
-    if expected <= 0:
-        return {}
-    hourly = data.get('hourly', {})
-    times = hourly.get('time', [])
-    selected = {}
-    for index, stamp in enumerate(times):
-        try:
-            moment = datetime.fromisoformat(stamp)
-            moment = moment.replace(tzinfo=air.VN_TIME) if moment.tzinfo is None else moment.astimezone(air.VN_TIME)
-        except (ValueError, TypeError):
-            continue
-        if start <= moment < end:
-            if moment in selected or moment.minute or moment.second:
-                return {}
-            selected[moment] = index
-    if len(selected) != expected:
+    times = hourly.get('time')
+    selected = air.hourly_indices(times, window)
+    if not selected:
         return {}
     values = {}
     for field in fields:
-        series = hourly.get(VARIABLES[field], [])
+        series = hourly.get(VARIABLES.get(field))
+        if not isinstance(series, list) or len(series) != len(times):
+            return {}
         values[field] = []
-        for index in selected.values():
-            value = series[index] if index < len(series) else None
+        for _, index in selected:
+            value = series[index]
             if (not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)
                     or (field == 'DoAm' and not 0 <= value <= 100)):
                 return {}

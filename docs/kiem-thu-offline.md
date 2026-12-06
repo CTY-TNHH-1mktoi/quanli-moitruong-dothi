@@ -1,0 +1,67 @@
+# Kiểm tra mã bằng dữ liệu giả lập
+
+[Về README](../README.md) · [Mục lục tài liệu](README.md)
+
+Các nhóm dưới đây kiểm tra những phần đã có mà không cần Flask chạy ở cổng 5000, SQL Server, API môi trường hay trọng số Xanh Non. Chúng vẫn cần thư viện Python trong `requirements.txt`; bài stream dùng tensor PyTorch với model giả, không nạp trọng số. Chạy từ thư mục gốc repo, bằng Python của môi trường đã cài thư viện.
+
+## Chọn nhóm theo phần sửa
+
+| File test | Nội dung kiểm tra | Phần được giả lập |
+|---|---|---|
+| `test_health.py` | HTTP 200/503, kết quả `SELECT 1`, timeout, đóng kết nối, HEAD và từ chối POST | Kết nối và kết quả SQL |
+| `test_locations.py` | Lọc theo địa điểm, cache riêng, cập nhật đồng thời, báo cáo và ngữ cảnh chat không lẫn nơi khác | Schema, truy vấn, cập nhật số đo và sinh phản hồi |
+| `test_environment_reports.py` | Thống kê bản ghi, dữ liệu thiếu, tiếng ồn, kỳ hợp lệ, lưu/mở báo cáo và lỗi SQL | Repository báo cáo; dữ liệu phân tích cố định |
+| `test_air_quality_map.py` | Giới hạn lưới, tọa độ, giờ nguồn, dữ liệu thiếu, lỗi nguồn và gộp yêu cầu đồng thời | Kết nối SQL và phản hồi HTTP nguồn |
+| `test_chat_source_times.py` | Tách giờ nguồn không khí/thời tiết/NoiseCapture khỏi giờ cập nhật, giữ offset, bỏ timestamp sai | Snapshot đầu vào cố định; không sinh câu trả lời |
+| `test_chat_forecast_scope.py` | Chủ đề và thời gian câu nối tiếp, thiếu dự báo, đúng địa điểm, JSON/SSE khớp nhau | Nguồn dự báo, đồng hồ và luồng hội thoại cần sinh chữ |
+| `test_chat_stream.py` | JSON/SSE, tiếng Việt, cờ viết tiếp, lỗi sinh, yêu cầu bận và hủy khi ngắt kết nối | Hàm sinh chữ hoặc model/tokenizer giả |
+
+Ví dụ chạy từng nhóm để thấy rõ lỗi thuộc phần nào:
+
+```powershell
+$python = '.\.venv\Scripts\python.exe'
+& $python -B -m unittest discover -s tests -p test_health.py -v
+& $python -B -m unittest discover -s tests -p test_locations.py -v
+& $python -B -m unittest discover -s tests -p test_environment_reports.py -v
+& $python -B -m unittest discover -s tests -p test_air_quality_map.py -v
+& $python -B -m unittest discover -s tests -p test_chat_source_times.py -v
+& $python -B -m unittest discover -s tests -p test_chat_forecast_scope.py -v
+& $python -B -m unittest discover -s tests -p test_chat_stream.py -v
+```
+
+Mỗi lệnh cần kết thúc với `OK` và mã thoát 0. Ghi riêng số test bị skip, lỗi và thiếu thư viện; không tính skip là đã kiểm tra chức năng. Không cần chạy `app.py`, `run_project.cmd`, migration SQL hay script huấn luyện trước các nhóm này. Các timestamp trong fixture là dữ liệu kiểm thử cố định, không phải số đo mới.
+
+Kiểm tra phép nội suy và màu US AQI bằng Node.js:
+
+```powershell
+node tests/test_air_overlay.cjs
+```
+
+Bài này đọc `static/air-overlay.js` và dữ liệu ngay trong file test, không gọi mạng hay backend. Kết quả mong đợi là 13 assertion qua; giá trị thiếu vẫn trong suốt, số 0 hợp lệ vẫn được giữ.
+
+## Kiểm tra thanh vào nhanh bằng Edge
+
+Sau khi cài `requirements-dev.txt` và có Microsoft Edge:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_shortcuts.py
+```
+
+Script tự mở server tĩnh trên cổng trống (`127.0.0.1:0` để hệ điều hành chọn cổng), giả lập `/api/**` và chặn yêu cầu HTTPS ra ngoài. Không dùng `TEST_BASE_URL`, không cần chiếm cổng ứng dụng đang chạy. Script đóng server/trình duyệt khi xong và ghi `.runtime/test-results/shortcuts-check.json`.
+
+Bài này kiểm tra ở 1280, 390 và 320 px: đổi mục, giữ địa điểm, focus và Escape của chat, bàn phím, Quay lại/Tiến, tải lại, chế độ in và tràn ngang. Phản hồi API là dữ liệu giả; mở khung chat không kiểm tra chất lượng trả lời từ model.
+
+Các script trình duyệt khác có cách chạy khác. `check_map.py` và `check_air_map.py` dùng server tại `TEST_BASE_URL` (mặc định cổng 5000), có nền bản đồ và API AQI thật; không xếp chúng vào nhóm offline trên. Danh mục/bản đồ vẫn có thể ghi SQL dù bài test đã chặn cập nhật số đo. Xem [bảng server, mạng và lưu trữ](kiem-thu-trinh-duyet.md#server-mạng-và-lưu-trữ) để chọn đúng script; các bài góp ý/tích lũy dùng SQLite thật trong thư mục tạm, khác SQL Server mock.
+
+## Kết luận được gì sau khi test qua
+
+| Đã kiểm tra bằng mock | Cần kiểm tra riêng trên môi trường triển khai |
+|---|---|
+| API chọn đúng nhánh xử lý và trả đúng HTTP/JSON | Kết nối SQL thật, quyền truy cập và schema đang có |
+| Lọc địa điểm, xử lý thiếu dữ liệu và giữ giờ nguồn trong fixture | Nguồn bên ngoài còn hoạt động, độ mới và phạm vi dữ liệu thực tế |
+| Luồng chat gửi đủ nội dung, dừng và báo bận đúng | Nạp model/binary thật, chất lượng câu trả lời và tốc độ suy luận |
+| Điều hướng và focus hoạt động trên Edge với API giả | Trải nghiệm với dữ liệu thật và các trình duyệt/công cụ hỗ trợ khác |
+
+`GET /api/health` chỉ dùng `SELECT 1` và đóng kết nối. HTTP 200 không xác nhận quyền migration, dữ liệu nghiệp vụ, model hoặc nguồn bên ngoài. Các GET khác như `/api/capnhat` có thể thu thập và lưu số đo; danh mục/bản đồ/báo cáo có thể chuẩn bị schema khi được dùng. Vì vậy không gọi thử các API nghiệp vụ lên database đang sử dụng để thay cho bài mock.
+
+Khi ghi kết quả vào PR, nêu HEAD đã kiểm tra, nhóm/lệnh đã chạy, số qua/lỗi/skip và phần dùng mock. Kết quả trong [báo cáo lịch sử](archive/TEST_REPORT.md) thuộc lần chạy được ghi ở đó; không dùng làm kết quả của HEAD hiện tại. Chạy toàn bộ `unittest discover -s tests` chỉ khi đã xem yêu cầu của các nhóm còn lại, trong đó có các bài liên quan model và huấn luyện.

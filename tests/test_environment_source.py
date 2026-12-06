@@ -1,0 +1,128 @@
+"""Mock provider responses; never call Open-Meteo, NoiseCapture or a model."""
+
+from contextlib import ExitStack
+from copy import deepcopy
+import unittest
+from unittest.mock import MagicMock, patch
+
+import requests
+
+import app as backend
+from location_catalog import get_location
+
+
+class EnvironmentSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.weather = {"current": {"temperature_2m": -3.5, "relative_humidity_2m": 0,
+                                    "time": "2026-12-05T09:45:00+07:00"}}
+        self.air = {"current": {"pm2_5": 15.7, "pm10": 30, "carbon_monoxide": 200,
+                                "nitrogen_dioxide": 5, "sulphur_dioxide": 3, "ozone": 20,
+                                "us_aqi": 0, "time": "2026-12-05T09:00:00+07:00"}}
+
+    @staticmethod
+    def response(payload):
+        response = MagicMock()
+        response.json.return_value = payload
+        return response
+
+    def fetch(self, weather=None, air=None):
+        responses = [self.response(self.weather if weather is None else weather),
+                     self.response(self.air if air is None else air)]
+        with patch.object(backend.requests, "get", side_effect=responses), \
+                patch.object(backend, "get_noise", return_value=None) as noise:
+            readings = backend.fetch_environment(get_location("tphcm"))
+        noise.assert_called_once_with(get_location("tphcm"))
+        return readings
+
+    def assert_upstream_rejected(self, responses):
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(backend.requests, "get", side_effect=responses))
+            noise = stack.enter_context(patch.object(backend, "get_noise"))
+            connect = stack.enter_context(patch.object(backend, "get_conn"))
+            predict = stack.enter_context(patch.object(backend, "predict_environment"))
+            cache = {}
+            stack.enter_context(patch.object(backend, "environment_cache", cache))
+            stack.enter_context(patch.object(backend, "last_result", None))
+            stack.enter_context(patch.object(backend, "last_api_time", 0))
+            stack.enter_context(backend.app.test_request_context())
+            response, status = backend.update_environment(get_location())
+            self.assertEqual(status, 502)
+            self.assertNotIn("private", response.get_data(as_text=True))
+            self.assertEqual(cache, {})
+            self.assertIsNone(backend.last_result)
+            self.assertEqual(backend.last_api_time, 0)
+            noise.assert_not_called()
+            connect.assert_not_called()
+            predict.assert_not_called()
+
+    def test_valid_numbers_and_source_times_are_kept_exactly(self):
+        readings = self.fetch()
+        self.assertEqual(readings["NhietDo"], -3.5)
+        self.assertEqual(readings["DoAm"], 0)
+        self.assertEqual(readings["PM25"], 15.7)
+        self.assertEqual(readings["US_AQI"], 0)
+        self.assertEqual(readings["ThoiGianNguonThoiTiet"], self.weather["current"]["time"])
+        self.assertEqual(readings["ThoiGianNguonKhongKhi"], self.air["current"]["time"])
+
+    def test_missing_values_remain_none_without_an_aqi_estimate(self):
+        for payload in ({"current": {}}, {"current": {"us_aqi": None, "pm2_5": 200}}):
+            with self.subTest(payload=payload):
+                readings = self.fetch(air=payload)
+                self.assertIsNone(readings["US_AQI"])
+                self.assertIsNone(readings["PM10"])
+                analysis = backend.build_analysis(readings)
+                self.assertEqual(analysis[0], "Chưa có dữ liệu")
+                self.assertNotIn("AQI 25", analysis[1])
+                self.assertEqual(readings["PM25"], payload["current"].get("pm2_5"))
+
+    def test_wrong_top_level_or_current_types_return_502_before_writes(self):
+        for payload in (None, [], "private", 12, {}, {"current": None}, {"current": []}, {"current": "private"}):
+            for source in ("weather", "air"):
+                with self.subTest(source=source, payload=payload):
+                    responses = [self.response(payload)] if source == "weather" else [self.response(self.weather), self.response(payload)]
+                    self.assert_upstream_rejected(responses)
+
+    def test_invalid_numeric_values_in_every_field_return_502(self):
+        for source, original in (("weather", self.weather), ("air", self.air)):
+            for field in set(original["current"]) - {"time"}:
+                for value in (True, "12.5", [], {}, float("nan"), float("inf"), -float("inf"), 10**400):
+                    with self.subTest(source=source, field=field, value=value):
+                        payload = deepcopy(original)
+                        payload["current"][field] = value
+                        responses = [self.response(payload)] if source == "weather" else [self.response(self.weather), self.response(payload)]
+                        self.assert_upstream_rejected(responses)
+
+    def test_bad_json_and_network_errors_return_502_without_exception_details(self):
+        for source in ("weather", "air"):
+            for failure in ("json", "http", "network"):
+                with self.subTest(source=source, failure=failure):
+                    response = self.response({})
+                    if failure == "json":
+                        response.json.side_effect = ValueError("private response body")
+                    elif failure == "http":
+                        response.raise_for_status.side_effect = requests.HTTPError("private server")
+                    else:
+                        response = requests.ConnectionError("private URL")
+                    responses = [response] if source == "weather" else [self.response(self.weather), response]
+                    self.assert_upstream_rejected(responses)
+
+    def test_negative_aqi_pollutants_and_humidity_are_rejected(self):
+        for source, original in (("weather", self.weather), ("air", self.air)):
+            for field in set(original["current"]) - {"time", "temperature_2m"}:
+                with self.subTest(source=source, field=field):
+                    payload = deepcopy(original)
+                    payload["current"][field] = -1
+                    responses = [self.response(payload)] if source == "weather" else [self.response(self.weather), self.response(payload)]
+                    self.assert_upstream_rejected(responses)
+
+    def test_provider_aqi_takes_priority_over_pm_and_preserves_zero(self):
+        for aqi, label in ((0, "Tốt"), (75, "Trung bình"), (125, "Kém"), (175, "Xấu"), (250, "Rất xấu"), (350, "Nguy hại")):
+            with self.subTest(aqi=aqi):
+                analysis = backend.build_analysis({"US_AQI": aqi, "PM25": 999})
+                self.assertEqual(analysis[0], label)
+                self.assertIn(f"AQI {aqi}", analysis[1])
+                self.assertNotIn("999", analysis[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

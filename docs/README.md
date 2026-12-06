@@ -1,0 +1,32 @@
+# Tài liệu dự án
+
+[Về trang giới thiệu](../README.md)
+
+## Cài đặt và sử dụng
+
+| Tài liệu | Nội dung |
+|---|---|
+| [Hướng dẫn chi tiết](huong-dan-chi-tiet.md) | Cài đặt, biến môi trường, API, bản đồ, báo cáo và kiểm thử |
+| [Chẩn đoán môi trường](chan-doan-moi-truong.md) | Kiểm tra interpreter, driver, file thiếu và con trỏ LFS trước khi chạy |
+| [API hiện có](api-hien-co.md) | Tham số, phân trang, mã lỗi và những route có thể ghi SQL |
+| [Kiểm tra offline](kiem-thu-offline.md) | Chọn nhóm mock, chạy Edge trên server tĩnh và hiểu giới hạn kết quả |
+| [Kiểm tra trình duyệt](kiem-thu-trinh-duyet.md) | Chọn script theo server, mạng và nơi ghi dữ liệu; đọc ảnh/JSON kết quả |
+| [Đóng góp mã nguồn](../CONTRIBUTING.md) | Nhánh thành viên, cách kiểm tra và mở PR |
+| [Phân tích và thiết kế hệ thống](system-analysis-design/BAO_CAO_TONG_HOP.md) | Chức năng, kiến trúc, dữ liệu và sơ đồ hệ thống |
+
+## Xanh Non
+
+| Tài liệu | Nội dung |
+|---|---|
+| [Giao tiếp chat](giao-tiep-chat.md) | JSON/SSE, giới hạn lịch sử, trạng thái và cách xử lý lỗi giữa luồng |
+| [Dữ liệu và LoRA](../data/xanhnon/README.md) | Nguồn hội thoại, kiến thức tham chiếu và chuẩn bị dữ liệu |
+| [Tiêu chí Xanh Non](tieu-chi-xanhnon.md) | Mục tiêu hội thoại và điều kiện đánh giá |
+| [Học từ góp ý](hoc-tu-gop-y.md) | Ghi nhận, duyệt và sử dụng góp ý |
+| [Học từ câu hỏi mới](tu-hoc-tu-cau-hoi.md) | Câu hỏi có nguồn và câu hỏi chờ bổ sung dữ liệu |
+| [Huấn luyện dữ liệu cảm biến](huan-luyen-du-lieu-cam-bien.md) | Chuẩn bị dữ liệu và kiểm tra mô hình thử nghiệm |
+
+## Tài liệu lịch sử
+
+[Thư mục archive](archive/README.md) lưu các báo cáo phục hồi, kết quả kiểm thử và kế hoạch cũ. Các con số trong đó thuộc lần kiểm tra được ghi trong tài liệu.
+
+Các file ảnh/PDF phục vụ kiểm tra dàn trang ở `system-analysis-design/qa/` là bản xuất của báo cáo. Mã dựng báo cáo và sơ đồ nằm trong `system-analysis-design/`; chúng không tham gia chạy ứng dụng web.

@@ -14,6 +14,8 @@ from chat_knowledge import normalized
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 VN_TIME = timezone(timedelta(hours=7))
 CACHE_SECONDS = 600
+# Open-Meteo SDK Unit.swift: US AQI is an index, PM values are concentrations.
+AIR_UNITS = {"us_aqi": ("USAQI",), "pm2_5": ("μg/m³", "µg/m³"), "pm10": ("μg/m³", "µg/m³")}
 _cache = {}
 _lock = Lock()
 
@@ -52,12 +54,19 @@ def get_air_data(location):
         hourly = payload.get("hourly")
         if not isinstance(current, dict) or not isinstance(hourly, dict):
             raise ValueError("Missing air data")
-        if not isinstance(hourly.get("time"), list) or not isinstance(hourly.get("us_aqi"), list):
+        if not isinstance(hourly.get("time"), list):
             raise ValueError("Missing hourly array")
-        if len(hourly["time"]) != len(hourly["us_aqi"]):
-            raise ValueError("Mismatched hourly array")
+        for section in ("current_units", "hourly_units"):
+            units = payload.get(section)
+            if not isinstance(units, dict) or any(units.get(field) not in allowed
+                                                 for field, allowed in AIR_UNITS.items()):
+                raise ValueError("Missing or incompatible air units")
+        for field in AIR_UNITS:
+            if not isinstance(hourly.get(field), list) or len(hourly[field]) != len(hourly["time"]):
+                raise ValueError("Mismatched hourly array")
         result = {"MaDiaDiem": location["MaDiaDiem"], "LayLuc": local_now().isoformat(),
-                  "current": current, "hourly": hourly}
+                  "current": current, "hourly": hourly,
+                  "current_units": payload["current_units"], "hourly_units": payload["hourly_units"]}
     except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
         raise AirDataUnavailable("Chưa lấy được dữ liệu không khí từ Open-Meteo/CAMS.") from exc
     with _lock:
@@ -110,7 +119,10 @@ def forecast_window(message, now=None):
         end=start+timedelta(hours=1)
         return (start,end) if end>now else None
     periods = {"sang": (5, 12), "trua": (11, 14), "chieu": (12, 18), "toi": (18, 24), "dem": (20, 24)}
-    part = re.search(r"\b(sang|trua|chieu|toi|dem) (?:ngay )?(mai|nay)\b", question)
+    day_phrase = r"(?:ngay kia|(?:ngay )?mai|(?:hom )?nay)"
+    part = re.search(r"\b(sang|trua|chieu|toi|dem) " + day_phrase + r"\b", question)
+    if not part:
+        part = re.search(r"\b" + day_phrase + r" (?:vao )?buoi (sang|trua|chieu|toi|dem)\b", question)
     if part:
         first, last = periods[part[1]]
         start += timedelta(hours=first)
@@ -120,22 +132,50 @@ def forecast_window(message, now=None):
     return start, end
 
 
-def forecast_aqi(data, window):
-    if window is None:
-        return []
+def hourly_indices(times, window):
+    """Select exactly one sample at each whole hour in a half-open window."""
+    if not window or not isinstance(times, list):
+        return None
     start, end = window
-    points = []
-    for stamp, value in zip(data["hourly"]["time"], data["hourly"]["us_aqi"]):
+    if (start.tzinfo is None or end.tzinfo is None or start >= end
+            or any((stamp.minute, stamp.second, stamp.microsecond) != (0, 0, 0)
+                   for stamp in (start, end))):
+        return None
+    expected = {start + timedelta(hours=i)
+                for i in range(int((end - start).total_seconds() // 3600))}
+    selected = {}
+    for index, stamp in enumerate(times):
+        # fromisoformat also accepts a date alone; it is not an hourly reading.
+        if not isinstance(stamp, str) or not re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", stamp):
+            continue
         try:
             moment = datetime.fromisoformat(stamp)
             moment = moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)
         except (TypeError, ValueError):
             continue
-        value = number(value)
-        if value is not None and start <= moment < end:
-            points.append((moment, value))
-    # Don't summarize a partial day as if a whole-day forecast were available.
-    expected = int((end - start).total_seconds() // 3600)
-    if expected <= 0 or len({stamp for stamp, _ in points}) != expected:
+        if start <= moment < end:
+            if moment not in expected or moment in selected:
+                return None
+            selected[moment] = index
+    if set(selected) != expected:
+        return None
+    return sorted(selected.items())
+
+
+def forecast_aqi(data, window):
+    hourly = data.get("hourly") if isinstance(data, dict) else None
+    if not isinstance(hourly, dict):
         return []
-    return sorted(points)
+    times, values = hourly.get("time"), hourly.get("us_aqi")
+    if not isinstance(times, list) or not isinstance(values, list) or len(times) != len(values):
+        return []
+    selected = hourly_indices(times, window)
+    if not selected:
+        return []
+    points = []
+    for moment, index in selected:
+        value = number(values[index])
+        if value is None:
+            return []
+        points.append((moment, value))
+    return points
