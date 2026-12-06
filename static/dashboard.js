@@ -14,26 +14,70 @@
   const sections = [...main.querySelectorAll(':scope > section')];
   const overviewSections = new Set(['overview', 'air', 'environmentMap']);
   const viewContext = document.querySelector('#dashboardViewContext');
+  const menuBackground = [...document.querySelectorAll('body > .skip-link, .dashboard-header, #mainContent, #chat, #chatLauncher, body > footer')];
+  const previousInert = new Map();
 
   function setMenu(open, returnFocus = false) {
+    const focusWasInside = sidebar.contains(document.activeElement);
+    const modal = open && mobile.matches;
     document.body.classList.toggle('sidebar-open', open);
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Đóng menu điều hướng' : 'Mở menu điều hướng');
     backdrop.hidden = !open || !mobile.matches;
-    sidebar.inert = !open;
-    sidebar.setAttribute('aria-hidden', String(!open));
-    if (open) sidebar.querySelector('a')?.focus();
-    else if (returnFocus) toggle.focus();
+    if (modal) {
+      sidebar.setAttribute('role', 'dialog');
+      sidebar.setAttribute('aria-modal', 'true');
+    } else {
+      sidebar.removeAttribute('role');
+      sidebar.removeAttribute('aria-modal');
+    }
+    if (open) {
+      sidebar.inert = false;
+      sidebar.setAttribute('aria-hidden', 'false');
+    }
+    for (const element of menuBackground) {
+      if (modal) {
+        if (!previousInert.has(element)) previousInert.set(element, element.inert);
+        element.inert = true;
+      } else if (previousInert.has(element)) {
+        element.inert = previousInert.get(element);
+      }
+    }
+    if (!modal) previousInert.clear();
+    if (!open) {
+      if (returnFocus || focusWasInside) toggle.focus();
+      sidebar.inert = true;
+      sidebar.setAttribute('aria-hidden', 'true');
+    }
     // Resizing the content also changes the canvas chart and Leaflet map width.
-    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    requestAnimationFrame(() => {
+      if (open && document.body.classList.contains('sidebar-open')) {
+        document.querySelector('#sidebarClose').focus({preventScroll: true});
+      }
+      window.dispatchEvent(new Event('resize'));
+    });
   }
 
   toggle.addEventListener('click', () => setMenu(!document.body.classList.contains('sidebar-open')));
   backdrop.addEventListener('click', () => setMenu(false, true));
   document.querySelector('#sidebarClose').addEventListener('click', () => setMenu(false, true));
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && document.body.classList.contains('sidebar-open')) {
+    if (!document.body.classList.contains('sidebar-open')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
       setMenu(false, true);
+    } else if (event.key === 'Tab' && mobile.matches) {
+      const controls = [...sidebar.querySelectorAll('a[href], button:not([disabled])')]
+        .filter((element) => element.getClientRects().length);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
   });
   mobile.addEventListener('change', () => setMenu(false));
@@ -76,8 +120,8 @@
 
   [...links, ...shortcuts].forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
-    showView(link.hash.slice(1), {push: true, focus: true});
     if (mobile.matches) setMenu(false);
+    showView(link.hash.slice(1), {push: true, focus: true});
   }));
   sidebar.querySelector('[data-open-chat]')?.addEventListener('click', () => {
     if (mobile.matches) setMenu(false);
@@ -87,8 +131,8 @@
   });
   sidebar.querySelector('.sidebar-brand')?.addEventListener('click', (event) => {
     event.preventDefault();
-    showView('overview', {push: true, focus: true});
     if (mobile.matches) setMenu(false);
+    showView('overview', {push: true, focus: true});
   });
   document.querySelector('#backToOverview').addEventListener('click', (event) => {
     event.preventDefault();
