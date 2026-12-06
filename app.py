@@ -15,6 +15,7 @@ Chạy:
 """
 import io
 import json
+import math
 import os
 import sqlite3
 import time
@@ -106,7 +107,7 @@ def rows_to_dicts(cursor):
 
 
 def query(sql, params=()):
-    with get_conn() as conn:
+    with closing(get_conn()) as conn, conn:
         cur = conn.cursor()
         cur.execute(sql, params)
         return rows_to_dicts(cur)
@@ -169,6 +170,31 @@ def get_noise(location=None):
 # ---------------------------------------------------------------------------
 # GỌI API MÔI TRƯỜNG
 # ---------------------------------------------------------------------------
+class EnvironmentSourceError(Exception):
+    """The upstream response cannot be used as monitoring data."""
+
+
+def environment_current(response, fields):
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise EnvironmentSourceError("Nguồn môi trường không trả JSON hợp lệ.") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("current"), dict):
+        raise EnvironmentSourceError("Nguồn môi trường thiếu đối tượng current.")
+    current = payload["current"]
+    for field in fields:
+        value = current.get(field)
+        if value is None:
+            continue
+        try:
+            valid = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+        except OverflowError:
+            valid = False
+        if not valid or (field != "temperature_2m" and value < 0):
+            raise EnvironmentSourceError("Nguồn môi trường trả chỉ số không hợp lệ.")
+    return current
+
+
 def fetch_environment(location=None):
     location = location or get_location()
     weather = requests.get(
@@ -182,6 +208,7 @@ def fetch_environment(location=None):
         timeout=15,
     )
     weather.raise_for_status()
+    w = environment_current(weather, ("temperature_2m", "relative_humidity_2m"))
     air = requests.get(
         AIR_URL,
         params={
@@ -194,7 +221,8 @@ def fetch_environment(location=None):
         timeout=15,
     )
     air.raise_for_status()
-    w, a = weather.json()["current"], air.json()["current"]
+    a = environment_current(air, ("pm2_5", "pm10", "carbon_monoxide", "nitrogen_dioxide",
+                                  "sulphur_dioxide", "ozone", "us_aqi"))
     noise = get_noise(location)
     return {
         "NhietDo": w.get("temperature_2m"),
@@ -238,11 +266,11 @@ def build_alerts(d):
 
 
 def build_analysis(d):
-    """Trả về (KetQua, NhanXet, KhuyenNghi) dựa trên US AQI (hoặc PM2.5)."""
+    """Trả về (KetQua, NhanXet, KhuyenNghi) dựa trên US AQI của nguồn."""
     aqi = d.get("US_AQI")
     if aqi is None:
-        pm = d.get("PM25") or 0
-        aqi = 25 if pm < 12 else 75 if pm < 35.5 else 125 if pm < 55.5 else 175 if pm < 150 else 250
+        return ("Chưa có dữ liệu", "Nguồn chưa có US AQI để phân loại chất lượng không khí.",
+                "Kiểm tra lại dữ liệu US AQI từ nguồn trước khi đánh giá.")
 
     if aqi <= 50:
         return ("Tốt", f"Chất lượng không khí tốt (AQI {aqi}).",
@@ -288,12 +316,17 @@ def capnhat():
                         WHERE MaDiaDiem = ? AND ChiTiet IS NOT NULL
                         ORDER BY ThoiGian DESC, Manguon DESC""", (identifier,))
         if rows:
-            timestamp = datetime.fromisoformat(rows[0]["ThoiGian"]).timestamp()
-            if 0 <= time.time() - timestamp < API_REFRESH_SECONDS:
-                saved = json.loads(rows[0]["ChiTiet"])
-                if saved.get("DiaDiem", {}).get("MaDiaDiem") == identifier:
-                    environment_cache[identifier] = {"time": timestamp, "result": saved}
-                    return jsonify(saved)
+            try:
+                timestamp = datetime.fromisoformat(rows[0].get("ThoiGian")).timestamp()
+                saved = json.loads(rows[0].get("ChiTiet"))
+            except (ValueError, TypeError, OverflowError, OSError):
+                saved = None
+            if (isinstance(saved, dict) and isinstance(saved.get("DiaDiem"), dict)
+                    and saved["DiaDiem"].get("MaDiaDiem") == identifier
+                    and isinstance(saved.get("DuLieu"), dict)
+                    and 0 <= time.time() - timestamp < API_REFRESH_SECONDS):
+                environment_cache[identifier] = {"time": timestamp, "result": saved}
+                return jsonify(saved)
         return update_environment(location)
 
 
@@ -303,8 +336,8 @@ def update_environment(location):
     # Đủ 10 phút -> mới gọi API
     try:
         d = fetch_environment(location)
-    except requests.RequestException as e:
-        return jsonify({"loi": f"Không gọi được API môi trường: {e}"}), 502
+    except (requests.RequestException, EnvironmentSourceError):
+        return jsonify({"loi": "Không đọc được dữ liệu hợp lệ từ API môi trường. Hãy thử lại."}), 502
 
     # Model labels are based on demo thresholds, separate from the US AQI analysis.
     # A missing/noisy model must not prevent the live readings from being saved.
@@ -316,7 +349,7 @@ def update_environment(location):
 
     now = datetime.now()
     try:
-        with get_conn() as conn:
+        with closing(get_conn()) as conn, conn:
             cur = conn.cursor()
             cur.execute(
                 """INSERT INTO NguonDL (TenNguon, ThoiGian, PM25, PM10, NhietDo, DoAm, TiengOn, MaDiaDiem)
@@ -362,8 +395,8 @@ def update_environment(location):
 
 @app.route("/api/dulieu/moinhat")
 def dulieu_moinhat():
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     rows = query("SELECT TOP 1 * FROM NguonDL WHERE MaDiaDiem = ? ORDER BY ThoiGian DESC, Manguon DESC", (location["MaDiaDiem"],))
     return jsonify(rows[0] if rows else {})
 
@@ -372,8 +405,8 @@ def dulieu_moinhat():
 def dulieu_lichsu():
     """Dữ liệu cho biểu đồ, thứ tự cũ -> mới. Ví dụ: /api/dulieu/lichsu?limit=12"""
     limit = min(max(request.args.get("limit", 12, type=int), 1), 500)
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     rows = query("SELECT TOP (?) * FROM NguonDL WHERE MaDiaDiem = ? ORDER BY ThoiGian DESC, Manguon DESC", (limit, location["MaDiaDiem"]))
     return jsonify(list(reversed(rows)))
 
@@ -381,8 +414,8 @@ def dulieu_lichsu():
 @app.route("/api/canhbao")
 def canhbao():
     limit = min(max(request.args.get("limit", 20, type=int), 1), 200)
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     return jsonify(query("""SELECT TOP (?) c.* FROM CanhBao c JOIN NguonDL n ON n.Manguon=c.Manguon
                             WHERE n.MaDiaDiem=? ORDER BY c.ThoiGian DESC, c.Macanhbao DESC""", (limit, location["MaDiaDiem"])))
 
@@ -390,8 +423,8 @@ def canhbao():
 @app.route("/api/phantich")
 def phantich():
     limit = min(max(request.args.get("limit", 1, type=int), 1), 50)
-    location_store.ensure_schema()
     location = get_location(request.args.get("location"))
+    location_store.ensure_schema()
     return jsonify(query("""SELECT TOP (?) p.* FROM PhanTichAI p JOIN NguonDL n ON n.Manguon=p.Manguon
                             WHERE n.MaDiaDiem=? ORDER BY p.ThoiGian DESC, p.Maphantich DESC""", (limit, location["MaDiaDiem"])))
 

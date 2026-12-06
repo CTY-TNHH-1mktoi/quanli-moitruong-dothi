@@ -4,6 +4,7 @@ import json
 import math
 import logging
 from pathlib import Path
+from contextlib import closing
 from threading import Lock
 
 import requests
@@ -92,7 +93,7 @@ class AirMapRepository:
     def _ensure_schema(self):
         if self.ready:
             return
-        with self.connection_factory() as conn:
+        with closing(self.connection_factory()) as conn, conn:
             conn.cursor().execute(Path(__file__).with_name("air_map_schema.sql").read_text(encoding="utf-8"))
             conn.commit()
         self.ready = True
@@ -110,7 +111,7 @@ class AirMapRepository:
                           if datetime.fromisoformat(value["ThoiGianLay"]) >= hour}
             unknown = [key for key in keys if key not in self.cache]
             if unknown:
-                with self.connection_factory() as conn:
+                with closing(self.connection_factory()) as conn, conn:
                     cur = conn.cursor()
                     placeholders = ",".join("?" for _ in unknown)
                     cur.execute(f"""WITH latest AS (
@@ -139,7 +140,7 @@ class AirMapRepository:
                     if not any(self.cache.get(key, {}).get("US_AQI") is not None for key in keys):
                         raise AirMapUnavailable("Chưa kết nối được nguồn dữ liệu chất lượng không khí. Hãy thử lại.")
                 if samples:
-                    with self.connection_factory() as conn:
+                    with closing(self.connection_factory()) as conn, conn:
                         cur = conn.cursor()
                         for sample in samples:
                             cur.execute("""INSERT INTO dbo.MauBanDoKhongKhi

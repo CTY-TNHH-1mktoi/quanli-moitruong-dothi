@@ -1,6 +1,7 @@
 """Reference places from the existing APIs and NoiseCapture Vietnam data."""
 import json
 from pathlib import Path
+from contextlib import closing
 import re
 from threading import Lock
 
@@ -77,7 +78,7 @@ class LocationStore:
             if self.ready:
                 return
             sql = (ROOT / "location_schema.sql").read_text(encoding="utf-8")
-            with self.connection_factory() as conn:
+            with closing(self.connection_factory()) as conn, conn:
                 cur = conn.cursor()
                 for batch in re.split(r"(?im)^GO\s*$", sql):
                     if batch.strip():
