@@ -67,17 +67,31 @@ class NaturalIntentTests(unittest.TestCase):
                 self.assertTrue(is_environment_question(question))
                 self.assertIn("42 (Tốt)", chatbot.generate_reply(question, [], self.snapshot(42))["reply"])
 
-    def test_missing_data_and_future_or_other_place_do_not_become_positive_advice(self):
+    def test_missing_data_and_future_or_medical_questions_do_not_become_positive_advice(self):
         question = "Hôm nay phù hợp cho hoạt động nào?"
         with patch.object(chatbot, "_load_runtime", side_effect=AssertionError("Missing AQI has a direct reply")):
             reply = chatbot.generate_reply(question, [], self.snapshot(None))["reply"]
             self.assertIn("chưa đủ dữ liệu", reply)
             self.assertNotIn("có thể ra ngoài", reply)
         for question in ["Cuối tuần phù hợp hoạt động nào?", "Ngày mai nên tập gì?",
-                         "Ở Đà Nẵng hôm nay nên làm gì?", "Tôi bị hen thì hôm nay nên tập gì?"]:
+                         "Tôi bị hen thì hôm nay nên tập gì?"]:
             with self.subTest(question=question):
                 self.assertTrue(is_environment_question(question))
                 self.assertIsNone(chatbot._grounded_reply(question, [], self.snapshot(42)))
+
+    def test_other_city_without_source_aqi_cannot_inherit_selected_city_advice(self):
+        question = "Ở Đà Nẵng hôm nay nên làm gì?"
+        for unavailable in (False, True):
+            with self.subTest(unavailable=unavailable), \
+                    patch.object(chatbot, "get_air_data", return_value={"current": {}},
+                                 side_effect=chatbot.AirDataUnavailable() if unavailable else None) as fetch, \
+                    patch.object(chatbot, "_load_runtime", side_effect=AssertionError("No model")):
+                reply = chatbot.generate_reply(question, [], self.snapshot(42))["reply"]
+            self.assertIn("Đà Nẵng", reply)
+            self.assertIn("chưa lấy được US AQI", reply)
+            self.assertNotIn("42", reply)
+            self.assertNotIn("có thể ra ngoài", reply)
+            self.assertEqual(fetch.call_args.args[0]["MaDiaDiem"], "danang")
 
     def test_activity_explanations_are_not_mistaken_for_current_advice(self):
         for question in ["Lợi ích của đi bộ là gì?", "Cách tập thể dục ngoài trời?",
