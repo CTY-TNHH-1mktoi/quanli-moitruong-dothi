@@ -318,17 +318,15 @@ Có thể chạy riêng phần health và thời gian nguồn:
 
 Các bài này dùng kết nối SQL hoặc nguồn dự báo giả lập theo tình huống cần kiểm tra; test dự báo cố định giờ để không phụ thuộc ngày chạy. Chúng chưa kiểm tra SQL Server thật hoặc chất lượng câu trả lời từ model thật.
 
-Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu cố định nằm trong `tests/fixtures/`. Để chạy, cần ứng dụng tại `http://127.0.0.1:5000`, Microsoft Edge và thư viện tùy chọn:
+Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu cố định nằm trong `tests/fixtures/`. Cần Microsoft Edge và thư viện tùy chọn:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe tests/browser/check_air_map.py
-.\.venv\Scripts\python.exe tests/browser/check_map.py
-.\.venv\Scripts\python.exe tests/browser/check_locations.py
-.\.venv\Scripts\python.exe tests/browser/check_geolocation.py
 ```
 
-Có thể đặt `TEST_BASE_URL` để dùng địa chỉ khác. Kết quả ảnh được ghi vào `.runtime/test-results/`; import các kịch bản không tự mở trình duyệt. Hai kiểm thử bản đồ dùng nền và API AQI thật, thay phản hồi chỉ số/báo cáo để không tạo thêm bản ghi giám sát. Kiểm thử địa điểm đọc dữ liệu và báo cáo đã lưu, sau đó giả lập phản hồi đến muộn và hội thoại để kiểm tra cách tách ngữ cảnh; cần có báo cáo TP.HCM đã lưu để kiểm tra xuất CSV.
+Chọn script theo [bảng server, mạng và lưu trữ](kiem-thu-trinh-duyet.md). Bốn bài map, air_map, locations và geolocation dùng server tại `TEST_BASE_URL` (mặc định cổng 5000); bài định vị mock mọi API nên có thể dùng server tĩnh HTTP riêng. Ba bài shortcuts, góp ý và tích lũy tự mở server ở cổng trống, không cần ứng dụng đang chạy.
+
+Kết quả ảnh được ghi vào `.runtime/test-results/`; import các kịch bản không tự mở trình duyệt. Hai kiểm thử bản đồ dùng nền và API AQI thật, chặn một số phản hồi chỉ số/báo cáo nhưng danh mục và cache bản đồ vẫn có thể ghi SQL. Kiểm thử địa điểm có phần đầu gọi API thật, có thể tạo số đo khi mở trang/đổi nơi và cần báo cáo TP.HCM đã lưu cho kiểm tra CSV; phần sau mới giả lập phản hồi đến muộn và hội thoại. Các bài này chỉ dành cho môi trường tích hợp riêng.
 
 Riêng bài kiểm tra thanh vào nhanh tự mở server tĩnh và giả lập API, không cần Flask, SQL hay model đang chạy:
 

@@ -51,7 +51,7 @@ Script tự mở server tĩnh trên cổng trống (`127.0.0.1:0` để hệ đi
 
 Bài này kiểm tra ở 1280, 390 và 320 px: đổi mục, giữ địa điểm, focus và Escape của chat, bàn phím, Quay lại/Tiến, tải lại, chế độ in và tràn ngang. Phản hồi API là dữ liệu giả; mở khung chat không kiểm tra chất lượng trả lời từ model.
 
-Các script trình duyệt khác có cách chạy khác. `check_map.py` và `check_air_map.py` dùng server tại `TEST_BASE_URL` (mặc định cổng 5000), có nền bản đồ và API AQI thật; không xếp chúng vào nhóm offline trên. Xem [hướng dẫn kiểm thử tích hợp](huong-dan-chi-tiet.md#kiểm-thử) trước khi chạy.
+Các script trình duyệt khác có cách chạy khác. `check_map.py` và `check_air_map.py` dùng server tại `TEST_BASE_URL` (mặc định cổng 5000), có nền bản đồ và API AQI thật; không xếp chúng vào nhóm offline trên. Danh mục/bản đồ vẫn có thể ghi SQL dù bài test đã chặn cập nhật số đo. Xem [bảng server, mạng và lưu trữ](kiem-thu-trinh-duyet.md#server-mạng-và-lưu-trữ) để chọn đúng script; các bài góp ý/tích lũy dùng SQLite thật trong thư mục tạm, khác SQL Server mock.
 
 ## Kết luận được gì sau khi test qua
 

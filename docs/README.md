@@ -10,6 +10,7 @@
 | [Chẩn đoán môi trường](chan-doan-moi-truong.md) | Kiểm tra interpreter, driver, file thiếu và con trỏ LFS trước khi chạy |
 | [API hiện có](api-hien-co.md) | Tham số, phân trang, mã lỗi và những route có thể ghi SQL |
 | [Kiểm tra offline](kiem-thu-offline.md) | Chọn nhóm mock, chạy Edge trên server tĩnh và hiểu giới hạn kết quả |
+| [Kiểm tra trình duyệt](kiem-thu-trinh-duyet.md) | Chọn script theo server, mạng và nơi ghi dữ liệu; đọc ảnh/JSON kết quả |
 | [Đóng góp mã nguồn](../CONTRIBUTING.md) | Nhánh thành viên, cách kiểm tra và mở PR |
 | [Phân tích và thiết kế hệ thống](system-analysis-design/BAO_CAO_TONG_HOP.md) | Chức năng, kiến trúc, dữ liệu và sơ đồ hệ thống |
 
