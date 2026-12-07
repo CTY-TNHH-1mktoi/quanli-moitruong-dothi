@@ -97,6 +97,8 @@ Các bài Python trên dùng SQL giả lập. Xem [chọn nhóm kiểm tra offli
 
 - [Mục lục tài liệu](docs/README.md): hướng dẫn sử dụng, dữ liệu, mô hình và báo cáo hệ thống.
 - [Hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md): cấu hình, API, cách vận hành và giới hạn dữ liệu.
+- [Dashboard khi tải lỗi](docs/dashboard-khi-tai-loi.md): đọc trạng thái, thử cập nhật lại và kiểm tra bằng API giả lập.
+- [Lịch sử báo cáo](docs/lich-su-bao-cao.md): tải thêm bằng bàn phím, thử lại trang lỗi và kiểm tra sau lỗi lưu.
 - [Hướng dẫn đóng góp](CONTRIBUTING.md): nhánh thành viên, commit và pull request.
 - [Tài liệu lịch sử](docs/archive/README.md): các lần phục hồi, kiểm thử và kế hoạch cũ.
 

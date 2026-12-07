@@ -1,0 +1,58 @@
+# Mở lịch sử báo cáo và kiểm tra sau lỗi lưu
+
+[Về README](../README.md) · [Mục lục tài liệu](README.md)
+
+Chọn đúng địa điểm rồi vào **Báo cáo**. Lịch sử liệt kê các bản đã lưu của địa điểm đó, mới nhất trước; lần mở đầu tải tối đa 10 bản và tự mở bản gần nhất nếu chưa có báo cáo đang xem. Tải lịch sử hoặc bấm **Mở** không tạo báo cáo mới. Cách tạo báo cáo và ý nghĩa thống kê nằm trong [hướng dẫn chi tiết](huong-dan-chi-tiet.md#báo-cáo-phục-vụ-quy-hoạch-và-xử-lý-sự-cố).
+
+## Tải thêm bằng chuột hoặc bàn phím
+
+| Thao tác hoặc tình huống | Kết quả |
+|---|---|
+| Bấm **Xem thêm báo cáo**, hoặc dùng Tab đến nút rồi Enter | Nối tối đa 10 bản tiếp theo vào danh sách. Báo cáo đang mở vẫn giữ nguyên. |
+| Tải thêm xong, focus vẫn ở nút vừa bấm | Focus chuyển đến nút **Mở** của bản đầu tiên vừa thêm và cuộn đến đó. |
+| Trang cuối ít hơn 10 bản | Nút **Xem thêm báo cáo** ẩn. Nếu trang cuối rỗng, focus về bản cuối đã tải và thông báo đã tải hết. |
+| Người dùng đã chuyển focus hoặc rời mục Báo cáo khi đang chờ | Phản hồi đến muộn không kéo focus về lịch sử. |
+| Tải trang kế tiếp lỗi | Các bản đã tải vẫn giữ nguyên, focus chuyển đến **Tải lại lịch sử** nếu người dùng chưa chuyển chỗ. |
+
+Khi trang kế tiếp lỗi, có hai cách tiếp tục:
+
+- Chọn lại **Xem thêm báo cáo** để thử đúng trang vừa lỗi. Vị trí phân trang chỉ tăng sau khi nhận được kết quả thành công.
+- Chọn **Tải lại lịch sử** để tải lại từ 10 bản đầu tiên. Thao tác này thay danh sách bằng trang đầu, không nối tiếp vị trí vừa lỗi; báo cáo đang mở vẫn giữ nếu đã có.
+
+Số bản đang hiển thị trong lịch sử không phải số bản ghi môi trường của báo cáo. Đọc mã báo cáo, địa điểm và kỳ ngay trên nội dung đang mở để biết bản nào được dùng khi xuất file. **Tải dữ liệu CSV** chỉ xuất bản đang mở và bị khóa khi bản đó không có bản ghi; **In / Lưu PDF** mở hộp thoại in của trình duyệt, không xuất cả danh sách lịch sử.
+
+## Khi chưa xác nhận được báo cáo đã lưu
+
+Yêu cầu đọc/lưu báo cáo có giới hạn 30 giây ở trình duyệt. Nếu hết thời gian, ứng dụng nhắc **Tải lại lịch sử để kiểm tra báo cáo đã được lưu hay chưa**. Mất phản hồi không xác nhận SQL đã hủy thao tác lưu.
+
+1. Chờ thao tác kết thúc và nút dùng lại được, giữ nguyên địa điểm.
+2. Bấm **Tải lại lịch sử** rồi tìm báo cáo theo mã, kỳ và thời gian tạo. Nếu đang xem bản cũ, danh sách tải lại không tự thay nội dung đó; bấm **Mở** bản cần kiểm tra.
+3. Chỉ tạo lại khi đã kiểm tra tình trạng lưu. Bấm **Tạo & lưu báo cáo** là yêu cầu tạo bản mới, không phải lệnh tải lại bản vừa gửi.
+
+Nếu hiện **Báo cáo đã lưu, nhưng chưa tải lại được lịch sử**, thao tác tạo đã nhận phản hồi thành công; lỗi nằm ở bước đọc danh sách tiếp theo. Tải lại lịch sử thay vì bấm tạo thêm chỉ để làm mới danh sách.
+
+Mở lại một báo cáo đọc nguyên nội dung đã lưu, không tính lại từ số liệu vừa cập nhật. Bản không có bản ghi vẫn có thể được lưu; đọc ghi chú và số bản ghi trước khi kết luận về môi trường. Xem [hợp đồng API báo cáo](api-hien-co.md#phân-trang-và-kỳ-báo-cáo) để phân biệt đọc danh sách, mở bản đã lưu và tạo bản mới.
+
+## Kiểm tra bằng dữ liệu giả lập
+
+Chạy từ thư mục gốc repo. Bài Edge cần Python, `requirements-dev.txt` và Microsoft Edge; bài unittest cần thư viện trong `requirements.txt`:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_report_pagination.py
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_environment_reports.py -v
+```
+
+Bài Edge tự mở server tĩnh ở cổng trống, giả lập mọi API, chặn HTTPS ngoài và chỉ gửi GET đến API mock. Không cần ứng dụng ở cổng 5000, SQL Server hoặc model. Kết quả mong đợi là mã thoát 0 và `.runtime/test-results/report-pagination-check.json` có `api: "mock"`, các mục sau đều `true` ở 1280, 390 và 320 px:
+
+| Mục kết quả | Đã kiểm tra |
+|---|---|
+| `keyboard_paging` | Enter tải thêm, focus vào bản đầu vừa thêm |
+| `last_page_focus` | Trang cuối ít mục hoặc rỗng vẫn có focus đúng |
+| `error_retry_offset` | Giữ danh sách và thử lại đúng vị trí sau lỗi |
+| `retry_focus` | Lỗi đưa focus đến nút tải lại; tải lại từ trang đầu |
+| `late_response_keeps_focus` | Không giành lại focus khi người dùng đã chuyển chỗ |
+| `no_overflow` | Trang không tràn ngang ở các chiều rộng đã thử |
+
+Ảnh `report-pagination-1280.png`, `report-pagination-390.png` và `report-pagination-320.png` nằm cùng thư mục kết quả. Unittest kiểm tra thống kê, dữ liệu thiếu, route tạo/mở, địa điểm và lỗi bằng repository giả lập; cần kết thúc với `OK`, ghi riêng lỗi hoặc skip nếu có.
+
+Hai bài không xác nhận SQL thật đã lưu được báo cáo khi mất kết nối. Bài phân trang không bấm tạo, tải CSV hoặc mở hộp thoại in; các thao tác đó được mô tả theo [static/reports.js](../static/reports.js), không tính là đã thử chỉ vì bài phân trang qua. Xem [cách ghi kết quả của lần chạy](kiem-thu-trinh-duyet.md#đọc-và-ghi-kết-quả).
