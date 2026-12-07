@@ -1,6 +1,7 @@
 """Natural requests should route by intent without losing scope/data boundaries."""
 
 import json
+from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import patch
 
@@ -120,9 +121,14 @@ class NaturalIntentTests(unittest.TestCase):
 
     def test_screenshot_questions_work_in_both_json_and_stream(self):
         client = backend.app.test_client()
+        now = datetime(2026, 12, 7, 10, 30, tzinfo=timezone(timedelta(hours=7)))
+        snapshot = {**self.snapshot(175), "ThoiGian": now.isoformat()}
         history = [{"role": "user", "content": "giới thiệu về chức năng"},
                    {"role": "assistant", "content": OUT_OF_SCOPE_REPLY}]
-        with patch.object(backend, "environment_cache", {"hanoi": {"result": self.snapshot(175)}}), \
+        with patch.object(backend, "environment_cache", {"hanoi": {"result": snapshot}}), \
+                patch.object(backend.time, "time", return_value=now.timestamp()), \
+                patch.object(backend, "get_air_data", side_effect=AssertionError("Fresh snapshot needs no air fetch")), \
+                patch.object(backend, "query", side_effect=AssertionError("No SQL")), \
                 patch.object(chatbot, "_load_runtime", side_effect=AssertionError("No model needed")):
             for question in ["giới thiệu về chức năng", "hôm nay phù hợp cho hoạt động nào"]:
                 with self.subTest(question=question):

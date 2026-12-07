@@ -18,7 +18,7 @@ from chat_scope import (assistant_help_intent, is_activity_question,
                         is_activity_suggestion, is_environment_question, is_followup_question,
                         future_period, social_intent, expand_shorthand, current_time_reply,
                         brief_reply_request, uncertain_reply, is_time_followup, strip_time_references)
-from chat_air_data import AirDataUnavailable, forecast_aqi, forecast_window, get_air_data
+from chat_air_data import AirDataUnavailable, forecast_air, forecast_window, get_air_data
 from chat_weather_data import WeatherDataUnavailable, forecast_weather, get_weather_data
 from chat_clarification import (clarification_reply, resolve_topic_choice,
                                 single_topic_question, topic_kinds)
@@ -518,10 +518,9 @@ def _combined_conditions_reply(message, history, snapshot):
     return None
 
 
-def _air_forecast_reply(message, history, snapshot):
-    """Use actual hourly air forecasts, never today's AQI as tomorrow's value."""
-    period = future_period(message)
-    if not period:
+def _air_forecast_topic(message, history=()):
+    """Recognize forecast requests without reading current or saved data."""
+    if not future_period(message):
         return None
     question = _plain_question(message)
     if re.search(r"\b(gia su|gia dinh|neu|la gi|nghia la gi|cach|phuong phap|mo hinh|nguyen ly)\b", question):
@@ -547,6 +546,16 @@ def _air_forecast_reply(message, history, snapshot):
             return None
     elif re.search(r"\b(thoi tiet|nhiet do|mua|nong|lanh|gio manh|nang)\b", question) and not re.search(air_topic, question):
         return None
+    return topic
+
+
+def _air_forecast_reply(message, history, snapshot):
+    """Use actual hourly air forecasts, never today's AQI as tomorrow's value."""
+    topic = _air_forecast_topic(message, history)
+    if topic is None:
+        return None
+    period = future_period(message)
+    question = _plain_question(message)
     location = (snapshot or {}).get("DiaDiem") or get_location()
     # Honor an explicitly named forecast place without changing the dashboard.
     if _mentions_other_location(topic,location) and named_location(topic) is None:
@@ -555,25 +564,43 @@ def _air_forecast_reply(message, history, snapshot):
     window = forecast_window(message)
     if window is None:
         return "Mình có thể tra dự báo không khí trong khoảng 5 ngày tới. Bạn muốn xem ngày nào và vào buổi nào?"
+    requested = _plain_question(topic)
+    fields = []
+    if re.search(r"\bpm\s*2[.,]?\s*5\b|\bbui min\b", requested):
+        fields.append("pm2_5")
+    if re.search(r"\bpm\s*10\b", requested):
+        fields.append("pm10")
+    if (not fields or is_activity_question(topic, history)
+            or re.search(r"\b(aqi|khong khi|air quality)\b", requested)):
+        fields.insert(0, "us_aqi")
     try:
         data = get_air_data(location)
-        points = forecast_aqi(data, window)
+        forecasts = {field: forecast_air(data, window, field) for field in fields}
     except AirDataUnavailable:
-        points = []
-    if not points:
+        forecasts = {}
+    if not forecasts or not all(forecasts.values()):
         return (f"Mình chưa lấy được dự báo không khí {period} ở {location['Ten']}. "
                 "Dữ liệu hiện tại không đủ để kết luận cho thời điểm đó.")
-    low, high = min(value for _, value in points), max(value for _, value in points)
+    points = next(iter(forecasts.values()))
     first=points[0][0].strftime('%H:%M')
     last=(window[1] if len(points)==1 else points[-1][0]).strftime('%H:%M')
-    low_label, _ = _aqi_guidance(low)
-    high_label, advice = _aqi_guidance(high)
-    levels = low_label if low_label == high_label else f"{low_label} đến {high_label}"
-    value = f"{low:g}" if low == high else f"{low:g}–{high:g}"
+    parts = []
+    advice = ""
+    for field, samples in forecasts.items():
+        low, high = min(value for _, value in samples), max(value for _, value in samples)
+        value = f"{low:g}" if low == high else f"{low:g}–{high:g}"
+        if field == "us_aqi":
+            low_label, _ = _aqi_guidance(low)
+            high_label, advice = _aqi_guidance(high)
+            levels = low_label if low_label == high_label else f"{low_label} đến {high_label}"
+            parts.append(f"US AQI khoảng {value}, mức {levels}")
+        else:
+            label = "PM2.5" if field == "pm2_5" else "PM10"
+            parts.append(f"{label} khoảng {value} µg/m³")
     date = points[0][0].strftime("%d/%m")
     reply = (f"Dự báo Open-Meteo/CAMS cho {location['Ten']} {period} ({date}, {first}–{last}): "
-             f"US AQI khoảng {value}, mức {levels}.")
-    if is_activity_question(topic, history) or re.search(r"\b(nen lam gi|tu van|khuyen|chu y)\b", question):
+             + "; ".join(parts) + ".")
+    if advice and (is_activity_question(topic, history) or re.search(r"\b(nen lam gi|tu van|khuyen|chu y)\b", question)):
         reply += " " + advice
     return reply
 
@@ -586,7 +613,8 @@ def needs_environment_data(message, history=()):
         return False
     if _provided_aqi_reply(message) is not None:
         return False
-    if _weather_forecast_topic(message, history) is not None:
+    if (_weather_forecast_topic(message, history) is not None
+            or _air_forecast_topic(message, history) is not None):
         return False  # The forecast reader is independent of saved monitoring records.
     if advice_topic(message, history):
         return False
@@ -609,6 +637,13 @@ def needs_air_data(message, history=()):
             or bool(future_period(message) and
                     (is_activity_question(message, history) or re.search(
                         r"\b(aqi|khong khi|bui|pm)\b", _plain_question(message)))))
+
+
+def requested_air_fields(message, history=()):
+    """Fields whose absence needs a current-air refresh, including follow-ups."""
+    fields = _requested_fields(_dialogue_question(message, history), history)
+    return tuple(field for field in ("US_AQI", "PM25", "PM10")
+                 if fields is None or field in fields)
 
 
 def _social_reply(message, history):

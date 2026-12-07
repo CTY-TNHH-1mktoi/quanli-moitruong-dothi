@@ -27,7 +27,9 @@ Kho kiến thức có 26 chủ đề, bao gồm 6 nhóm biện pháp thực hàn
 Bổ sung 30 mẫu huấn luyện `environment_advice`: 25 mẫu train và 5 mẫu validation, giữ nguyên phân chia của dữ liệu cũ. Tác vụ tự huấn luyện chọn cả `environment_style` và `environment_advice`; có dữ liệu mới nhưng chưa đủ 3 GiB RAM trống thì ghi nhận chờ, không tuyên bố đã train.
 
 - Dữ liệu hiện tại: bộ nhớ ứng dụng, bản ghi SQL của đúng địa điểm, rồi truy vấn không khí chỉ đọc khi thiếu/cũ.
+- Cache không có giờ cập nhật hợp lệ được coi là cũ; timestamp không có offset được hiểu theo giờ Việt Nam. Thiếu PM2.5/PM10 đang hỏi thì lấy lại đúng nguồn không khí, không dùng AQI còn mới để che phần thiếu; PM hợp lệ vẫn dùng được khi nguồn không có AQI.
 - Dự báo: Open-Meteo/CAMS, theo giờ, múi giờ Việt Nam, phạm vi 5 ngày. Khoảng thấp–cao của các giờ không được gọi là AQI trung bình cả ngày. Thiếu giờ hợp lệ thì không tóm tắt thành dự báo đủ ngày.
+- Câu hỏi dự báo không đọc snapshot hiện tại từ SQL hoặc chuẩn bị schema. PM2.5/PM10 trả bằng nồng độ `µg/m³` của mảng tương ứng; không thay bằng US AQI, không suy ra AQI hay khuyến nghị hoạt động khi nguồn thiếu chỉ số đó.
 - Kiểm tra dữ liệu nguồn, lưới giờ, buổi/ngày trong câu nối tiếp và độ ẩm được mô tả ở [Kiểm tra dữ liệu dự báo cho Xanh Non](kiem-thu-du-bao-chat.md), kèm phạm vi mock và phần chưa thử bằng nguồn/model thật.
 - Khuyến nghị: thang US AQI và hướng dẫn hoạt động EPA/AirNow, với nguồn ghi trong kho kiến thức. Không coi nồng độ PM là giá trị AQI.
 - Nguồn chính: https://open-meteo.com/en/docs/air-quality-api ; https://www.airnow.gov/aqi/aqi-basics/ ; https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf

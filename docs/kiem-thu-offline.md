@@ -14,6 +14,8 @@ Các nhóm dưới đây kiểm tra những phần đã có mà không cần Fla
 | `test_air_quality_map.py` | Giới hạn lưới, tọa độ, giờ nguồn, dữ liệu thiếu, lỗi nguồn và gộp yêu cầu đồng thời | Kết nối SQL và phản hồi HTTP nguồn |
 | `test_noise_data.py` | GeoJSON sai cấu trúc, ô không hợp lệ, số 0, giờ đo lịch sử và giữ cache cũ khi tải lỗi | ZIP trong bộ nhớ, HTTP giả và cache trong thư mục tạm |
 | `test_chat_source_times.py` | Tách giờ nguồn không khí/thời tiết/NoiseCapture khỏi giờ cập nhật, giữ offset, bỏ timestamp sai | Snapshot đầu vào cố định; không sinh câu trả lời |
+| `test_chat_snapshot_freshness.py`, `test_chat_partial_air.py` | Cache thiếu giờ, tuổi snapshot theo múi giờ Việt Nam, thiếu từng chỉ số PM/AQI, giữ trạng thái thời tiết cũ | Cache, đồng hồ và nguồn không khí; chặn SQL/model |
+| `test_chat_forecast_isolation.py`, `test_chat_pm_forecast.py` | Dự báo bỏ qua SQL/schema và số hiện tại; nồng độ PM đúng đơn vị, tách khỏi US AQI; JSON/SSE khớp nhau | Dự báo và đồng hồ cố định; chặn SQL/schema, nguồn không khí hiện tại và model |
 | `test_chat_forecast_scope.py` | Chủ đề và thời gian câu nối tiếp, thiếu dự báo, đúng địa điểm, JSON/SSE khớp nhau | Nguồn dự báo, đồng hồ và luồng hội thoại cần sinh chữ |
 | `test_chat_stream.py` | JSON/SSE, tiếng Việt, cờ viết tiếp, lỗi sinh, yêu cầu bận và hủy khi ngắt kết nối | Hàm sinh chữ hoặc model/tokenizer giả |
 

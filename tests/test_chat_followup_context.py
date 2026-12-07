@@ -65,7 +65,9 @@ class FollowupContextTests(unittest.TestCase):
                     self.assertIn('160–175', reply)
                     self.assertNotIn('12.', reply)
                     self.assertEqual(fetch.call_args.args[0]['MaDiaDiem'], 'danang')
-                    self.assertTrue(chatbot.needs_air_data(question, history))
+                    # The forecast fetch above is separate from today's snapshot.
+                    self.assertFalse(chatbot.needs_air_data(question, history))
+                    self.assertFalse(chatbot.needs_environment_data(question, history))
 
     def test_repeated_temporal_turns_keep_field_and_replace_previous_dates(self):
         history = [{'role': 'user', 'content': 'Nhiệt độ ở Đà Nẵng hôm nay bao nhiêu?'},
