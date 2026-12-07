@@ -12,6 +12,7 @@ Các nhóm dưới đây kiểm tra những phần đã có mà không cần Fla
 | `test_locations.py` | Lọc theo địa điểm, cache riêng, cập nhật đồng thời, báo cáo và ngữ cảnh chat không lẫn nơi khác | Schema, truy vấn, cập nhật số đo và sinh phản hồi |
 | `test_environment_reports.py` | Thống kê bản ghi, dữ liệu thiếu, tiếng ồn, kỳ hợp lệ, lưu/mở báo cáo và lỗi SQL | Repository báo cáo; dữ liệu phân tích cố định |
 | `test_air_quality_map.py` | Giới hạn lưới, tọa độ, giờ nguồn, dữ liệu thiếu, lỗi nguồn và gộp yêu cầu đồng thời | Kết nối SQL và phản hồi HTTP nguồn |
+| `test_noise_data.py` | GeoJSON sai cấu trúc, ô không hợp lệ, số 0, giờ đo lịch sử và giữ cache cũ khi tải lỗi | ZIP trong bộ nhớ, HTTP giả và cache trong thư mục tạm |
 | `test_chat_source_times.py` | Tách giờ nguồn không khí/thời tiết/NoiseCapture khỏi giờ cập nhật, giữ offset, bỏ timestamp sai | Snapshot đầu vào cố định; không sinh câu trả lời |
 | `test_chat_snapshot_freshness.py`, `test_chat_partial_air.py` | Cache thiếu giờ, tuổi snapshot theo múi giờ Việt Nam, thiếu từng chỉ số PM/AQI, giữ trạng thái thời tiết cũ | Cache, đồng hồ và nguồn không khí; chặn SQL/model |
 | `test_chat_forecast_isolation.py`, `test_chat_pm_forecast.py` | Dự báo bỏ qua SQL/schema và số hiện tại; nồng độ PM đúng đơn vị, tách khỏi US AQI; JSON/SSE khớp nhau | Dự báo và đồng hồ cố định; chặn SQL/schema, nguồn không khí hiện tại và model |
@@ -26,6 +27,7 @@ $python = '.\.venv\Scripts\python.exe'
 & $python -B -m unittest discover -s tests -p test_locations.py -v
 & $python -B -m unittest discover -s tests -p test_environment_reports.py -v
 & $python -B -m unittest discover -s tests -p test_air_quality_map.py -v
+& $python -B -m unittest discover -s tests -p test_noise_data.py -v
 & $python -B -m unittest discover -s tests -p test_chat_source_times.py -v
 & $python -B -m unittest discover -s tests -p test_chat_forecast_scope.py -v
 & $python -B -m unittest discover -s tests -p test_chat_stream.py -v

@@ -92,6 +92,38 @@ class MonitoringSnapshotTests(unittest.TestCase):
         self.update.assert_not_called()
         self.assertEqual(self.cache["tphcm"]["time"], self.epoch)
 
+    def test_future_memory_cache_is_not_reused_after_clock_moves_back(self):
+        for seconds in (1, backend.API_REFRESH_SECONDS, 86400):
+            with self.subTest(seconds=seconds):
+                self.update.reset_mock()
+                self.cache["tphcm"] = {"time": self.epoch + seconds, "result": self.saved}
+                self.query.return_value = []
+                response = self.refresh()
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.get_json(), {"refreshed": "tphcm"})
+                self.update.assert_called_once_with(get_location("tphcm"))
+
+    def test_future_memory_cache_can_fall_back_to_a_recent_sql_snapshot(self):
+        self.cache["tphcm"] = {"time": self.epoch + 60, "result": {"Manguon": 999}}
+        self.set_row(json.dumps(self.saved))
+        self.assertEqual(self.refresh().get_json(), self.saved)
+        self.query.assert_called_once()
+        self.update.assert_not_called()
+        self.assertEqual(self.cache["tphcm"]["time"], self.epoch)
+
+    def test_future_memory_cache_does_not_hide_a_refresh_failure(self):
+        self.cache["tphcm"] = {"time": self.epoch + 60, "result": self.saved}
+        self.query.return_value = []
+        self.update.side_effect = lambda place: (backend.jsonify({"loi": "Nguồn chưa sẵn sàng"}), 502)
+        self.assertEqual(self.refresh().status_code, 502)
+        self.update.assert_called_once()
+
+    def test_memory_cache_at_the_current_time_remains_reusable(self):
+        self.cache["tphcm"] = {"time": self.epoch, "result": self.saved}
+        self.assertEqual(self.refresh().get_json(), self.saved)
+        self.query.assert_not_called()
+        self.update.assert_not_called()
+
     def test_sql_failure_still_returns_503_without_refreshing(self):
         self.query.side_effect = pyodbc.Error("private connection details")
         with patch.object(backend.app.logger, "exception"):

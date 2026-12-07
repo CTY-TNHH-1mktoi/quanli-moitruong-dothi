@@ -21,10 +21,24 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 def geometry_center(geometry):
+    kind = geometry.get("type")
+    if kind not in ("Point", "Polygon", "MultiPolygon"):
+        raise ValueError("Kiểu hình học NoiseCapture không được hỗ trợ.")
     coordinates = geometry.get("coordinates") or []
-    if geometry.get("type") == "Point":
-        return coordinates[1], coordinates[0]
-    ring = coordinates[0][0] if geometry.get("type") == "MultiPolygon" else coordinates[0]
+    if kind == "Point":
+        ring = [coordinates]
+    elif kind == "MultiPolygon":
+        ring = coordinates[0][0]
+    else:
+        ring = coordinates[0]
+    if not isinstance(ring, list) or not ring:
+        raise ValueError("NoiseCapture thiếu tọa độ.")
+    for point in ring:
+        if (not isinstance(point, list) or len(point) < 2
+                or not all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                           and math.isfinite(value) for value in point[:2])
+                or not (-180 <= point[0] <= 180 and -90 <= point[1] <= 90)):
+            raise ValueError("Tọa độ NoiseCapture không hợp lệ.")
     if len(ring) > 1 and ring[0] == ring[-1]:
         ring = ring[:-1]
     return sum(point[1] for point in ring) / len(ring), sum(point[0] for point in ring) / len(ring)
@@ -35,22 +49,33 @@ def read_cells(archive):
     for name in archive.namelist():
         if not name.lower().endswith(".areas.geojson"):
             continue
-        for feature in json.loads(archive.read(name)).get("features", []):
-            properties = feature.get("properties") or {}
+        document = json.loads(archive.read(name))
+        if not isinstance(document, dict) or not isinstance(document.get("features"), list):
+            raise ValueError("NoiseCapture thiếu danh sách features hợp lệ.")
+        for feature in document["features"]:
+            if not isinstance(feature, dict):
+                continue
+            properties = feature.get("properties")
+            geometry = feature.get("geometry")
+            if not isinstance(properties, dict) or not isinstance(geometry, dict):
+                continue
             value = properties.get("laeq", properties.get("LAeq"))
-            if value is None or not feature.get("geometry"):
+            weight = properties.get("measure_count", 1)
+            if value is None or isinstance(value, bool) or isinstance(weight, bool):
                 continue
             try:
-                lat, lon = geometry_center(feature["geometry"])
+                lat, lon = geometry_center(geometry)
                 value = float(value)
-                weight = float(properties.get("measure_count", 1))
+                weight = float(weight)
                 if not all(math.isfinite(item) for item in (lat, lon, value, weight)) or weight <= 0 or abs(value) > 200:
                     continue
-            except (ValueError, TypeError, KeyError, IndexError, ZeroDivisionError):
+            except (ValueError, TypeError, KeyError, IndexError, ZeroDivisionError, OverflowError):
                 continue
+            times = {key: value if isinstance(value, str) else None for key, value in
+                     (("first", properties.get("first_measure_ISO_8601")),
+                      ("last", properties.get("last_measure_ISO_8601")))}
             cells.append({"lat": lat, "lon": lon, "value": value, "weight": weight, "file": name,
-                          "first": properties.get("first_measure_ISO_8601"),
-                          "last": properties.get("last_measure_ISO_8601")})
+                          **times})
     return cells
 
 
