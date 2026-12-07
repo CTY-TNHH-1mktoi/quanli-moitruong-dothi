@@ -1,7 +1,7 @@
 from datetime import datetime
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from flask import Flask
 import pyodbc
@@ -136,6 +136,57 @@ class ReportRouteTests(unittest.TestCase):
             response = self.client.post("/api/baocao", json={"days": 7})
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("private", response.get_json()["loi"])
+
+
+class StoredReportTests(unittest.TestCase):
+    """Read actual repository code against a mocked stored SQL row."""
+
+    def setUp(self):
+        self.conn = MagicMock()
+        self.conn.__enter__.return_value = self.conn
+        self.cursor = self.conn.cursor.return_value
+        application = Flask(__name__)
+        application.register_blueprint(create_report_blueprint(lambda: self.conn, lambda cursor: []))
+        self.client = application.test_client()
+        schema = patch("environment_reports.ReportRepository.ensure_schema")
+        schema.start()
+        self.addCleanup(schema.stop)
+
+    def test_corrupt_stored_content_returns_503_without_exposing_it(self):
+        for content in (None, '{"private":', "null", "[]", "12", "true", '"private"',
+                        '{"value": NaN}', '{"value": Infinity}', '{"value": 1e999}'):
+            with self.subTest(content=content):
+                self.conn.reset_mock()
+                self.cursor.fetchone.return_value = (content,)
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private", response.get_data(as_text=True))
+                self.conn.close.assert_called_once_with()
+
+    def test_snapshot_cannot_claim_a_different_or_invalid_location(self):
+        for location in (None, [], "private", {}, {"MaDiaDiem": "tphcm"}):
+            with self.subTest(location=location):
+                self.cursor.fetchone.return_value = (json.dumps({"DiaDiem": location}),)
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+
+    def test_valid_snapshot_preserves_saved_values_and_times(self):
+        saved = {"DiaDiem": {"MaDiaDiem": "hanoi", "Ten": "Tên khi lưu"},
+                 "ThoiGianTao": "2023-01-02T09:00:00", "ChiSo": [{"GanNhat": None}]}
+        self.cursor.fetchone.return_value = (json.dumps(saved),)
+        response = self.client.get("/api/baocao/17")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {**saved, "MaBaoCao": 17})
+
+    def test_legacy_snapshot_without_location_and_missing_row_still_work(self):
+        self.cursor.fetchone.return_value = ('{"SoNgay": 7}',)
+        response = self.client.get("/api/baocao/17?location=tphcm")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["DiaDiem"]["MaDiaDiem"], "tphcm")
+        self.cursor.fetchone.return_value = None
+        self.assertEqual(self.client.get("/api/baocao/17").status_code, 404)
 
 
 if __name__ == "__main__":
