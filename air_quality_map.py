@@ -83,6 +83,31 @@ def normalize_samples(points, payload, captured):
     return samples
 
 
+def valid_cached_sample(key, sample, hour, now):
+    """Only reuse intact samples for the requested cell and capture hour."""
+    try:
+        if not isinstance(sample, dict) or sample["MaViTri"] != key:
+            return False
+        if point_key(sample["ViDo"], sample["KinhDo"]) != key:
+            return False
+        captured = datetime.fromisoformat(sample["ThoiGianLay"])
+        if captured.tzinfo is not None:
+            captured = captured.astimezone(VN_TIME).replace(tzinfo=None)
+        if not hour <= captured <= now:
+            return False
+        for field in ("US_AQI", "PM25"):
+            value = sample[field]
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
+                                      or not math.isfinite(value) or value < 0):
+                return False
+        if sample["ThoiGianNguon"] is not None:
+            datetime.fromisoformat(sample["ThoiGianNguon"])
+        json.dumps(sample, allow_nan=False)
+    except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
+        return False
+    return True
+
+
 class AirMapRepository:
     def __init__(self, connection_factory):
         self.connection_factory = connection_factory
@@ -101,14 +126,14 @@ class AirMapRepository:
     def get_samples(self, points):
         if not points:
             return {}, None
-        now = datetime.now(VN_TIME).replace(tzinfo=None)
-        hour = now.replace(minute=0, second=0, microsecond=0)
         keys = [point_key(*point) for point in points]
         with self.lock:
+            now = datetime.now(VN_TIME).replace(tzinfo=None)
+            hour = now.replace(minute=0, second=0, microsecond=0)
             self._ensure_schema()
             # Reuse this hour's samples across places, pans and server restarts.
             self.cache = {key: value for key, value in self.cache.items()
-                          if datetime.fromisoformat(value["ThoiGianLay"]) >= hour}
+                          if valid_cached_sample(key, value, hour, now)}
             unknown = [key for key in keys if key not in self.cache]
             if unknown:
                 with closing(self.connection_factory()) as conn, conn:
@@ -117,10 +142,16 @@ class AirMapRepository:
                     cur.execute(f"""WITH latest AS (
                         SELECT MaViTri, ChiTiet, ROW_NUMBER() OVER
                             (PARTITION BY MaViTri ORDER BY ThoiGianLay DESC, MaMau DESC) AS rn
-                        FROM dbo.MauBanDoKhongKhi WHERE ThoiGianLay >= ? AND MaViTri IN ({placeholders})
-                    ) SELECT MaViTri, ChiTiet FROM latest WHERE rn = 1""", hour, *unknown)
+                        FROM dbo.MauBanDoKhongKhi WHERE ThoiGianLay >= ? AND ThoiGianLay <= ?
+                            AND MaViTri IN ({placeholders})
+                    ) SELECT MaViTri, ChiTiet FROM latest WHERE rn = 1""", hour, now, *unknown)
                     for key, content in cur.fetchall():
-                        self.cache[key] = json.loads(content)
+                        try:
+                            sample = json.loads(content)
+                        except (ValueError, TypeError, RecursionError):
+                            continue
+                        if key in unknown and valid_cached_sample(key, sample, hour, now):
+                            self.cache[key] = sample
             missing = [point for point in points if point_key(*point) not in self.cache]
             warning = None
             if missing:
