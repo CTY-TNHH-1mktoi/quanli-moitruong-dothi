@@ -2,11 +2,37 @@
 
 Luồng chat đọc dự báo bằng `chat_air_data.py` và `chat_weather_data.py`, tách khỏi lần cập nhật bảng giám sát. Những lần đọc này không ghi bản ghi giám sát mới.
 
+- Câu hỏi dự báo không khí/thời tiết đi thẳng tới nguồn dự báo, không đọc số hiện tại từ SQL, chuẩn bị schema hay gọi thêm nguồn không khí hiện tại để dựng snapshot. Khi người dùng chuyển về “bây giờ”, chat lại chọn luồng dữ liệu hiện tại.
 - Khoảng giờ dùng múi giờ Việt Nam. “Sáng ngày kia” và “ngày kia vào buổi sáng” cùng chọn 05:00 đến trước 12:00; giờ cụ thể ưu tiên hơn tên buổi. Câu nối tiếp giữ địa điểm từ câu hỏi của người dùng, không lấy số trong câu trả lời cũ làm dữ liệu nguồn.
 - Mỗi giờ trong khoảng hỏi phải có đúng một mẫu ở đầu giờ. Thiếu giờ, trùng giờ hoặc lệch phút/giây/phần giây thì không tóm tắt khoảng đó thành dự báo đầy đủ. Timestamp có offset được đối chiếu theo cùng thời điểm; mẫu đảo thứ tự được sắp lại, không đổi giá trị.
 - Nguồn không khí phải có đơn vị `USAQI` cho `us_aqi` và `μg/m³` (hoặc ký tự tương đương `µg/m³`) cho PM2.5/PM10 ở cả `current_units` và `hourly_units`. Đây là các nhãn trong [SDK Open-Meteo](https://github.com/open-meteo/sdk/blob/main/swift/Sources/OpenMeteoSdk/Unit.swift), được đối chiếu ngày 05/12/2026. Xem thêm [cấu trúc JSON của nguồn](https://open-meteo.com/en/docs/air-quality-api). Payload thiếu/sai đơn vị hoặc mảng không khớp không được lưu vào cache chat.
 - Số 0 hợp lệ được giữ nguyên. PM thiếu vẫn là `null`, không dùng PM suy ra AQI. Nhiệt độ có thể âm; độ ẩm tương đối chỉ hợp lệ từ 0 đến 100%. Độ ẩm ngoài khoảng được báo thiếu và bỏ khỏi chứng cứ gửi mô hình; snapshot nguồn không bị sửa.
+- “PM2.5 mai bao nhiêu?” dùng riêng mảng `pm2_5`, trả khoảng nồng độ `µg/m³`; PM10 dùng `pm10`. Hỏi cả AQI và PM thì mỗi chỉ số giữ số và đơn vị riêng. Các khoảng thấp–cao là theo những giờ đã chọn, không phải trung bình cả ngày hoặc mức đạt quy chuẩn. Chỉ phần US AQI có phân loại AQI và hướng dẫn hoạt động; thiếu AQI thì không suy ra lời khuyên chạy bộ từ nồng độ PM.
 
-Các test mới nằm ở `test_chat_forecast_grid.py`, `test_chat_air_source.py`, `test_chat_forecast_periods.py` và `test_chat_humidity_context.py` trong `tests/`. Chạy từng file bằng `python -m unittest discover -s tests -p <tên-file>`, rồi chạy các bài hồi quy dữ liệu không khí, thời tiết, ngữ cảnh và giờ nguồn liên quan.
+## Dữ liệu hiện tại thiếu từng chỉ số
+
+Cache phải có giờ cập nhật hợp lệ để được coi là mới. Thiếu giờ, chỉ có ngày, sai định dạng, ở tương lai hoặc đã đủ 600 giây đều được đánh dấu cũ. Timestamp không có offset được hiểu theo múi giờ Việt Nam; có offset thì giữ đúng thời điểm đó. Đây là kiểm tra tuổi snapshot, không xác nhận độ mới của thời gian đo trong nguồn.
+
+Khi thiếu đúng chỉ số không khí người dùng đang hỏi, chat thử lấy lại nguồn dù AQI khác còn mới. Nguồn có PM hợp lệ nhưng thiếu AQI vẫn dùng được phần PM; giá trị không hợp lệ được giữ là thiếu, không lấy số AQI/PM của lần cũ điền vào phần vừa lấy. Làm mới không khí không biến nhiệt độ/độ ẩm cũ thành hiện tại. Nếu nguồn lỗi hoặc toàn bộ chỉ số không khí đều thiếu, snapshot cũ vẫn mang trạng thái cũ.
+
+## Chọn bài kiểm tra
+
+| File trong `tests/` | Điều kiện kiểm tra |
+|---|---|
+| `test_chat_snapshot_freshness.py` | Thiếu/sai giờ, timestamp Việt Nam/UTC tương đương, quá hạn và giờ tương lai |
+| `test_chat_partial_air.py` | PM thiếu khi AQI còn mới, nguồn thiếu AQI, số 0, số lỗi, câu nối tiếp và thời tiết cũ |
+| `test_chat_forecast_isolation.py` | Chặn SQL/schema và lần lấy không khí hiện tại cho dự báo; giữ địa điểm, JSON/SSE và chuyển về hiện tại |
+| `test_chat_pm_forecast.py` | Tách nồng độ PM khỏi AQI, giờ thiếu/trùng, UTC đảo thứ tự, thiếu dữ liệu và JSON/SSE |
+| `test_chat_forecast_grid.py`, `test_chat_air_source.py` | Lưới giờ đầy đủ và đơn vị/mảng của nguồn không khí |
+| `test_chat_forecast_periods.py`, `test_chat_humidity_context.py` | Buổi/ngày trong câu nối tiếp và giới hạn độ ẩm |
+
+Chạy từng file bằng `python -m unittest discover -s tests -p <tên-file>`, rồi chạy các bài hồi quy dữ liệu không khí, thời tiết, ngữ cảnh và giờ nguồn liên quan. Ví dụ:
+
+```powershell
+python -B -m unittest discover -s tests -p test_chat_snapshot_freshness.py -v
+python -B -m unittest discover -s tests -p test_chat_partial_air.py -v
+python -B -m unittest discover -s tests -p test_chat_forecast_isolation.py -v
+python -B -m unittest discover -s tests -p test_chat_pm_forecast.py -v
+```
 
 Các trường hợp kiểm thử dùng dữ liệu giả lập, SQL/API mock và kiểm tra JSON/SSE qua Flask test client; không chứng minh chất lượng câu trả lời sinh bằng model thật, khả năng truy cập API ngoài hay kết nối SQL Server thật. Không cần khởi động ứng dụng, worker thu thập hoặc trainer để chạy các trường hợp này.

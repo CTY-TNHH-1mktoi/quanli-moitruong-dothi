@@ -57,7 +57,8 @@ class ReadingFollowupTests(unittest.TestCase):
         for expected in ('Đà Nẵng', '25/10', '18:00–19:00', '168'):
             self.assertIn(expected, reply)
         self.assertNotIn('12.', reply)
-        self.assertTrue(chatbot.needs_air_data('Còn AQI thì sao?', self.history))
+        self.assertFalse(chatbot.needs_air_data('Còn AQI thì sao?', self.history))
+        self.assertFalse(chatbot.needs_environment_data('Còn AQI thì sao?', self.history))
         turns = self.history + self.pair('Còn AQI thì sao?', reply)
         weather = self.reply('Còn nhiệt độ và độ ẩm?', turns)
         self.assertIn('24.8 °C', weather)
