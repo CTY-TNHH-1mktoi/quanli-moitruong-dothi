@@ -518,10 +518,9 @@ def _combined_conditions_reply(message, history, snapshot):
     return None
 
 
-def _air_forecast_reply(message, history, snapshot):
-    """Use actual hourly air forecasts, never today's AQI as tomorrow's value."""
-    period = future_period(message)
-    if not period:
+def _air_forecast_topic(message, history=()):
+    """Recognize forecast requests without reading current or saved data."""
+    if not future_period(message):
         return None
     question = _plain_question(message)
     if re.search(r"\b(gia su|gia dinh|neu|la gi|nghia la gi|cach|phuong phap|mo hinh|nguyen ly)\b", question):
@@ -547,6 +546,16 @@ def _air_forecast_reply(message, history, snapshot):
             return None
     elif re.search(r"\b(thoi tiet|nhiet do|mua|nong|lanh|gio manh|nang)\b", question) and not re.search(air_topic, question):
         return None
+    return topic
+
+
+def _air_forecast_reply(message, history, snapshot):
+    """Use actual hourly air forecasts, never today's AQI as tomorrow's value."""
+    topic = _air_forecast_topic(message, history)
+    if topic is None:
+        return None
+    period = future_period(message)
+    question = _plain_question(message)
     location = (snapshot or {}).get("DiaDiem") or get_location()
     # Honor an explicitly named forecast place without changing the dashboard.
     if _mentions_other_location(topic,location) and named_location(topic) is None:
@@ -586,7 +595,8 @@ def needs_environment_data(message, history=()):
         return False
     if _provided_aqi_reply(message) is not None:
         return False
-    if _weather_forecast_topic(message, history) is not None:
+    if (_weather_forecast_topic(message, history) is not None
+            or _air_forecast_topic(message, history) is not None):
         return False  # The forecast reader is independent of saved monitoring records.
     if advice_topic(message, history):
         return False
