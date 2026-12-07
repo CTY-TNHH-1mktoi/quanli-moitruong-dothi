@@ -36,7 +36,7 @@ from air_quality_map import create_air_map_blueprint
 from location_catalog import DEFAULT_LOCATION, LOCATIONS, LocationStore, get_location
 from noise_data import NoiseData, aggregate_noise, read_cells
 from chatbot import ChatbotBusy, generate_reply, runtime_status, stream_reply, validate_chat, warm_up_chatbot
-from chatbot import needs_environment_data, needs_air_data, ACTIVE_RELEASE
+from chatbot import needs_environment_data, needs_air_data, requested_air_fields, ACTIVE_RELEASE
 from chat_air_data import AirDataUnavailable, VN_TIME, get_air_data, number as air_number
 from chat_feedback import (FeedbackStore, create_feedback_blueprint, is_helpful_message,
                            record_helpful_message, feedback_events)
@@ -466,17 +466,20 @@ def chat_snapshot(location, message, history):
         age = float("inf")
     if age < 0 or age >= API_REFRESH_SECONDS:
         snapshot = {**snapshot, "DuLieuCu": True}
-    if needs_air_data(message, history) and (age < 0 or age >= API_REFRESH_SECONDS or air_number(snapshot.get("DuLieu", {}).get("US_AQI")) is None):
+    missing_air = any(air_number(snapshot.get("DuLieu", {}).get(field)) is None
+                      for field in requested_air_fields(message, history))
+    if needs_air_data(message, history) and (age < 0 or age >= API_REFRESH_SECONDS or missing_air):
         # This is a read-only air request, separate from writing monitoring records.
         try:
             data = get_air_data(location)
             current = data["current"]
-            if air_number(current.get("us_aqi")) is not None:
+            readings = {field: air_number(current.get(source)) for field, source in
+                        (("US_AQI", "us_aqi"), ("PM25", "pm2_5"), ("PM10", "pm10"))}
+            if any(value is not None for value in readings.values()):
                 snapshot = {**snapshot, "ThoiGian": data["LayLuc"], "DuLieuCu": False,
                             "ThoiTietCu": snapshot.get("ThoiTietCu", snapshot.get("DuLieuCu", False)),
                             "ThoiGianThoiTiet": snapshot.get("ThoiGianThoiTiet", snapshot.get("ThoiGian")),
-                            "DuLieu": {**snapshot["DuLieu"], "US_AQI": current["us_aqi"],
-                                       "PM25": current.get("pm2_5"), "PM10": current.get("pm10"),
+                            "DuLieu": {**snapshot["DuLieu"], **readings,
                                        "ThoiGianNguonKhongKhi": current.get("time")}}
             elif age >= API_REFRESH_SECONDS:
                 snapshot = {**snapshot, "DuLieuCu": True}

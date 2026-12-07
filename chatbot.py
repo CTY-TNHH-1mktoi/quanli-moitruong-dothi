@@ -611,6 +611,13 @@ def needs_air_data(message, history=()):
                         r"\b(aqi|khong khi|bui|pm)\b", _plain_question(message)))))
 
 
+def requested_air_fields(message, history=()):
+    """Fields whose absence needs a current-air refresh, including follow-ups."""
+    fields = _requested_fields(_dialogue_question(message, history), history)
+    return tuple(field for field in ("US_AQI", "PM25", "PM10")
+                 if fields is None or field in fields)
+
+
 def _social_reply(message, history):
     intent = social_intent(message)
     if not intent:
