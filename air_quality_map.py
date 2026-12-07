@@ -29,7 +29,7 @@ def finite_value(value):
         return None
     try:
         value = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return value if math.isfinite(value) and value >= 0 else None
 
@@ -67,7 +67,9 @@ def normalize_samples(points, payload, captured):
     for index, ((lat, lon), item) in enumerate(zip(points, items)):
         if not isinstance(item, dict) or item.get("location_id", index) != index:
             raise AirMapUnavailable("Nguồn bản đồ trả vị trí dữ liệu không hợp lệ.")
-        readings = item.get("current") or {}
+        readings = item.get("current")
+        if readings is None:
+            readings = {}
         if not isinstance(readings, dict):
             raise AirMapUnavailable("Nguồn bản đồ trả chỉ số không hợp lệ.")
         timestamp = readings.get("time")
@@ -164,7 +166,9 @@ class AirMapRepository:
                     }, timeout=(5, 25))
                     response.raise_for_status()
                     samples = normalize_samples(missing, response.json(), now)
-                except (requests.RequestException, ValueError, AirMapUnavailable):
+                    # Validate the whole batch, including source metadata, before opening a write transaction.
+                    contents = [json.dumps(sample, ensure_ascii=False, allow_nan=False) for sample in samples]
+                except (requests.RequestException, ValueError, TypeError, OverflowError, RecursionError, AirMapUnavailable):
                     logging.getLogger(__name__).exception("Không tải đủ dữ liệu màu AQI")
                     samples = []
                     warning = "Chưa tải đủ dữ liệu chất lượng không khí; các vùng thiếu được để trống."
@@ -173,13 +177,13 @@ class AirMapRepository:
                 if samples:
                     with closing(self.connection_factory()) as conn, conn:
                         cur = conn.cursor()
-                        for sample in samples:
+                        for sample, content in zip(samples, contents):
                             cur.execute("""INSERT INTO dbo.MauBanDoKhongKhi
                                 (MaViTri, ViDo, KinhDo, ThoiGianLay, ThoiGianNguon, US_AQI, PM25, ChiTiet)
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                                 sample["MaViTri"], sample["ViDo"], sample["KinhDo"], now,
                                 sample["ThoiGianNguon"], sample["US_AQI"], sample["PM25"],
-                                json.dumps(sample, ensure_ascii=False, allow_nan=False))
+                                content)
                         conn.commit()
                     self.cache.update({sample["MaViTri"]: sample for sample in samples})
             return {key: self.cache.get(key) for key in keys}, warning

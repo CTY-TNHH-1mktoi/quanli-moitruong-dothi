@@ -43,9 +43,16 @@ class AirGridTests(unittest.TestCase):
         self.assertEqual(samples[0]['ThoiGianNguon'], '2026-10-07T22:00:00')
 
     def test_partial_or_misordered_source_responses_are_not_assigned_to_wrong_places(self):
-        for payload in [[], [{'location_id': 9}], [{'current': 'bad'}]]:
+        for payload in [[], [{'location_id': 9}], [{'current': 'bad'}],
+                        [{'current': []}], [{'current': False}], [{'current': 0}]]:
             with self.assertRaises(AirMapUnavailable):
                 normalize_samples([(21, 105)], payload, datetime(2026, 10, 7))
+
+    def test_numeric_overflow_becomes_missing_instead_of_crashing(self):
+        sample = normalize_samples([(21, 105)], {'current': {'us_aqi': 10**400, 'pm2_5': 0}},
+                                   datetime(2026, 10, 7))[0]
+        self.assertIsNone(sample['US_AQI'])
+        self.assertEqual(sample['PM25'], 0)
 
 
 class AirRepositoryTests(unittest.TestCase):
@@ -72,6 +79,71 @@ class AirRepositoryTests(unittest.TestCase):
             with self.assertLogs('air_quality_map', level='ERROR'), self.assertRaises(AirMapUnavailable):
                 self.repo.get_samples([(21, 105)])
         self.assertFalse(any('INSERT INTO' in call.args[0] for call in self.cur.execute.call_args_list))
+
+
+class AirSourcePayloadTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = MagicMock()
+        self.conn.__enter__.return_value = self.conn
+        self.cursor = self.conn.cursor.return_value
+        self.cursor.fetchall.return_value = []
+        self.repo = AirMapRepository(lambda: self.conn)
+        self.repo.ready = True
+
+    def test_nonfinite_source_json_is_rejected_before_any_sample_insert(self):
+        for value in (float('nan'), float('inf'), -float('inf')):
+            with self.subTest(value=value):
+                self.conn.reset_mock()
+                self.repo.cache.clear()
+                response = MagicMock()
+                response.json.return_value = [
+                    {'current': {'us_aqi': 75, 'pm2_5': 20}},
+                    {'location_id': 1, 'current': {'us_aqi': 90}, 'metadata': {'bad': value}}
+                ]
+                with patch('air_quality_map.requests.get', return_value=response), \
+                        self.assertLogs('air_quality_map', level='ERROR'), self.assertRaises(AirMapUnavailable):
+                    self.repo.get_samples([(21, 105), (22, 106)])
+                self.assertFalse(any('INSERT INTO' in call.args[0] for call in self.cursor.execute.call_args_list))
+                self.assertEqual(self.repo.cache, {})
+
+    def test_failed_source_keeps_valid_cached_cells_and_warns_about_missing_cells(self):
+        sample = normalize_samples([(21, 105)], {'current': {'us_aqi': 0}},
+                                   datetime.now(VN_TIME).replace(tzinfo=None))[0]
+        self.repo.cache[sample['MaViTri']] = sample
+        response = MagicMock()
+        response.json.return_value = {'current': {'us_aqi': float('nan')}}
+        with patch('air_quality_map.requests.get', return_value=response), \
+                self.assertLogs('air_quality_map', level='ERROR'):
+            samples, warning = self.repo.get_samples([(21, 105), (22, 106)])
+        self.assertEqual(samples[sample['MaViTri']], sample)
+        self.assertIsNone(samples['22.000000:106.000000'])
+        self.assertTrue(warning)
+        self.assertFalse(any('INSERT INTO' in call.args[0] for call in self.cursor.execute.call_args_list))
+
+    def test_valid_batch_is_saved_as_standard_json_with_original_metadata(self):
+        response = MagicMock()
+        response.json.return_value = {'current': {'us_aqi': 0, 'pm2_5': None}, 'elevation': 12}
+        with patch('air_quality_map.requests.get', return_value=response):
+            samples, warning = self.repo.get_samples([(21, 105)])
+        sample = samples['21.000000:105.000000']
+        inserts = [call for call in self.cursor.execute.call_args_list if 'INSERT INTO' in call.args[0]]
+        self.assertEqual(len(inserts), 1)
+        self.assertEqual(json.loads(inserts[0].args[-1]), sample)
+        self.assertEqual(sample['ChiTietNguon'], response.json.return_value)
+        self.assertIsNone(warning)
+
+    def test_invalid_source_is_an_upstream_502_with_a_fixed_message(self):
+        application = Flask(__name__)
+        application.register_blueprint(create_air_map_blueprint(lambda: self.conn))
+        response = MagicMock()
+        response.json.return_value = [{'current': {'us_aqi': float('nan')}, 'private': 'upstream'}] * 4
+        with patch('air_quality_map.AirMapRepository._ensure_schema'), \
+                patch('air_quality_map.requests.get', return_value=response), \
+                self.assertLogs('air_quality_map', level='ERROR'):
+            result = application.test_client().get('/api/bando/khongkhi?south=21&west=105&north=21.01&east=105.01')
+        self.assertEqual(result.status_code, 502)
+        self.assertNotIn('private', result.get_data(as_text=True))
+        self.assertFalse(any('INSERT INTO' in call.args[0] for call in self.cursor.execute.call_args_list))
 
 
 class AirStoredSampleTests(unittest.TestCase):
