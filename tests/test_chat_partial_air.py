@@ -56,7 +56,7 @@ class PartialAirTests(unittest.TestCase):
         self.assertEqual(result["DuLieu"]["PM25"], 0)
 
     def test_bad_pm_is_missing_when_other_fields_can_refresh(self):
-        for invalid in (True, -1, "12", float("nan"), float("inf")):
+        for invalid in (True, -1, "12", float("nan"), float("inf"), 10**400):
             with self.subTest(value=invalid):
                 self.data["current"]["pm2_5"] = invalid
                 result = self.snapshot("PM2.5 hiện tại bao nhiêu?")

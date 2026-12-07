@@ -29,8 +29,12 @@ def local_now():
 
 
 def number(value):
-    return (value if isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value) and value >= 0 else None)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    try:
+        return value if math.isfinite(value) and value >= 0 else None
+    except OverflowError:
+        return None
 
 
 def get_air_data(location):
@@ -162,11 +166,14 @@ def hourly_indices(times, window):
     return sorted(selected.items())
 
 
-def forecast_aqi(data, window):
+def forecast_air(data, window, field):
+    """Read one provider field without converting PM concentrations to AQI."""
+    if field not in AIR_UNITS:
+        return []
     hourly = data.get("hourly") if isinstance(data, dict) else None
     if not isinstance(hourly, dict):
         return []
-    times, values = hourly.get("time"), hourly.get("us_aqi")
+    times, values = hourly.get("time"), hourly.get(field)
     if not isinstance(times, list) or not isinstance(values, list) or len(times) != len(values):
         return []
     selected = hourly_indices(times, window)
@@ -179,3 +186,7 @@ def forecast_aqi(data, window):
             return []
         points.append((moment, value))
     return points
+
+
+def forecast_aqi(data, window):
+    return forecast_air(data, window, "us_aqi")
