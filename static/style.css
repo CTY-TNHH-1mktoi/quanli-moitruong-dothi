@@ -658,7 +658,7 @@ button {
 .report-notes ul { margin: 0; padding-left: 18px; font-size: 12px; color: #536477; }
 .report-notes li { margin: 8px 0; }
 .report-saved { margin-top: 25px; border-top: 1px solid var(--line); }
-#reportHistory { max-height: 300px; overflow-y: auto; }
+#reportHistory { max-height: 300px; overflow-y: auto; padding: 7px; }
 .report-history-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .report-history-item strong { font-size: 13px; }
 .report-history-item p { margin: 3px 0 0; font-size: 11px; color: var(--muted); }

@@ -46,6 +46,7 @@
     busy = value;
     window.EnvironmentLocation.setBusy('reports', value);
     form.setAttribute('aria-busy', String(value));
+    history.setAttribute('aria-busy', String(value));
     create.disabled = value;
     period.disabled = value;
     csv.disabled = value || !current || !current.TongQuan.SoBanGhi;
@@ -270,9 +271,16 @@
     if (current && !busy) window.print();
   });
 
-  async function initialize(changed = false) {
+  function restoreHistoryFocus(target, trigger) {
+    if (trigger && !byId('reports').hidden
+        && (document.activeElement === trigger || document.activeElement === document.body)) target?.focus();
+  }
+
+  async function initialize(changed = false, focusFrom = null) {
     await window.EnvironmentLocation.ready;
     if (busy) return;
+    const trigger = document.activeElement === focusFrom ? focusFrom : null;
+    let focusTarget = byId('reportRetry');
     if (changed) {
       current = null;
       historyOffset = 0;
@@ -286,18 +294,38 @@
       const reports = await loadHistory();
       if (!current && reports.length) render(await request(scoped(`/api/baocao/${reports[0].MaBaoCao}`)));
       else if (!current) status.textContent = `${selectedLocation().Ten}: chọn kỳ để tạo và lưu báo cáo đầu tiên.`;
+      else status.textContent = `Đã tải ${reports.length} báo cáo đã lưu. Đang hiển thị báo cáo #${current.MaBaoCao}.`;
+      focusTarget = history.querySelector('[data-report-id]') || period;
     } catch (error) { showError(error.message); status.textContent = 'Chưa tải được lịch sử báo cáo.'; }
-    finally { setBusy(false); }
+    finally {
+      setBusy(false);
+      restoreHistoryFocus(focusTarget, trigger);
+    }
   }
-  byId('reportRetry').addEventListener('click', () => initialize());
+  byId('reportRetry').addEventListener('click', () => initialize(false, byId('reportRetry')));
   document.addEventListener('locationchange', () => initialize(true));
   more.addEventListener('click', async () => {
     if (busy) return;
+    const trigger = document.activeElement === more ? more : null;
+    const previousCount = history.querySelectorAll('[data-report-id]').length;
+    let focusTarget = byId('reportRetry');
     setBusy(true);
     byId('reportError').hidden = true;
-    try { await loadHistory(true); }
-    catch (error) { showError(error.message); }
-    finally { setBusy(false); }
+    status.textContent = 'Đang tải thêm báo cáo đã lưu…';
+    try {
+      const reports = await loadHistory(true);
+      const buttons = history.querySelectorAll('[data-report-id]');
+      focusTarget = buttons[previousCount] || buttons[buttons.length - 1];
+      status.textContent = reports.length
+        ? `Đã tải thêm ${reports.length} báo cáo. Đang hiển thị ${buttons.length} báo cáo đã lưu.`
+        : `Đã tải hết ${buttons.length} báo cáo đã lưu.`;
+    } catch (error) {
+      showError(error.message);
+      status.textContent = 'Chưa tải được trang tiếp theo. Các báo cáo đã tải vẫn được giữ.';
+    } finally {
+      setBusy(false);
+      restoreHistoryFocus(focusTarget, trigger);
+    }
   });
   initialize();
 })();
