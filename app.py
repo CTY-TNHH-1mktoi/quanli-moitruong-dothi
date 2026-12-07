@@ -309,7 +309,7 @@ def capnhat():
         lock = environment_locks.setdefault(identifier, Lock())
     with lock:
         cached = environment_cache.get(identifier)
-        if cached and time.time() - cached["time"] < API_REFRESH_SECONDS:
+        if cached and 0 <= time.time() - cached["time"] < API_REFRESH_SECONDS:
             return jsonify(cached["result"])
         # Reuse a complete saved snapshot after a restart, only for this place.
         rows = query("""SELECT TOP 1 ChiTiet, ThoiGian FROM NguonDL

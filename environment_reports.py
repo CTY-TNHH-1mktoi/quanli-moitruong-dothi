@@ -13,6 +13,10 @@ import pyodbc
 from location_catalog import DEFAULT_LOCATION, get_location
 
 
+class InvalidReportSnapshot(Exception):
+    """Stored report content cannot be returned as a valid snapshot."""
+
+
 # Operational thresholds already used by app.build_alerts; not legal limits.
 METRICS = (
     ("PM25", "PM2.5", "µg/m³", 35.5, 55.5),
@@ -232,12 +236,32 @@ class ReportRepository:
             cur = conn.cursor()
             cur.execute("SELECT NoiDung FROM dbo.BaoCaoMT WHERE MaBaoCao = ? AND MaDiaDiem = ?", report_id, location_id)
             row = cur.fetchone()
-            return {"DiaDiem": location, **json.loads(row[0]), "MaBaoCao": report_id} if row else None
+            if not row:
+                return None
+            try:
+                report = json.loads(row[0])
+                if not isinstance(report, dict):
+                    raise ValueError("Report must be an object")
+                # Python's JSON decoder also accepts NaN, Infinity and 1e999.
+                json.dumps(report, allow_nan=False)
+                if "DiaDiem" in report:
+                    saved_location = report["DiaDiem"]
+                    if not isinstance(saved_location, dict) or saved_location.get("MaDiaDiem") != location_id:
+                        raise ValueError("Report location does not match its SQL row")
+            except (ValueError, TypeError, RecursionError) as exc:
+                raise InvalidReportSnapshot() from exc
+            return {"DiaDiem": location, **report, "MaBaoCao": report_id}
 
 
 def create_report_blueprint(connection_factory, convert_rows, ensure_locations=None):
     blueprint = Blueprint("reports", __name__)
     repository = ReportRepository(connection_factory, convert_rows, ensure_locations)
+
+    @blueprint.errorhandler(InvalidReportSnapshot)
+    def invalid_snapshot(exc):
+        from flask import current_app
+        current_app.logger.exception("Nội dung báo cáo đã lưu không hợp lệ")
+        return jsonify({"loi": "Không đọc được nội dung báo cáo đã lưu. Hãy thử lại sau."}), 503
 
     @blueprint.errorhandler(ValueError)
     def invalid_location(exc):
