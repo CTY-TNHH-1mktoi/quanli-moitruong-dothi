@@ -9,6 +9,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | Script | Server và nguồn | Phần ghi dữ liệu |
 |---|---|---|
 | `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
+| `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
 | `check_map.py` | Dùng `TEST_BASE_URL`, danh mục và nền bản đồ thật; chỉ chặn một số API nghiệp vụ | Danh mục/bản đồ vẫn có thể chuẩn bị schema hoặc lưu cache SQL |
 | `check_air_map.py` | Dùng `TEST_BASE_URL`, nền bản đồ và API AQI thật ở phần đầu; phần lỗi/đến muộn dùng mock | API bản đồ vẫn có thể lưu mẫu vào SQL |
@@ -18,7 +19,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 
 Hai bài góp ý/tích lũy cô lập nơi lưu, nhưng không chặn toàn bộ HTTPS như bài shortcuts; trang vẫn có thể tải font hoặc tile bản đồ. Vì vậy không mô tả chúng là kiểm tra hoàn toàn không mạng. SQLite tạm cũng cần được ghi rõ là lưu trữ thật trong test, không gọi chung là SQL mock.
 
-`common.py` lấy `TEST_BASE_URL` lúc import, mặc định `http://127.0.0.1:5000`. Chỉ bốn bài dùng biến này trong bảng mới cần server có sẵn; đổi biến sau khi script đã import không đổi `BASE`. Ba bài tự mở server chọn cổng bằng `127.0.0.1:0`, bỏ qua `TEST_BASE_URL` và tự đóng server khi xong.
+`common.py` lấy `TEST_BASE_URL` lúc import, mặc định `http://127.0.0.1:5000`. Chỉ bốn bài dùng biến này trong bảng mới cần server có sẵn; đổi biến sau khi script đã import không đổi `BASE`. Các bài tự mở server chọn cổng bằng `127.0.0.1:0`, bỏ qua `TEST_BASE_URL` và tự đóng server khi xong.
 
 Hàm `no_measurement_writes` chỉ thay phản hồi của `capnhat`, `dulieu/lichsu`, `canhbao`, `baocao` có query string. Nó không chặn danh mục hoặc API bản đồ. Do đó hai bài map vẫn có thể ghi SQL dù không tạo thêm bản ghi giám sát; không dùng chúng trong lượt chỉ cho phép SQL/API mock. Xem [các route có thể ghi SQL](api-hien-co.md#địa-điểm-và-dữ-liệu-trả-về).
 
@@ -32,6 +33,14 @@ Khi chỉ cần kiểm tra điều hướng, bàn phím, giữ địa điểm, i
 
 Không khởi động `app.py` hoặc `run_project.cmd` trước bài này. Script dùng server tĩnh riêng, không cần SQL Server hoặc trọng số. Lỗi tải nền bản đồ là trạng thái dự kiến do chặn mạng; bài này không xác nhận tile hoặc nguồn AQI thật hoạt động.
 
+Kiểm tra API số liệu bị treo, thử cập nhật lại và đổi địa điểm khi request cũ chưa xong:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_dashboard_timeout.py
+```
+
+Bài này kiểm tra Edge ở 1280/390/320 px, dùng đồng hồ ảo để vượt thời hạn 30 giây của từng request. Kiểm tra cả API số liệu hiện tại, lịch sử và cảnh báo; số liệu đã nhận cùng giờ cập nhật được giữ khi lần cập nhật sau lỗi. Không đo độ trễ của API thật.
+
 Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
 
 ## Đọc và ghi kết quả
@@ -41,6 +50,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Bài | Tệp kết quả chính |
 |---|---|
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
+| Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
 | Bản đồ, AQI, địa điểm | `map-*.png`, `air-map-*.png`, `locations-*.png` và kết luận trên stdout |
 | Góp ý | `feedback/result.json`, ảnh desktop/mobile trong cùng thư mục |

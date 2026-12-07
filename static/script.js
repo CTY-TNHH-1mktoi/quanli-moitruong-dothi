@@ -5,6 +5,7 @@
 const API_BASE = location.protocol === 'file:' ? 'http://127.0.0.1:5000' : '';
 const REFRESH_MS = 10 * 60 * 1000 + 5000;  // backend chỉ gọi API mới sau 10 phút -> thêm 5 giây cho chắc
 const SLOW_HINT_MS = 8000;                 // lần đầu backend phải tải dữ liệu tiếng ồn nên có thể chậm
+const REQUEST_TIMEOUT_MS = 30000;
 
 // Cấu hình từng thẻ chỉ số: field = tên trường trong DuLieu, alert = LoaiCanhBao backend dùng,
 // max = giá trị ứng với thanh tiến trình đầy (chỉ để hiển thị, không phải ngưỡng cảnh báo).
@@ -35,16 +36,33 @@ function el(tag, className, text) {
 // Gọi API
 // ---------------------------------------------------------------------------
 async function getJSON(path, signal) {
-  let res;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort, {once: true});
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
   try {
-    res = await fetch(API_BASE + path, {signal});
+    const res = await fetch(API_BASE + path, {signal: controller.signal});
+    let body = null;
+    try { body = await res.json(); }
+    catch (err) {
+      if (controller.signal.aborted) throw err;
+      // Phản hồi lỗi có thể không phải JSON.
+    }
+    if (!res.ok) throw new Error((body && body.loi) || `Máy chủ trả về lỗi ${res.status}.`);
+    return body;
   } catch (err) {
-    throw new Error('Không kết nối được máy chủ. Hãy kiểm tra app.py đang chạy tại http://localhost:5000.');
+    if (timedOut) throw new Error('Máy chủ phản hồi quá lâu. Hãy thử cập nhật lại.');
+    if (err instanceof TypeError) throw new Error('Không kết nối được máy chủ. Hãy kiểm tra app.py đang chạy tại http://localhost:5000.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
-  let body = null;
-  try { body = await res.json(); } catch (err) { /* phản hồi không phải JSON */ }
-  if (!res.ok) throw new Error((body && body.loi) || `Máy chủ trả về lỗi ${res.status}.`);
-  return body;
 }
 
 // ---------------------------------------------------------------------------
