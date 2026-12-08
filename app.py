@@ -192,7 +192,13 @@ def environment_current(response, fields):
             valid = False
         if not valid or (field != "temperature_2m" and value < 0):
             raise EnvironmentSourceError("Nguồn môi trường trả chỉ số không hợp lệ.")
-    return current
+    timestamp = current.get("time")
+    try:
+        datetime.fromisoformat(timestamp)
+    except (TypeError, ValueError):
+        timestamp = None
+    # Keep valid offsets verbatim; a missing source time is never the refresh time.
+    return {**current, "time": timestamp}
 
 
 def fetch_environment(location=None):
@@ -319,7 +325,9 @@ def capnhat():
             try:
                 timestamp = datetime.fromisoformat(rows[0].get("ThoiGian")).timestamp()
                 saved = json.loads(rows[0].get("ChiTiet"))
-            except (ValueError, TypeError, OverflowError, OSError):
+                # The decoder accepts NaN/Infinity and overflowed JSON numbers.
+                json.dumps(saved, allow_nan=False)
+            except (ValueError, TypeError, OverflowError, OSError, RecursionError):
                 saved = None
             if (isinstance(saved, dict) and isinstance(saved.get("DiaDiem"), dict)
                     and saved["DiaDiem"].get("MaDiaDiem") == identifier

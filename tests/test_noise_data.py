@@ -49,6 +49,20 @@ class NoiseGeoJSONTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         read_cells(archive)
 
+    def test_zip_without_an_areas_geojson_file_is_not_valid_noise_data(self):
+        for files in ({}, {'README.txt': 'private response'}, {'track.geojson': '{"features": []}'}):
+            with self.subTest(files=files):
+                stream = io.BytesIO()
+                with zipfile.ZipFile(stream, 'w') as archive:
+                    for name, content in files.items():
+                        archive.writestr(name, content)
+                with zipfile.ZipFile(io.BytesIO(stream.getvalue())) as archive:
+                    with self.assertRaises(ValueError):
+                        read_cells(archive)
+
+    def test_valid_empty_collection_still_means_missing_measurements(self):
+        self.assertEqual(self.read([]), [])
+
     def test_invalid_geometry_and_overflow_are_skipped_without_inventing_a_cell(self):
         geometries = [None, {}, {'type': 'Point', 'coordinates': []},
                       {'type': 'Point', 'coordinates': [181, 21]},
@@ -100,6 +114,28 @@ class NoiseGeoJSONTests(unittest.TestCase):
             self.assertEqual(result['TiengOn'], 60)
             self.assertEqual(result['DoGanNhat'], '2023-01-02T00:00:00Z')
             self.assertEqual(result['SoLanDo'], 2)
+
+    def test_unrelated_zip_download_does_not_replace_a_usable_cache(self):
+        cached = archive_bytes({'type': 'FeatureCollection', 'features': [self.feature]})
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as archive:
+            archive.writestr('README.txt', 'No areas data')
+        response = MagicMock()
+        response.content = stream.getvalue()
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(cached)
+            now = store.path.stat().st_mtime + 86401
+            location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+            with patch('noise_data.time.time', return_value=now), \
+                    patch('noise_data.requests.get', return_value=response), \
+                    self.assertLogs('noise_data', level='ERROR'):
+                result = store.get(location, 2)
+            self.assertEqual(store.path.read_bytes(), cached)
+            self.assertEqual(result['TiengOn'], 60)
+            self.assertEqual(result['DoGanNhat'], '2023-01-02T00:00:00Z')
+            self.assertFalse(store.path.with_suffix('.tmp').exists())
 
 
 if __name__ == '__main__':
