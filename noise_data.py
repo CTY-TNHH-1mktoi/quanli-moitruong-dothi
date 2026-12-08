@@ -46,9 +46,10 @@ def geometry_center(geometry):
 
 def read_cells(archive):
     cells = []
-    for name in archive.namelist():
-        if not name.lower().endswith(".areas.geojson"):
-            continue
+    names = [name for name in archive.namelist() if name.lower().endswith(".areas.geojson")]
+    if not names:
+        raise ValueError("NoiseCapture thiếu tệp .areas.geojson.")
+    for name in names:
         document = json.loads(archive.read(name))
         if not isinstance(document, dict) or not isinstance(document.get("features"), list):
             raise ValueError("NoiseCapture thiếu danh sách features hợp lệ.")
