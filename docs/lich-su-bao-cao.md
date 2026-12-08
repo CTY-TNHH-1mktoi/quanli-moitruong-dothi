@@ -33,6 +33,20 @@ Nếu hiện **Báo cáo đã lưu, nhưng chưa tải lại được lịch s�
 
 Mở lại một báo cáo đọc nguyên nội dung đã lưu, không tính lại từ số liệu vừa cập nhật. Bản không có bản ghi vẫn có thể được lưu; đọc ghi chú và số bản ghi trước khi kết luận về môi trường. Xem [hợp đồng API báo cáo](api-hien-co.md#phân-trang-và-kỳ-báo-cáo) để phân biệt đọc danh sách, mở bản đã lưu và tạo bản mới.
 
+## Có báo cáo trong lịch sử nhưng không mở được
+
+Danh sách lịch sử đọc thông tin tóm tắt; thao tác **Mở** đọc JSON trong `dbo.BaoCaoMT.NoiDung`. Vì vậy danh sách có thể tải được dù nội dung của một bản bị hỏng.
+
+| Phản hồi khi mở | Ý nghĩa |
+|---|---|
+| 404, `Không tìm thấy báo cáo đã lưu.` | Không có ID ở địa điểm đang chọn, hoặc ID nằm ngoài khoảng `1–2147483647`. |
+| 503, `Không đọc được nội dung báo cáo đã lưu. Hãy thử lại sau.` | Có bản ghi nhưng JSON không đọc được, không phải object, chứa số không hữu hạn hoặc có `DiaDiem` sai cấu trúc/khác mã địa điểm của bản ghi SQL. |
+| 503, `Không đọc hoặc lưu được báo cáo trong SQL Server. Hãy thử lại.` | Thao tác SQL gặp lỗi; cần kiểm tra kết nối/quyền/schema riêng. |
+
+Khi gặp lỗi nội dung, ghi lại mã báo cáo, địa điểm và thông báo để kiểm tra bản lưu. **Tải lại lịch sử** chỉ đọc lại danh sách; **Tạo & lưu báo cáo** tạo bản mới theo dữ liệu trong kỳ, không sửa hay khôi phục JSON của bản cũ. API không tự tính lại hoặc ghi đè bản lỗi khi mở. Nếu trước đó đang xem một báo cáo khác, mở lỗi vẫn giữ nội dung cũ; kiểm tra mã đang hiển thị trước khi xuất CSV hoặc in.
+
+Bản cũ chưa có trường `DiaDiem` vẫn được mở theo địa điểm của truy vấn SQL. Nếu trường này đã có thì phải là object có `MaDiaDiem` khớp. Các giá trị thiếu và thời gian đã lưu được giữ nguyên; không lấy số liệu mới để điền vào bản cũ. Kết quả `/api/health` là 200 cũng không xác nhận JSON báo cáo còn đọc được.
+
 ## Kiểm tra bằng dữ liệu giả lập
 
 Chạy từ thư mục gốc repo. Bài Edge cần Python, `requirements-dev.txt` và Microsoft Edge; bài unittest cần thư viện trong `requirements.txt`:
@@ -53,6 +67,6 @@ Bài Edge tự mở server tĩnh ở cổng trống, giả lập mọi API, ch�
 | `late_response_keeps_focus` | Không giành lại focus khi người dùng đã chuyển chỗ |
 | `no_overflow` | Trang không tràn ngang ở các chiều rộng đã thử |
 
-Ảnh `report-pagination-1280.png`, `report-pagination-390.png` và `report-pagination-320.png` nằm cùng thư mục kết quả. Unittest kiểm tra thống kê, dữ liệu thiếu, route tạo/mở, địa điểm và lỗi bằng repository giả lập; cần kết thúc với `OK`, ghi riêng lỗi hoặc skip nếu có.
+Ảnh `report-pagination-1280.png`, `report-pagination-390.png` và `report-pagination-320.png` nằm cùng thư mục kết quả. Trong `test_environment_reports.py`, `ReportAnalysisTests` dùng dữ liệu cố định, `ReportRouteTests` thay repository bằng mock. `StoredReportTests` chạy mã đọc repository thật với kết nối/hàng SQL giả và chặn chuẩn bị schema: kiểm tra JSON hỏng, số không hữu hạn, sai địa điểm, đóng kết nối, bản cũ thiếu địa điểm và giữ nguyên số liệu/giờ đã lưu. Nhóm route còn kiểm tra ID ngoài khoảng SQL không gọi repository. Lệnh cần kết thúc với `OK`; ghi riêng lỗi hoặc skip nếu có.
 
 Hai bài không xác nhận SQL thật đã lưu được báo cáo khi mất kết nối. Bài phân trang không bấm tạo, tải CSV hoặc mở hộp thoại in; các thao tác đó được mô tả theo [static/reports.js](../static/reports.js), không tính là đã thử chỉ vì bài phân trang qua. Xem [cách ghi kết quả của lần chạy](kiem-thu-trinh-duyet.md#đọc-và-ghi-kết-quả).
