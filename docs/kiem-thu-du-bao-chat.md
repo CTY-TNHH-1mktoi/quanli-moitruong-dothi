@@ -7,6 +7,7 @@ Luồng chat đọc dự báo bằng `chat_air_data.py` và `chat_weather_data.p
 - Mỗi giờ trong khoảng hỏi phải có đúng một mẫu ở đầu giờ. Thiếu giờ, trùng giờ hoặc lệch phút/giây/phần giây thì không tóm tắt khoảng đó thành dự báo đầy đủ. Timestamp có offset được đối chiếu theo cùng thời điểm; mẫu đảo thứ tự được sắp lại, không đổi giá trị.
 - Nguồn không khí phải có đơn vị `USAQI` cho `us_aqi` và `μg/m³` (hoặc ký tự tương đương `µg/m³`) cho PM2.5/PM10 ở cả `current_units` và `hourly_units`. Đây là các nhãn trong [SDK Open-Meteo](https://github.com/open-meteo/sdk/blob/main/swift/Sources/OpenMeteoSdk/Unit.swift), được đối chiếu ngày 05/12/2026. Xem thêm [cấu trúc JSON của nguồn](https://open-meteo.com/en/docs/air-quality-api). Payload thiếu/sai đơn vị hoặc mảng không khớp không được lưu vào cache chat.
 - Số 0 hợp lệ được giữ nguyên. PM thiếu vẫn là `null`, không dùng PM suy ra AQI. Nhiệt độ có thể âm; độ ẩm tương đối chỉ hợp lệ từ 0 đến 100%. Độ ẩm ngoài khoảng được báo thiếu và bỏ khỏi chứng cứ gửi mô hình; snapshot nguồn không bị sửa.
+- Dự báo thời tiết kiểm tra riêng nhiệt độ và độ ẩm. Khi một chỉ số thiếu hoặc sai ở bất kỳ giờ nào trong khoảng hỏi, bot vẫn trả chỉ số còn đầy đủ và nêu rõ phần thiếu. Không lấy số hiện tại điền vào giờ dự báo; lưới giờ thiếu/trùng vẫn làm cả khoảng không dùng được. Payload sai đơn vị hoặc kích thước mảng vẫn bị từ chối trước khi cache.
 - “PM2.5 mai bao nhiêu?” dùng riêng mảng `pm2_5`, trả khoảng nồng độ `µg/m³`; PM10 dùng `pm10`. Hỏi cả AQI và PM thì mỗi chỉ số giữ số và đơn vị riêng. Các khoảng thấp–cao là theo những giờ đã chọn, không phải trung bình cả ngày hoặc mức đạt quy chuẩn. Chỉ phần US AQI có phân loại AQI và hướng dẫn hoạt động; thiếu AQI thì không suy ra lời khuyên chạy bộ từ nồng độ PM.
 
 ## Dữ liệu hiện tại thiếu từng chỉ số
@@ -14,6 +15,8 @@ Luồng chat đọc dự báo bằng `chat_air_data.py` và `chat_weather_data.p
 Cache phải có giờ cập nhật hợp lệ để được coi là mới. Thiếu giờ, chỉ có ngày, sai định dạng, ở tương lai hoặc đã đủ 600 giây đều được đánh dấu cũ. Timestamp không có offset được hiểu theo múi giờ Việt Nam; có offset thì giữ đúng thời điểm đó. Đây là kiểm tra tuổi snapshot, không xác nhận độ mới của thời gian đo trong nguồn.
 
 Khi thiếu đúng chỉ số không khí người dùng đang hỏi, chat thử lấy lại nguồn dù AQI khác còn mới. Nguồn có PM hợp lệ nhưng thiếu AQI vẫn dùng được phần PM; giá trị không hợp lệ được giữ là thiếu, không lấy số AQI/PM của lần cũ điền vào phần vừa lấy. Làm mới không khí không biến nhiệt độ/độ ẩm cũ thành hiện tại. Nếu nguồn lỗi hoặc toàn bộ chỉ số không khí đều thiếu, snapshot cũ vẫn mang trạng thái cũ.
+
+Khi khôi phục bản ghi SQL, JSON chi tiết hỏng, quá sâu, sai cấu trúc hoặc sai địa điểm được bỏ qua; chat chỉ dùng các cột số liệu của cùng bản ghi và giữ giờ lưu. Không lấy AQI hoặc giờ nguồn từ chi tiết không hợp lệ. Số nguyên quá lớn gây tràn khi kiểm tra tính hữu hạn được coi là thiếu trong ngữ cảnh, câu trả lời hiện tại và dự báo thời tiết.
 
 ## Chọn bài kiểm tra
 
@@ -25,6 +28,9 @@ Khi thiếu đúng chỉ số không khí người dùng đang hỏi, chat thử
 | `test_chat_pm_forecast.py` | Tách nồng độ PM khỏi AQI, giờ thiếu/trùng, UTC đảo thứ tự, thiếu dữ liệu và JSON/SSE |
 | `test_chat_forecast_grid.py`, `test_chat_air_source.py` | Lưới giờ đầy đủ và đơn vị/mảng của nguồn không khí |
 | `test_chat_forecast_periods.py`, `test_chat_humidity_context.py` | Buổi/ngày trong câu nối tiếp và giới hạn độ ẩm |
+| `test_chat_saved_data.py` | JSON SQL hỏng/quá sâu, sai cấu trúc hoặc địa điểm; dùng cột cùng bản ghi, giữ giờ cũ và JSON/SSE |
+| `test_chat_numeric_limits.py` | Số nguyên quá lớn trong ngữ cảnh/hiện tại/dự báo; số 0, nhiệt độ âm, độ ẩm biên và JSON/SSE |
+| `test_chat_partial_weather.py` | Giữ chỉ số dự báo đủ giờ, nêu chỉ số thiếu, giữ địa điểm/đơn vị, JSON/SSE và lưới giờ lỗi |
 
 Chạy từng file bằng `python -m unittest discover -s tests -p <tên-file>`, rồi chạy các bài hồi quy dữ liệu không khí, thời tiết, ngữ cảnh và giờ nguồn liên quan. Ví dụ:
 

@@ -223,7 +223,10 @@ def _reading(value, nonnegative=True, maximum=None):
         return None
     if (nonnegative and value < 0) or (maximum is not None and value > maximum):
         return None
-    return value if math.isfinite(value) else None
+    try:
+        return value if math.isfinite(value) else None
+    except OverflowError:
+        return None
 
 
 def _aqi_guidance(aqi):
@@ -414,7 +417,12 @@ def _weather_reply(message, history, snapshot):
         parts=[]
         if 'NhietDo' in values:parts.append(f"nhiệt độ {values['NhietDo'][0]:g} °C")
         if 'DoAm' in values:parts.append(f"độ ẩm {values['DoAm'][0]:g}%")
-        return f"Theo mô hình Open-Meteo, {requested['Ten']} lúc {start:%H:%M}: "+', '.join(parts)+'.'
+        reply = f"Theo mô hình Open-Meteo, {requested['Ten']} lúc {start:%H:%M}: "+', '.join(parts)+'.'
+        missing = [label for field, label in [('NhietDo', 'nhiệt độ'), ('DoAm', 'độ ẩm')]
+                   if field in fields and field not in values]
+        if missing:
+            reply += ' Chưa có đầy đủ dữ liệu ' + ' và '.join(missing) + ' cho giờ này.'
+        return reply
     readings = (snapshot or {}).get("DuLieu") or {}
     if (snapshot or {}).get("DuLieuCu") or (snapshot or {}).get("ThoiTietCu"):
         stamp = str(snapshot.get("ThoiGianThoiTiet") or snapshot.get("ThoiGian") or "chưa rõ")[:16].replace("T", " ")
@@ -486,17 +494,24 @@ def _weather_forecast_reply(message, history, snapshot):
         values = {}
     if not values:
         return f'Mình chưa lấy được đầy đủ dự báo thời tiết {period} ở {location["Ten"]}. Bạn thử lại sau nhé.'
-    parts = []
+    parts, missing = [], []
     for field, label, unit in [('NhietDo', 'nhiệt độ', ' °C'), ('DoAm', 'độ ẩm', '%')]:
+        if field not in fields:
+            continue
         if field in values:
             low, high = min(values[field]), max(values[field])
             value = f'{low:g}' if low == high else f'{low:g}–{high:g}'
             parts.append(f'{label} khoảng {value}{unit}')
+        else:
+            missing.append(label)
     start, end = window
     date = start.strftime('%d/%m')
     if (end - start).total_seconds() < 24 * 3600:
         date += f', {start:%H:%M}–{end:%H:%M}'
-    return f'Theo dự báo Open-Meteo, {location["Ten"]} {period} ({date}): ' + ', '.join(parts) + '.'
+    reply = f'Theo dự báo Open-Meteo, {location["Ten"]} {period} ({date}): ' + ', '.join(parts) + '.'
+    if missing:
+        reply += ' Chưa có đầy đủ dự báo ' + ' và '.join(missing) + ' cho khoảng giờ này.'
+    return reply
 
 
 def _combined_conditions_reply(message, history, snapshot):

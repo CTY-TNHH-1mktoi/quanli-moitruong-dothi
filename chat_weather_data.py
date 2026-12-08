@@ -52,6 +52,7 @@ def get_weather_data(location):
 
 
 def forecast_weather(data, window, fields):
+    """Keep each requested field only when all selected hours have valid values."""
     hourly = data.get('hourly') if isinstance(data, dict) else None
     if not isinstance(hourly, dict):
         return {}
@@ -63,12 +64,18 @@ def forecast_weather(data, window, fields):
     for field in fields:
         series = hourly.get(VARIABLES.get(field))
         if not isinstance(series, list) or len(series) != len(times):
-            return {}
-        values[field] = []
+            continue
+        samples = []
         for _, index in selected:
             value = series[index]
-            if (not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)
-                    or (field == 'DoAm' and not 0 <= value <= 100)):
-                return {}
-            values[field].append(value)
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                break
+            try:
+                if not math.isfinite(value) or (field == 'DoAm' and not 0 <= value <= 100):
+                    break
+            except OverflowError:
+                break
+            samples.append(value)
+        else:
+            values[field] = samples
     return values
