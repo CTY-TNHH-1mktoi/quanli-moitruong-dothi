@@ -9,6 +9,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | Script | Server và nguồn | Phần ghi dữ liệu |
 |---|---|---|
 | `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
+| `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
@@ -34,6 +35,8 @@ Khi chỉ cần kiểm tra điều hướng, bàn phím, giữ địa điểm, i
 ```
 
 Không khởi động `app.py` hoặc `run_project.cmd` trước bài này. Script dùng server tĩnh riêng, không cần SQL Server hoặc trọng số. Lỗi tải nền bản đồ là trạng thái dự kiến do chặn mạng; bài này không xác nhận tile hoặc nguồn AQI thật hoạt động.
+
+Với ô tìm kiếm đầu trang, chạy `python -B tests/browser/check_header_search.py`. Bài kiểm tra chọn chức năng/địa điểm bằng bàn phím và chuột, chuyển focus đến nội dung, mở cảnh báo, Escape, không có kết quả và giữ địa điểm sau tải lại ở 1280/390/320 px.
 
 Kiểm tra API số liệu bị treo, thử cập nhật lại và đổi địa điểm khi request cũ chưa xong:
 
@@ -62,6 +65,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Bài | Tệp kết quả chính |
 |---|---|
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
+| Tìm kiếm đầu trang | `header-search-check.json` |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
