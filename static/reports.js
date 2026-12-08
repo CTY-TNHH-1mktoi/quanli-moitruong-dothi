@@ -192,7 +192,7 @@
       open.type = 'button';
       open.dataset.reportId = String(report.MaBaoCao);
       open.setAttribute('aria-label', `Mở báo cáo số ${report.MaBaoCao}`);
-      open.addEventListener('click', () => openReport(report.MaBaoCao));
+      open.addEventListener('click', () => openReport(report.MaBaoCao, open));
       entry.append(copy, open);
       history.append(entry);
     });
@@ -202,32 +202,48 @@
     return reports;
   }
 
-  async function openReport(id) {
+  async function openReport(id, button) {
     if (busy) return;
+    const trigger = document.activeElement === button ? button : null;
+    let focusTarget = byId('reportRetry');
     setBusy(true);
     byId('reportError').hidden = true;
     status.textContent = 'Đang mở báo cáo đã lưu…';
-    try { render(await request(scoped(`/api/baocao/${id}`))); }
-    catch (error) { showError(error.message); status.textContent = 'Chưa mở được báo cáo.'; }
-    finally { setBusy(false); }
+    try {
+      render(await request(scoped(`/api/baocao/${id}`)));
+      focusTarget = byId('reportTitle');
+    } catch (error) {
+      showError(error.message);
+      status.textContent = `Chưa mở được báo cáo #${id}.`
+        + (current ? ` Đang hiển thị báo cáo #${current.MaBaoCao}.` : '');
+    } finally {
+      setBusy(false);
+      restoreFocus(focusTarget, trigger);
+    }
   }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const trigger = form.contains(document.activeElement) ? document.activeElement : null;
     await window.EnvironmentLocation.ready;
     if (busy) return;
     const days = Number(period.value);
+    let focusTarget = byId('reportRetry');
     setBusy(true);
     byId('reportError').hidden = true;
     status.textContent = 'Đang tổng hợp dữ liệu và lưu báo cáo…';
     try {
       render(await request('/api/baocao', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({days, location: selectedLocation().MaDiaDiem})}));
+      focusTarget = byId('reportTitle');
       try { await loadHistory(); }
       catch (error) { showError(`Báo cáo đã lưu, nhưng chưa tải lại được lịch sử: ${error.message}`); }
     } catch (error) {
       showError(error.message);
       status.textContent = current ? `Đang hiển thị báo cáo #${current.MaBaoCao}; chưa xác nhận lưu báo cáo mới.` : 'Chưa tạo được báo cáo.';
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+      restoreFocus(focusTarget, trigger);
+    }
   });
 
   function csvCell(value) {
@@ -271,9 +287,12 @@
     if (current && !busy) window.print();
   });
 
-  function restoreHistoryFocus(target, trigger) {
+  function restoreFocus(target, trigger) {
     if (trigger && !byId('reports').hidden
-        && (document.activeElement === trigger || document.activeElement === document.body)) target?.focus();
+        && (document.activeElement === trigger || document.activeElement === document.body)) {
+      target?.focus({preventScroll: true});
+      target?.scrollIntoView({block: 'center', behavior: 'instant'});
+    }
   }
 
   async function initialize(changed = false, focusFrom = null) {
@@ -299,7 +318,7 @@
     } catch (error) { showError(error.message); status.textContent = 'Chưa tải được lịch sử báo cáo.'; }
     finally {
       setBusy(false);
-      restoreHistoryFocus(focusTarget, trigger);
+      restoreFocus(focusTarget, trigger);
     }
   }
   byId('reportRetry').addEventListener('click', () => initialize(false, byId('reportRetry')));
@@ -324,7 +343,7 @@
       status.textContent = 'Chưa tải được trang tiếp theo. Các báo cáo đã tải vẫn được giữ.';
     } finally {
       setBusy(false);
-      restoreHistoryFocus(focusTarget, trigger);
+      restoreFocus(focusTarget, trigger);
     }
   });
   initialize();

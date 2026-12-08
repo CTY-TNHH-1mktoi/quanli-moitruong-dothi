@@ -13,6 +13,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
+| `check_report_focus.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON và CSV tải xuống; POST chỉ đến API mock, không lưu SQL/model |
 | `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
 | `check_map.py` | Dùng `TEST_BASE_URL`, danh mục và nền bản đồ thật; chỉ chặn một số API nghiệp vụ | Danh mục/bản đồ vẫn có thể chuẩn bị schema hoặc lưu cache SQL |
 | `check_air_map.py` | Dùng `TEST_BASE_URL`, nền bản đồ và API AQI thật ở phần đầu; phần lỗi/đến muộn dùng mock | API bản đồ vẫn có thể lưu mẫu vào SQL |
@@ -56,6 +57,8 @@ Kiểm tra tải thêm lịch sử báo cáo bằng bàn phím:
 
 Bài phân trang kiểm tra ở 1280/390/320 px: focus vào mục mới, trang cuối ít mục hoặc rỗng, giữ danh sách và offset sau lỗi, tải lại lịch sử và không kéo focus về khi người dùng đã chuyển chỗ. API chỉ trả báo cáo giả lập; không tạo hoặc lưu báo cáo thật.
 
+Chạy `python -B tests/browser/check_report_focus.py` để kiểm tra mở/tạo báo cáo ở cùng ba chiều rộng. Thành công đưa focus và cuộn đến tiêu đề; lỗi đưa đến nút tải lại lịch sử và nêu mã bản cũ đang hiển thị. Bài này còn kiểm tra CSV giữ đúng mã bản cũ, tạo thành công nhưng tải lịch sử lỗi và phản hồi đến muộn không giành focus. Các yêu cầu POST được giả lập hoàn toàn, không ghi database.
+
 Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
 
 ## Đọc và ghi kết quả
@@ -69,6 +72,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
+| Focus khi mở/tạo báo cáo | `report-focus-check.json`, `report-focus-<width>.png` |
 | Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
 | Bản đồ, AQI, địa điểm | `map-*.png`, `air-map-*.png`, `locations-*.png` và kết luận trên stdout |
 | Góp ý | `feedback/result.json`, ảnh desktop/mobile trong cùng thư mục |
