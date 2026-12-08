@@ -67,8 +67,12 @@ def forecast_weather(data, window, fields):
         values[field] = []
         for _, index in selected:
             value = series[index]
-            if (not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)
-                    or (field == 'DoAm' and not 0 <= value <= 100)):
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                return {}
+            try:
+                if not math.isfinite(value) or (field == 'DoAm' and not 0 <= value <= 100):
+                    return {}
+            except OverflowError:
                 return {}
             values[field].append(value)
     return values

@@ -223,7 +223,10 @@ def _reading(value, nonnegative=True, maximum=None):
         return None
     if (nonnegative and value < 0) or (maximum is not None and value > maximum):
         return None
-    return value if math.isfinite(value) else None
+    try:
+        return value if math.isfinite(value) else None
+    except OverflowError:
+        return None
 
 
 def _aqi_guidance(aqi):
