@@ -4,6 +4,7 @@
   const base = location.protocol === 'file:' ? 'http://127.0.0.1:5000' : '';
   const select = document.getElementById('locationSelect');
   const search = document.getElementById('locationSearch');
+  const retry = document.getElementById('locationRetry');
   const locate = document.getElementById('locateMe');
   const locateLabel = document.getElementById('locateMeLabel');
   const geolocationStatus = document.getElementById('geolocationStatus');
@@ -16,9 +17,10 @@
 
   function syncControls() {
     const busy = catalogueLoading || busyReasons.size > 0;
-    select.disabled = busy;
+    select.disabled = busy || !places.length;
+    select.setAttribute('aria-busy', String(catalogueLoading));
     search.disabled = busy;
-    document.getElementById('locationRetry').disabled = busy;
+    retry.disabled = busy;
     locate.disabled = busy || locating || !places.length;
     locate.setAttribute('aria-busy', String(locating));
     locateLabel.textContent = locating ? 'Đang định vị…' : 'Lấy vị trí hiện tại';
@@ -157,10 +159,13 @@
   }
 
   async function loadCatalogue(notify = false) {
+    const trigger = document.activeElement === retry ? retry : null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     catalogueLoading = true;
     resetGeolocation();
     try {
-      const response = await fetch(`${base}/api/diadiem`);
+      const response = await fetch(`${base}/api/diadiem`, {signal: controller.signal});
       const result = await response.json();
       if (!response.ok) throw new Error(result.loi || 'Không tải được danh sách địa điểm.');
       if (!Array.isArray(result.DiaDiem) || !result.DiaDiem.length) throw new Error('Danh sách địa điểm trống.');
@@ -173,11 +178,19 @@
       renderOptions();
       if (notify) document.dispatchEvent(new CustomEvent('locationchange', {detail: selected}));
     } catch (error) {
-      document.getElementById('locationErrorText').textContent = 'Chưa tải được danh sách địa điểm. Hãy thử lại.';
+      document.getElementById('locationErrorText').textContent = error.name === 'AbortError'
+        ? 'Tải danh sách địa điểm quá lâu. Hãy thử lại.'
+        : 'Chưa tải được danh sách địa điểm. Hãy thử lại.';
       document.getElementById('locationError').hidden = false;
     } finally {
+      clearTimeout(timer);
       catalogueLoading = false;
       syncControls();
+      if (trigger && (document.activeElement === trigger || document.activeElement === document.body)) {
+        // Reloading location data can disable the picker again while reports load.
+        (document.getElementById('locationError').hidden ? document.getElementById('mainContent') : retry)
+          .focus({preventScroll: true});
+      }
     }
     return selected;
   }
@@ -198,7 +211,7 @@
   };
   select.addEventListener('change', () => selectPlace(select.value));
   locate.addEventListener('click', locateNearest);
-  document.getElementById('locationRetry').addEventListener('click', () => {
+  retry.addEventListener('click', () => {
     ready = loadCatalogue(true);
   });
 })();

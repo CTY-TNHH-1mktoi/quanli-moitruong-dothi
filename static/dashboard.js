@@ -217,12 +217,12 @@
       setNotifications(true);
       bell.focus();
       return;
-    } else if (result.place) {
-      if (!window.EnvironmentLocation.select(result.place.MaDiaDiem)) return;
-    } else result.link.click();
+    }
+    if (result.place && !window.EnvironmentLocation.select(result.place.MaDiaDiem)) return;
     search.value = '';
     closeSearch();
-    search.focus();
+    if (result.link) result.link.click();
+    else main.focus({preventScroll: true});
   }
 
   function renderSearch() {
