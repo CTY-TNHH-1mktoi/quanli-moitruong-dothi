@@ -68,10 +68,20 @@ def run():
                     button.focus()
                     button.press("Enter")
 
+                def expect_title_visible():
+                    expect(title).to_be_focused()
+                    # A brief intersection can precede the last native focus scroll.
+                    page.wait_for_function("""state => {
+                        state.stable = state.y === scrollY ? state.stable + 1 : 0;
+                        state.y = scrollY;
+                        return state.stable >= 4;
+                    }""", arg={"y": None, "stable": 0}, timeout=5000)
+                    expect(title).to_be_focused()
+                    expect(title).to_be_in_viewport(ratio=1)
+
                 open_report(30)
                 expect(title).to_contain_text("#30")
-                expect(title).to_be_focused()
-                expect(title).to_be_in_viewport(ratio=1)
+                expect_title_visible()
                 mode = "open-fail"
                 open_report(31)
                 expect(retry).to_be_focused()
@@ -109,7 +119,7 @@ def run():
                 create.focus()
                 create.press("Enter")
                 expect(title).to_contain_text("#32")
-                expect(title).to_be_focused()
+                expect_title_visible()
                 expect(history.locator("button")).to_have_count(3)
                 mode = "save-fail"
                 create.focus()
@@ -121,7 +131,7 @@ def run():
                 create.focus()
                 create.press("Enter")
                 expect(title).to_contain_text("#33")
-                expect(title).to_be_focused()
+                expect_title_visible()
                 expect(page.locator("#reportErrorText")).to_contain_text("Báo cáo đã lưu, nhưng chưa tải lại được lịch sử")
                 assert posts == [{"days": 7, "location": "hanoi"}] * 3, posts
                 assert all(method == "GET" or path == "/api/baocao" and method == "POST"

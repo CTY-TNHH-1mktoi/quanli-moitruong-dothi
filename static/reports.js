@@ -314,7 +314,12 @@
     if (trigger && !byId('reports').hidden
         && (document.activeElement === trigger || document.activeElement === document.body)) {
       target?.focus({preventScroll: true});
-      target?.scrollIntoView({block: 'center', behavior: 'instant'});
+      // Let the pending focus scroll and layout update finish before positioning.
+      requestAnimationFrame(() => {
+        if (document.activeElement === target && !byId('reports').hidden) {
+          target.scrollIntoView({block: 'center', behavior: 'instant'});
+        }
+      });
     }
   }
 
