@@ -10,7 +10,9 @@ Các nhóm dưới đây kiểm tra những phần đã có mà không cần Fla
 |---|---|---|
 | `test_health.py` | HTTP 200/503, kết quả `SELECT 1`, timeout, đóng kết nối, HEAD và từ chối POST | Kết nối và kết quả SQL |
 | `test_locations.py` | Lọc theo địa điểm, cache riêng, cập nhật đồng thời, báo cáo và ngữ cảnh chat không lẫn nơi khác | Schema, truy vấn, cập nhật số đo và sinh phản hồi |
-| `test_environment_reports.py` | Thống kê bản ghi, dữ liệu thiếu, tiếng ồn, kỳ hợp lệ, lưu/mở báo cáo và lỗi SQL | Repository báo cáo; dữ liệu phân tích cố định |
+| `test_environment_reports.py` | Thống kê bản ghi, dữ liệu thiếu, tiếng ồn, kỳ hợp lệ, lưu/mở báo cáo và lỗi SQL/JSON đã lưu | Repository/kết nối SQL giả; dữ liệu phân tích cố định |
+| `test_environment_source.py` | Số/giờ nguồn hợp lệ, dữ liệu thiếu, JSON sai và chặn lưu lô nguồn lỗi | HTTP thời tiết/không khí, NoiseCapture, SQL và dự đoán RF |
+| `test_monitoring_snapshots.py` | Khôi phục snapshot đúng nơi, JSON hỏng/quá sâu, số không hữu hạn, hết hạn/giờ tương lai và lỗi SQL | Hàng SQL, đồng hồ, cache và hàm cập nhật |
 | `test_air_quality_map.py` | Giới hạn lưới, tọa độ, giờ nguồn, dữ liệu thiếu, lỗi nguồn và gộp yêu cầu đồng thời | Kết nối SQL và phản hồi HTTP nguồn |
 | `test_noise_data.py` | GeoJSON sai cấu trúc, ô không hợp lệ, số 0, giờ đo lịch sử và giữ cache cũ khi tải lỗi | ZIP trong bộ nhớ, HTTP giả và cache trong thư mục tạm |
 | `test_chat_source_times.py` | Tách giờ nguồn không khí/thời tiết/NoiseCapture khỏi giờ cập nhật, giữ offset, bỏ timestamp sai | Snapshot đầu vào cố định; không sinh câu trả lời |
@@ -34,6 +36,8 @@ $python = '.\.venv\Scripts\python.exe'
 ```
 
 Mỗi lệnh cần kết thúc với `OK` và mã thoát 0. Ghi riêng số test bị skip, lỗi và thiếu thư viện; không tính skip là đã kiểm tra chức năng. Không cần chạy `app.py`, `run_project.cmd`, migration SQL hay script huấn luyện trước các nhóm này. Các timestamp trong fixture là dữ liệu kiểm thử cố định, không phải số đo mới.
+
+Để kiểm tra phần lấy số đo và khôi phục cache, dùng [bốn nhóm dữ liệu nguồn](kiem-thu-du-lieu-nguon.md#chạy-đúng-nhóm-kiểm-tra). Hướng dẫn đối chiếu điều kiện dùng lại snapshot, cache ô bản đồ và file NoiseCapture; tách lỗi nguồn khỏi lỗi SQL và dữ liệu thiếu.
 
 Kiểm tra phép nội suy và màu US AQI bằng Node.js:
 

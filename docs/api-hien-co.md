@@ -42,7 +42,9 @@ Ngược lại, JSON tạo báo cáo phải có `days` là số nguyên đúng m
 {"days": 7, "location": "tphcm"}
 ```
 
-Khi mở báo cáo vừa tạo, dùng `MaBaoCao` trong phản hồi và cùng `location`. ID không tồn tại hoặc thuộc địa điểm khác trả 404. Một báo cáo không có bản ghi trong kỳ vẫn có thể được lưu; đọc `TongQuan.SoBanGhi` và `GhiChu` trước khi kết luận về môi trường.
+Khi mở báo cáo vừa tạo, dùng `MaBaoCao` trong phản hồi và cùng `location`. ID không tồn tại, thuộc địa điểm khác hoặc ngoài khoảng SQL INT dương `1–2147483647` trả 404. Một báo cáo không có bản ghi trong kỳ vẫn có thể được lưu; đọc `TongQuan.SoBanGhi` và `GhiChu` trước khi kết luận về môi trường.
+
+Danh sách báo cáo không đọc JSON nội dung. `GET /api/baocao/<id>` có thể trả 503 dù bản đó vẫn xuất hiện trong danh sách: trường `loi` là `Không đọc được nội dung báo cáo đã lưu. Hãy thử lại sau.` khi JSON hỏng, không phải object, chứa số không hữu hạn hoặc có `DiaDiem` không hợp lệ/khác địa điểm SQL. API không tính lại hay ghi đè bản lưu. Xem [cách phân biệt lỗi và kiểm tra bản đang mở](lich-su-bao-cao.md#có-báo-cáo-trong-lịch-sử-nhưng-không-mở-được).
 
 ## Phạm vi bản đồ và lỗi
 
@@ -53,7 +55,7 @@ Không truyền giới hạn thì bản đồ lấy vùng quanh tọa độ tham
 | 400 | Địa điểm, kỳ báo cáo hoặc phạm vi bản đồ không hợp lệ; đọc trường `loi` |
 | 404 | Không tìm thấy báo cáo trong địa điểm yêu cầu |
 | 502 | Lỗi gọi nguồn môi trường hoặc không đủ dữ liệu nguồn bản đồ để phục vụ |
-| 503 | SQL không sẵn sàng; health dùng `Database: unavailable`, API nghiệp vụ dùng `loi` |
+| 503 | SQL không sẵn sàng hoặc nội dung báo cáo đã lưu không đọc được; health dùng `Database: unavailable`, API nghiệp vụ dùng `loi` để phân biệt |
 
 Bản đồ có thể trả 200 kèm `CanhBao` khi chỉ tải được một phần và vẫn còn mẫu AQI dùng được. Vùng thiếu giữ `null`; không điền bằng 0. `ThoiGianLay`/giờ cache khác `ThoiGianNguon`; việc trả 200 không làm dữ liệu nguồn thành số đo trực tiếp hiện tại.
 
