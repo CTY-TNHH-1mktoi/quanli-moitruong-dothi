@@ -10,6 +10,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 |---|---|---|
 | `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
+| `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
 | `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
 | `check_map.py` | Dùng `TEST_BASE_URL`, danh mục và nền bản đồ thật; chỉ chặn một số API nghiệp vụ | Danh mục/bản đồ vẫn có thể chuẩn bị schema hoặc lưu cache SQL |
@@ -42,6 +43,8 @@ Kiểm tra API số liệu bị treo, thử cập nhật lại và đổi địa
 
 Bài này kiểm tra Edge ở 1280/390/320 px, dùng đồng hồ ảo để vượt thời hạn 30 giây của từng request. Kiểm tra cả API số liệu hiện tại, lịch sử và cảnh báo; số liệu đã nhận cùng giờ cập nhật được giữ khi lần cập nhật sau lỗi. Không đo độ trễ của API thật.
 
+Danh mục địa điểm có thời hạn 15 giây, sau đó có thể thử lại mà không tải lại trang. Chạy `python -B tests/browser/check_catalogue_timeout.py` để kiểm tra timeout, lỗi HTTP, phản hồi cũ và focus sau khi thử lại ở 1280/390/320 px. Đồng hồ ảo chỉ vượt thời hạn phía giao diện, không đo tốc độ API thật.
+
 Kiểm tra tải thêm lịch sử báo cáo bằng bàn phím:
 
 ```powershell
@@ -60,6 +63,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 |---|---|
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
+| Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
 | Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
 | Bản đồ, AQI, địa điểm | `map-*.png`, `air-map-*.png`, `locations-*.png` và kết luận trên stdout |
