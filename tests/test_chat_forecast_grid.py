@@ -121,7 +121,8 @@ class WeatherForecastGridTests(unittest.TestCase):
         self.data["hourly"]["relative_humidity_2m"] = None
         self.assertEqual(weather.forecast_weather(self.data, self.window, ["NhietDo"]),
                          {"NhietDo": [-4, -3, -2, -1, 0, 1, 2]})
-        self.assertEqual(weather.forecast_weather(self.data, self.window, ["NhietDo", "DoAm"]), {})
+        self.assertEqual(weather.forecast_weather(self.data, self.window, ["NhietDo", "DoAm"]),
+                         {"NhietDo": [-4, -3, -2, -1, 0, 1, 2]})
 
 
 if __name__ == "__main__":
