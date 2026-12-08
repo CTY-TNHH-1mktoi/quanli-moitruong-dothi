@@ -319,7 +319,9 @@ def capnhat():
             try:
                 timestamp = datetime.fromisoformat(rows[0].get("ThoiGian")).timestamp()
                 saved = json.loads(rows[0].get("ChiTiet"))
-            except (ValueError, TypeError, OverflowError, OSError):
+                # The decoder accepts NaN/Infinity and overflowed JSON numbers.
+                json.dumps(saved, allow_nan=False)
+            except (ValueError, TypeError, OverflowError, OSError, RecursionError):
                 saved = None
             if (isinstance(saved, dict) and isinstance(saved.get("DiaDiem"), dict)
                     and saved["DiaDiem"].get("MaDiaDiem") == identifier

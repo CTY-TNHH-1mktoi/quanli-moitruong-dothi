@@ -3,6 +3,7 @@
 from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 import json
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -63,6 +64,20 @@ class MonitoringSnapshotTests(unittest.TestCase):
             with self.subTest(content=content):
                 self.set_row(content)
                 self.assert_refreshes()
+
+    def test_nonfinite_saved_values_are_refreshed_instead_of_returning_invalid_json(self):
+        for value in ("NaN", "Infinity", "-Infinity", "1e999"):
+            for field in ("PM25", "TiengOn_ChiTiet"):
+                with self.subTest(value=value, field=field):
+                    reading = "PLACEHOLDER" if field == "PM25" else {"value": "PLACEHOLDER"}
+                    saved = {**self.saved, "DuLieu": {field: reading}}
+                    self.set_row(json.dumps(saved).replace('"PLACEHOLDER"', value))
+                    self.assert_refreshes()
+
+    def test_excessively_nested_saved_json_is_refreshed_without_a_500(self):
+        depth = max(5000, sys.getrecursionlimit() * 2)
+        self.set_row("[" * depth + "0" + "]" * depth)
+        self.assert_refreshes()
 
     def test_wrong_place_and_invalid_nested_objects_are_not_reused(self):
         cases = [{}, {**self.saved, "DiaDiem": get_location("hanoi")}]
