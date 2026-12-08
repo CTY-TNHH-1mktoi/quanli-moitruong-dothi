@@ -16,6 +16,10 @@
   let busy = false;
   const selectedLocation = () => window.EnvironmentLocation.current;
   const scoped = (path) => window.EnvironmentLocation.query(path);
+  const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+  const isReportId = (value) => Number.isSafeInteger(value) && value > 0;
+  const isPeriod = (value) => [1, 7, 30].includes(value);
 
   function node(tag, text, className) {
     const element = document.createElement(tag);
@@ -68,11 +72,12 @@
     try {
       const response = await fetch(base + path, {...options, signal: controller.signal});
       const result = await response.json();
-      if (!response.ok) throw new Error(result.loi || 'Không đọc được báo cáo.');
+      if (!response.ok) throw new Error(result?.loi || 'Không đọc được báo cáo.');
       return result;
     } catch (error) {
       if (error.name === 'AbortError') throw new Error('Máy chủ chưa phản hồi. Tải lại lịch sử để kiểm tra báo cáo đã được lưu hay chưa.');
       if (error instanceof TypeError) throw new Error('Không kết nối được máy chủ để đọc hoặc lưu báo cáo.');
+      if (error instanceof SyntaxError) throw new Error('Máy chủ trả về báo cáo không đúng định dạng. Hãy tải lại lịch sử.');
       throw error;
     } finally {
       clearTimeout(timer);
@@ -90,11 +95,23 @@
     });
   }
 
-  function render(report) {
-    if (report.DiaDiem?.MaDiaDiem !== selectedLocation().MaDiaDiem) {
+  function validateReport(report) {
+    const arrays = ['ChiSo', 'QuyHoach', 'XuLySuCo', 'XuHuong', 'CanhBaoTheoLoai', 'CanhBao', 'Nguon', 'DuLieu'];
+    if (!isObject(report) || !isObject(report.DiaDiem) || !isObject(report.TongQuan)
+        || !isReportId(report.MaBaoCao) || !isPeriod(report.SoNgay)
+        || !['SoBanGhi', 'SoCanhBao', 'SoCanhBaoCao', 'SoNguon'].every((key) => isCount(report.TongQuan[key]))
+        || !arrays.every((key) => Array.isArray(report[key]) && report[key].every(isObject))
+        || !Array.isArray(report.GhiChu) || !report.GhiChu.every((item) => typeof item === 'string')) {
+      throw new Error('Báo cáo thiếu nội dung hoặc không đúng định dạng. Hãy chọn bản khác hoặc tải lại lịch sử.');
+    }
+    if (report.DiaDiem.MaDiaDiem !== selectedLocation().MaDiaDiem) {
       throw new Error('Báo cáo không thuộc địa điểm đang chọn. Hãy tải lại lịch sử.');
     }
-    current = report;
+  }
+
+  function render(report) {
+    // Validate before changing either the visible report or the export source.
+    validateReport(report);
     period.value = String(report.SoNgay);
     byId('reportOutput').hidden = false;
     byId('reportTitle').textContent = `${report.DiaDiem.Ten} · Báo cáo #${report.MaBaoCao} · ${periodLabel(report.SoNgay)}`;
@@ -176,12 +193,18 @@
     const notes = byId('reportNotes');
     notes.replaceChildren(...report.GhiChu.map((text) => node('li', text)));
     notes.append(node('li', `Nguồn có trong kỳ: ${report.Nguon.map((source) => `${source.TenNguon} (${source.SoBanGhi} bản ghi)`).join('; ') || 'chưa có'}.`));
+    current = report;
     status.textContent = `Đã lưu báo cáo #${report.MaBaoCao}. Dữ liệu được giữ nguyên theo thời điểm tạo.`;
   }
 
   async function loadHistory(append = false) {
     const offset = append ? historyOffset : 0;
     const reports = await request(scoped(`/api/baocao?limit=10&offset=${offset}`));
+    if (!Array.isArray(reports) || !reports.every((report) => isObject(report)
+        && isReportId(report.MaBaoCao) && isPeriod(report.SoNgay)
+        && isCount(report.SoBanGhi) && isCount(report.SoCanhBao))) {
+      throw new Error('Danh sách báo cáo không đúng định dạng. Các báo cáo đã tải vẫn được giữ.');
+    }
     if (!append) history.replaceChildren();
     reports.forEach((report) => {
       const entry = node('div', undefined, 'report-history-item');
