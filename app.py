@@ -192,7 +192,13 @@ def environment_current(response, fields):
             valid = False
         if not valid or (field != "temperature_2m" and value < 0):
             raise EnvironmentSourceError("Nguồn môi trường trả chỉ số không hợp lệ.")
-    return current
+    timestamp = current.get("time")
+    try:
+        datetime.fromisoformat(timestamp)
+    except (TypeError, ValueError):
+        timestamp = None
+    # Keep valid offsets verbatim; a missing source time is never the refresh time.
+    return {**current, "time": timestamp}
 
 
 def fetch_environment(location=None):

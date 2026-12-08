@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 from copy import deepcopy
+import json
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -63,6 +64,48 @@ class EnvironmentSourceTests(unittest.TestCase):
         self.assertEqual(readings["US_AQI"], 0)
         self.assertEqual(readings["ThoiGianNguonThoiTiet"], self.weather["current"]["time"])
         self.assertEqual(readings["ThoiGianNguonKhongKhi"], self.air["current"]["time"])
+
+    def test_invalid_source_times_remain_missing_without_losing_measurements(self):
+        for timestamp in (None, "", "private-invalid-time", "2026-99-05T09:00", [], {}, True, 123, float("nan")):
+            for source in ("weather", "air"):
+                with self.subTest(source=source, timestamp=timestamp):
+                    payload = deepcopy(self.weather if source == "weather" else self.air)
+                    payload["current"]["time"] = timestamp
+                    readings = self.fetch(**{source: payload})
+                    field = "ThoiGianNguonThoiTiet" if source == "weather" else "ThoiGianNguonKhongKhi"
+                    self.assertIsNone(readings[field])
+                    self.assertEqual((readings["NhietDo"], readings["PM25"], readings["US_AQI"]), (-3.5, 15.7, 0))
+                    json.dumps(readings, allow_nan=False)
+
+    def test_source_time_offsets_and_historical_dates_are_preserved(self):
+        for timestamp in ("2023-01-02T00:00:00Z", "2023-01-02T07:00:00+07:00", "2023-01-02T00:00:00"):
+            with self.subTest(timestamp=timestamp):
+                weather = {"current": {**self.weather["current"], "time": timestamp}}
+                air = {"current": {**self.air["current"], "time": timestamp}}
+                readings = self.fetch(weather=weather, air=air)
+                self.assertEqual(readings["ThoiGianNguonThoiTiet"], timestamp)
+                self.assertEqual(readings["ThoiGianNguonKhongKhi"], timestamp)
+
+    def test_refresh_can_save_readings_when_source_time_is_nonfinite(self):
+        weather = {"current": {**self.weather["current"], "time": float("nan")}}
+        air = {"current": {**self.air["current"], "time": float("inf")}}
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+        conn.cursor.return_value.fetchone.return_value = (17,)
+        with patch.object(backend.requests, "get", side_effect=[self.response(weather), self.response(air)]), \
+                patch.object(backend, "get_noise", return_value=None), \
+                patch.object(backend, "get_conn", return_value=conn), \
+                patch.object(backend, "predict_environment", return_value={"TrangThai": "mock"}), \
+                patch.object(backend, "environment_cache", {}), \
+                backend.app.test_request_context():
+            response = backend.update_environment(get_location("tphcm"))
+        self.assertEqual(response.status_code, 200)
+        saved = json.loads(conn.cursor.return_value.execute.call_args.args[1])
+        self.assertIsNone(saved["DuLieu"]["ThoiGianNguonThoiTiet"])
+        self.assertIsNone(saved["DuLieu"]["ThoiGianNguonKhongKhi"])
+        self.assertEqual(saved["DuLieu"]["PM25"], 15.7)
+        conn.commit.assert_called_once_with()
+        conn.close.assert_called_once_with()
 
     def test_missing_values_remain_none_without_an_aqi_estimate(self):
         for payload in ({"current": {}}, {"current": {"us_aqi": None, "pm2_5": 200}}):
