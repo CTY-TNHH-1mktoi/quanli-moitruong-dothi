@@ -38,6 +38,8 @@ Khi chỉ cần kiểm tra điều hướng, bàn phím, giữ địa điểm, i
 
 Không khởi động `app.py` hoặc `run_project.cmd` trước bài này. Script dùng server tĩnh riêng, không cần SQL Server hoặc trọng số. Lỗi tải nền bản đồ là trạng thái dự kiến do chặn mạng; bài này không xác nhận tile hoặc nguồn AQI thật hoạt động.
 
+Bài shortcuts chờ đủ phản hồi số liệu, lịch sử và cảnh báo của đúng địa điểm trước khi kiểm tra trạng thái sẵn sàng. Lần mở đầu giữ phản hồi lịch sử chưa trả về để kiểm tra dashboard vẫn báo đang tải và khóa nút cập nhật; sau khi trả dữ liệu, dashboard phải mở khóa. Thao tác đổi địa điểm và tải lại cũng chờ đúng các phản hồi này; không dùng mốc 5 giây sau khi trang vừa mở để đo tốc độ tải.
+
 Với ô tìm kiếm đầu trang, chạy `python -B tests/browser/check_header_search.py`. Bài kiểm tra chọn chức năng/địa điểm bằng bàn phím và chuột, chuyển focus đến nội dung, mở cảnh báo, Escape, không có kết quả và giữ địa điểm sau tải lại ở 1280/390/320 px.
 
 Kiểm tra API số liệu bị treo, thử cập nhật lại và đổi địa điểm khi request cũ chưa xong:

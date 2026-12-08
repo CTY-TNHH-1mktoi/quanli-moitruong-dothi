@@ -1,6 +1,7 @@
 """Check dashboard navigation on a static server with mocked API responses."""
 
 import json
+from contextlib import contextmanager, ExitStack
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -14,6 +15,27 @@ from common import OUTPUT, ROOT
 class StaticHandler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+@contextmanager
+def dashboard_refresh(page, identifier):
+    """Wait for this location's responses before checking the rendered state."""
+    with ExitStack() as stack:
+        responses = []
+        for path in ("/api/capnhat", "/api/dulieu/lichsu", "/api/canhbao"):
+            def matches(response, path=path):
+                parsed = urlparse(response.url)
+                return (parsed.path == path
+                        and parse_qs(parsed.query).get("location") == [identifier])
+
+            responses.append(stack.enter_context(page.expect_response(matches)))
+        yield
+    for response in responses:
+        assert response.value.ok, response.value.url
+        assert response.value.body(), response.value.url
+    expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
+    expect(page.locator("#errorBox")).to_be_hidden()
+    expect(page.locator("#locationSelect")).to_have_value(identifier)
 
 
 def run():
@@ -54,10 +76,25 @@ def run():
                     context.route("https://**/*", lambda route: route.abort())
                     page = context.new_page()
                     page.on("pageerror", lambda error: errors.append(str(error)))
-                    page.goto(base, wait_until="domcontentloaded")
-                    expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
-                    page.locator("#locationSelect").select_option("tphcm")
-                    expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
+                    pending = []
+
+                    def hold_history(route):
+                        calls.append((urlparse(route.request.url).path, route.request.method))
+                        pending.append(route)
+
+                    page.route("**/api/dulieu/lichsu?**", hold_history)
+                    with dashboard_refresh(page, "hanoi"):
+                        with page.expect_request("**/api/dulieu/lichsu?**"):
+                            page.goto(base, wait_until="domcontentloaded")
+                        # Receiving current readings does not finish a pending refresh.
+                        expect(page.locator("#aqiValue")).to_have_text("45")
+                        expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "true")
+                        expect(page.locator("#refreshDashboard")).to_be_disabled()
+                        assert len(pending) == 1
+                        pending.pop().fulfill(json=[])
+                    page.unroute("**/api/dulieu/lichsu?**", hold_history)
+                    with dashboard_refresh(page, "tphcm"):
+                        page.locator("#locationSelect").select_option("tphcm")
                     nav = page.get_by_role("navigation", name="Điều hướng nhanh", exact=True)
                     for name, view in (("Không khí", "air"), ("Bản đồ", "environmentMap"), ("Báo cáo", "reports")):
                         nav.get_by_role("link", name=name, exact=True).click()
@@ -86,9 +123,9 @@ def run():
                     air_link.press("Enter")
                     expect(page.locator("body")).to_have_attribute("data-dashboard-view", "air")
                     expect(page.locator("#mainContent")).to_be_focused()
-                    page.reload(wait_until="domcontentloaded")
+                    with dashboard_refresh(page, "tphcm"):
+                        page.reload(wait_until="domcontentloaded")
                     expect(page.locator("body")).to_have_attribute("data-dashboard-view", "air")
-                    expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
                     expect(page.locator("#locationSelect")).to_have_value("tphcm")
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     for control in nav.locator("a, button").all():
@@ -102,6 +139,7 @@ def run():
                     assert not errors, errors
                     assert all(method == "GET" for _, method in calls), calls
                     results.append({"width": width, "routes": 3, "chat": True,
+                                    "pending_refresh": True,
                                     "location_preserved": True, "keyboard": True,
                                     "history_reload": True, "print": True, "no_overflow": True})
                     context.close()
