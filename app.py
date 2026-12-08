@@ -453,8 +453,13 @@ def chat_snapshot(location, message, history):
                             ORDER BY ThoiGian DESC, Manguon DESC""", (identifier,))
             if rows:
                 row = rows[0]
-                saved = json.loads(row["ChiTiet"]) if row.get("ChiTiet") else {}
-                if isinstance(saved, dict) and saved.get("DiaDiem", {}).get("MaDiaDiem") == identifier and isinstance(saved.get("DuLieu"), dict):
+                try:
+                    saved = json.loads(row["ChiTiet"]) if row.get("ChiTiet") else {}
+                except (ValueError, TypeError, RecursionError):
+                    saved = {}
+                saved_place = saved.get("DiaDiem") if isinstance(saved, dict) else None
+                if (isinstance(saved_place, dict) and saved_place.get("MaDiaDiem") == identifier
+                        and isinstance(saved.get("DuLieu"), dict)):
                     snapshot = {**saved, "DiaDiem": location, "ThoiGian": row["ThoiGian"]}
                 else:
                     snapshot = {"DiaDiem": location, "ThoiGian": row["ThoiGian"],
