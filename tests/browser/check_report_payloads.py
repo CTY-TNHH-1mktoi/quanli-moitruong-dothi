@@ -71,6 +71,12 @@ def run():
                     assert not errors, errors
 
                 mode = "detail-invalid"
+                payload = saved_report(place, 29)
+                history.locator('[data-report-id="30"]').click()
+                expect(page.locator("#reportErrorText")).to_contain_text("không khớp với báo cáo đã chọn")
+                expect(retry).to_be_focused()
+                expect(page.locator("#reportStatus")).to_contain_text("Đang hiển thị báo cáo #31.")
+                assert_preserved()
                 for payload in malformed:
                     history.locator('[data-report-id="30"]').click()
                     expect(page.locator("#reportErrorText")).to_contain_text("Báo cáo thiếu nội dung")
@@ -111,14 +117,16 @@ def run():
                 expect(page.locator("#reportError")).to_be_hidden()
 
                 # An invalid first report also releases controls and leaves output hidden.
-                mode, payload = "detail-invalid", {"SoNgay": 7}
-                page.reload(wait_until="domcontentloaded")
-                expect(history).to_have_attribute("aria-busy", "false")
-                expect(page.locator("#reportErrorText")).to_contain_text("Báo cáo thiếu nội dung")
-                expect(output).to_be_hidden()
-                expect(page.locator("#reportCsv")).to_be_disabled()
-                expect(page.locator("#reportPrint")).to_be_disabled()
-                expect(page.locator("#reportCreate")).to_be_enabled()
+                mode = "detail-invalid"
+                for payload, message in (({"SoNgay": 7}, "Báo cáo thiếu nội dung"),
+                                         (saved_report(place, 30), "không khớp với báo cáo đã chọn")):
+                    page.reload(wait_until="domcontentloaded")
+                    expect(history).to_have_attribute("aria-busy", "false")
+                    expect(page.locator("#reportErrorText")).to_contain_text(message)
+                    expect(output).to_be_hidden()
+                    expect(page.locator("#reportCsv")).to_be_disabled()
+                    expect(page.locator("#reportPrint")).to_be_disabled()
+                    expect(page.locator("#reportCreate")).to_be_enabled()
                 mode = "ok"
                 history.locator('[data-report-id="30"]').click()
                 expect(output).to_be_visible()
@@ -128,6 +136,7 @@ def run():
                 results.append({"width": width, "malformed_details": len(malformed),
                                 "visible_report_export_preserved": True, "history_offset_preserved": True,
                                 "wrong_place_rejected": True, "invalid_json_message": True,
+                                "wrong_report_id_rejected": True, "initial_id_checked": True,
                                 "initial_failure_recovery": True, "no_page_errors": True})
                 context.close()
         finally:

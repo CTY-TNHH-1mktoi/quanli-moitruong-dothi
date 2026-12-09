@@ -95,7 +95,7 @@
     });
   }
 
-  function validateReport(report) {
+  function validateReport(report, expectedId) {
     const arrays = ['ChiSo', 'QuyHoach', 'XuLySuCo', 'XuHuong', 'CanhBaoTheoLoai', 'CanhBao', 'Nguon', 'DuLieu'];
     if (!isObject(report) || !isObject(report.DiaDiem) || !isObject(report.TongQuan)
         || !isReportId(report.MaBaoCao) || !isPeriod(report.SoNgay)
@@ -107,11 +107,14 @@
     if (report.DiaDiem.MaDiaDiem !== selectedLocation().MaDiaDiem) {
       throw new Error('Báo cáo không thuộc địa điểm đang chọn. Hãy tải lại lịch sử.');
     }
+    if (expectedId !== undefined && report.MaBaoCao !== expectedId) {
+      throw new Error('Mã báo cáo trả về không khớp với báo cáo đã chọn. Hãy tải lại lịch sử.');
+    }
   }
 
-  function render(report) {
+  function render(report, expectedId) {
     // Validate before changing either the visible report or the export source.
-    validateReport(report);
+    validateReport(report, expectedId);
     period.value = String(report.SoNgay);
     byId('reportOutput').hidden = false;
     byId('reportTitle').textContent = `${report.DiaDiem.Ten} · Báo cáo #${report.MaBaoCao} · ${periodLabel(report.SoNgay)}`;
@@ -233,7 +236,7 @@
     byId('reportError').hidden = true;
     status.textContent = 'Đang mở báo cáo đã lưu…';
     try {
-      render(await request(scoped(`/api/baocao/${id}`)));
+      render(await request(scoped(`/api/baocao/${id}`)), id);
       focusTarget = byId('reportTitle');
     } catch (error) {
       showError(error.message);
@@ -339,8 +342,10 @@
     byId('reportError').hidden = true;
     try {
       const reports = await loadHistory();
-      if (!current && reports.length) render(await request(scoped(`/api/baocao/${reports[0].MaBaoCao}`)));
-      else if (!current) status.textContent = `${selectedLocation().Ten}: chọn kỳ để tạo và lưu báo cáo đầu tiên.`;
+      if (!current && reports.length) {
+        const id = reports[0].MaBaoCao;
+        render(await request(scoped(`/api/baocao/${id}`)), id);
+      } else if (!current) status.textContent = `${selectedLocation().Ten}: chọn kỳ để tạo và lưu báo cáo đầu tiên.`;
       else status.textContent = `Đã tải ${reports.length} báo cáo đã lưu. Đang hiển thị báo cáo #${current.MaBaoCao}.`;
       focusTarget = history.querySelector('[data-report-id]') || period;
     } catch (error) { showError(error.message); status.textContent = 'Chưa tải được lịch sử báo cáo.'; }

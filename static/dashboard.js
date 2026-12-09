@@ -99,6 +99,8 @@
 
   function showView(identifier, {push = false, focus = false} = {}) {
     const view = views.has(identifier) ? identifier : 'overview';
+    // History and direct hash changes also need to release the modal background.
+    if (mobile.matches) setMenu(false);
     for (const section of sections) {
       section.hidden = view === 'overview' ? !overviewSections.has(section.id) : section.id !== view;
     }
@@ -120,7 +122,6 @@
 
   [...links, ...shortcuts].forEach((link) => link.addEventListener('click', (event) => {
     event.preventDefault();
-    if (mobile.matches) setMenu(false);
     showView(link.hash.slice(1), {push: true, focus: true});
   }));
   sidebar.querySelector('[data-open-chat]')?.addEventListener('click', () => {
@@ -131,7 +132,6 @@
   });
   sidebar.querySelector('.sidebar-brand')?.addEventListener('click', (event) => {
     event.preventDefault();
-    if (mobile.matches) setMenu(false);
     showView('overview', {push: true, focus: true});
   });
   document.querySelector('#backToOverview').addEventListener('click', (event) => {
