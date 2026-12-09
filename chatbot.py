@@ -440,8 +440,14 @@ def _weather_reply(message, history, snapshot):
         values.append(f"{temperature:g} °C")
     if humidity is not None:
         values.append(f"độ ẩm {humidity:g}%")
-    return (f"Ở {location['Ten']} hiện " + ", ".join(values) + "." if values
-            else f"Mình chưa có số liệu thời tiết ở {location['Ten']}.")
+    if not values:
+        return f"Mình chưa có số liệu thời tiết ở {location['Ten']}."
+    reply = f"Ở {location['Ten']} hiện " + ", ".join(values) + "."
+    missing = [label for value, label in ((temperature, "nhiệt độ"), (humidity, "độ ẩm"))
+               if value is None]
+    if missing:
+        reply += " Chưa có số đo " + " và ".join(missing) + " ở địa điểm này."
+    return reply
 
 
 def _weather_forecast_topic(message, history=()):
