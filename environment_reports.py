@@ -27,12 +27,17 @@ METRICS = (
 )
 
 
-def finite_number(value):
+def metric_number(field, value):
+    """Invalid dust/humidity readings count as missing, never as zero."""
     if value is None or isinstance(value, bool):
         return None
     try:
         number = float(value)
     except (ValueError, TypeError, OverflowError):
+        return None
+    if field in {"PM25", "PM10"} and number < 0:
+        return None
+    if field == "DoAm" and not 0 <= number <= 100:
         return None
     return number if math.isfinite(number) else None
 
@@ -42,7 +47,7 @@ def build_report(rows, alerts, days, now, location=None):
     start = now - timedelta(days=days)
     location = location or get_location()
     rows = sorted(rows, key=lambda row: (row["ThoiGian"], row["Manguon"]))
-    rows = [{**row, **{field: finite_number(row.get(field)) for field, *_ in METRICS}} for row in rows]
+    rows = [{**row, **{field: metric_number(field, row.get(field)) for field, *_ in METRICS}} for row in rows]
     # Keep alerts tied to the same measurements, even if data changes between reads.
     ids = {row["Manguon"] for row in rows}
     alerts = [alert for alert in alerts if alert["Manguon"] in ids]
@@ -143,6 +148,7 @@ def build_report(rows, alerts, days, now, location=None):
         f"Địa điểm: {location['Ten']} ({location['ViDo']}, {location['KinhDo']}). Không khí và thời tiết: mô hình Open-Meteo theo tọa độ tham chiếu. Tiếng ồn: NoiseCapture quanh {location['TenKhuVucTiengOn']}, không phải đo trực tiếp theo thời gian thực.",
         "Dữ liệu không khí theo ô lưới mô hình; các địa điểm gần nhau có thể nhận cùng giá trị. Tên khu vực NoiseCapture theo bộ dữ liệu nguồn, có thể là tên hành chính cũ.",
         "Trung bình là trung bình các bản ghi đã lưu, không phải trung bình liên tục theo thời gian. Các khoảng không có bản ghi không được nội suy.",
+        "Chỉ số không hữu hạn, nồng độ bụi âm và độ ẩm ngoài 0–100% được coi là thiếu khi tính thống kê.",
         "Tiếng ồn chỉ trình bày khoảng giá trị và giá trị gần nhất; không lấy trung bình số học dBA. Các bản ghi có thể lặp lại cùng dữ liệu tổng hợp.",
         "Ngưỡng lưu ý/cao là ngưỡng vận hành minh họa của hệ thống. Cảnh báo đã lưu không đồng nghĩa với sự cố được xác minh hoặc kết luận vi phạm quy chuẩn.",
         "Đề xuất được tạo từ số liệu và quy tắc của hệ thống; dữ liệu hiện có chưa xác định được điểm nóng theo vị trí hoặc quan hệ nguyên nhân.",

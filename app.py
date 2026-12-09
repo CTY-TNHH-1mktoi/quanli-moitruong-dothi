@@ -192,6 +192,8 @@ def environment_current(response, fields):
             valid = False
         if not valid or (field != "temperature_2m" and value < 0):
             raise EnvironmentSourceError("Nguồn môi trường trả chỉ số không hợp lệ.")
+        if field == "relative_humidity_2m" and value > 100:
+            raise EnvironmentSourceError("Nguồn môi trường trả độ ẩm ngoài phạm vi 0–100%.")
     timestamp = current.get("time")
     try:
         datetime.fromisoformat(timestamp)
