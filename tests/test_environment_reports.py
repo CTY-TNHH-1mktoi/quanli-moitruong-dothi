@@ -54,6 +54,44 @@ class ReportAnalysisTests(unittest.TestCase):
         self.assertEqual(noise["GanNhat"], 90)
         self.assertEqual(noise["LoaiDuLieu"], "tong_hop_khu_vuc")
 
+    def test_negative_dust_and_out_of_range_humidity_are_missing_in_statistics(self):
+        for field, values in (("PM25", (-0.01, -50)), ("PM10", (-0.01, -50)),
+                              ("DoAm", (-0.01, 100.01, 999))):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    rows = [{**self.rows[0], field: value}, dict(self.rows[1])]
+                    report = build_report(rows, self.alerts, 1, self.now)
+                    metric = next(item for item in report["ChiSo"] if item["Truong"] == field)
+                    self.assertEqual((metric["SoBanGhi"], metric["SoThieu"]), (1, 1))
+                    self.assertEqual(metric["TrungBinh"], self.rows[1][field])
+                    self.assertIsNone(metric["ThayDoi"])
+                    self.assertIsNone(report["DuLieu"][0][field])
+                    self.assertEqual(rows[0][field], value)
+                    self.assertEqual(report["DuLieu"][0]["ThoiGian"], rows[0]["ThoiGian"])
+                    self.assertEqual(report["CanhBao"], list(reversed(self.alerts)))
+                    if field == "PM25":
+                        self.assertEqual(report["XuHuong"][0]["SoBanGhiPM25"], 0)
+                        self.assertIsNone(report["XuHuong"][0]["TrungBinhPM25"])
+                    json.dumps(report, allow_nan=False)
+
+    def test_zero_humidity_limits_and_negative_temperature_or_noise_are_preserved(self):
+        for humidity in (0, 100):
+            with self.subTest(humidity=humidity):
+                values = {"PM25": 0, "PM10": 0, "DoAm": humidity, "NhietDo": -3.5, "TiengOn": -1}
+                report = build_report([{**self.rows[0], **values}], [], 1, self.now)
+                for metric in report["ChiSo"]:
+                    self.assertEqual(metric["GanNhat"], values[metric["Truong"]])
+                    self.assertEqual((metric["SoBanGhi"], metric["SoThieu"]), (1, 0))
+
+    def test_only_invalid_humidity_does_not_produce_humidity_advice(self):
+        rows = [{**row, "DoAm": value} for row, value in zip(self.rows, (-1, 101))]
+        report = build_report(rows, [], 7, self.now)
+        humidity = next(item for item in report["ChiSo"] if item["Truong"] == "DoAm")
+        self.assertEqual((humidity["SoBanGhi"], humidity["SoThieu"]), (0, 2))
+        self.assertIsNone(humidity["TrungBinh"])
+        self.assertIsNone(humidity["TyLeNguongLuuY"])
+        self.assertFalse(any("độ ẩm" in item["TieuDe"] for item in report["XuLySuCo"]))
+
     def test_empty_period_is_not_reported_as_safe(self):
         report = build_report([], self.alerts, 30, self.now)
         self.assertEqual(report["TongQuan"]["MucUuTien"], "Chưa có dữ liệu")
