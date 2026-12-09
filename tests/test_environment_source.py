@@ -158,6 +158,21 @@ class EnvironmentSourceTests(unittest.TestCase):
                     responses = [self.response(payload)] if source == "weather" else [self.response(self.weather), self.response(payload)]
                     self.assert_upstream_rejected(responses)
 
+    def test_humidity_above_100_returns_502_before_writes(self):
+        for humidity in (100.01, 101, 999, 1e308):
+            with self.subTest(humidity=humidity):
+                weather = {"current": {**self.weather["current"], "relative_humidity_2m": humidity}}
+                self.assert_upstream_rejected([self.response(weather)])
+
+    def test_humidity_boundaries_and_missing_values_remain_usable(self):
+        for humidity in (None, 0, 100):
+            with self.subTest(humidity=humidity):
+                weather = {"current": {**self.weather["current"], "relative_humidity_2m": humidity}}
+                readings = self.fetch(weather=weather)
+                self.assertEqual(readings["DoAm"], humidity)
+                self.assertEqual(readings["NhietDo"], -3.5)
+                self.assertEqual(readings["ThoiGianNguonThoiTiet"], self.weather["current"]["time"])
+
     def test_provider_aqi_takes_priority_over_pm_and_preserves_zero(self):
         for aqi, label in ((0, "Tốt"), (75, "Trung bình"), (125, "Kém"), (175, "Xấu"), (250, "Rất xấu"), (350, "Nguy hại")):
             with self.subTest(aqi=aqi):
