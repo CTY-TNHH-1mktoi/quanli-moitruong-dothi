@@ -24,6 +24,9 @@ const AQI_LEVELS = {
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isRowList = (value) => Array.isArray(value) && value.every(isObject);
+const invalidData = () => new Error('Máy chủ trả về dữ liệu không đúng định dạng.');
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -51,6 +54,7 @@ async function getJSON(path, signal) {
     try { body = await res.json(); }
     catch (err) {
       if (controller.signal.aborted) throw err;
+      if (res.ok) throw invalidData();
       // Phản hồi lỗi có thể không phải JSON.
     }
     if (!res.ok) throw new Error((body && body.loi) || `Máy chủ trả về lỗi ${res.status}.`);
@@ -117,7 +121,10 @@ function hideError() {
 // Dữ liệu hiện tại (/api/capnhat)
 // ---------------------------------------------------------------------------
 function renderCurrent(result) {
-  const data = result.DuLieu || {};
+  if (!isObject(result) || !isObject(result.DuLieu)
+      || (result.CanhBao != null && !isRowList(result.CanhBao))
+      || (result.PhanTich != null && !isObject(result.PhanTich))) throw invalidData();
+  const data = result.DuLieu;
 
   $('#lastUpdate').textContent = formatFull(result.ThoiGian);
 
@@ -231,6 +238,7 @@ function trendTimestamp(value) {
 }
 
 function renderTrend(rows) {
+  if (!isRowList(rows)) throw invalidData();
   trendPoints = rows
     .filter((r) => r.PM25 !== null && r.PM25 !== undefined)
     .map((r) => ({ v: Number(r.PM25), t: r.ThoiGian }))
@@ -422,6 +430,7 @@ function renderAlertsLoading() {
 }
 
 function renderAlerts(list) {
+  if (!isRowList(list)) throw invalidData();
   const box = $('#warningHistory');
   box.replaceChildren();
   updateAlertState('ready', list.length);
@@ -501,8 +510,14 @@ async function loadAll(changed = false) {
     getJSON(window.EnvironmentLocation.query('/api/canhbao?limit=8', identifier), controller.signal),
   ]);
   if (version !== refreshVersion) { clearTimeout(slowTimer); return; }
-  if (history.status === 'fulfilled') renderTrend(history.value); else renderTrendFailed();
-  if (alerts.status === 'fulfilled') renderAlerts(alerts.value); else renderAlertsFailed(alerts.reason.message);
+  try {
+    if (history.status === 'rejected') throw history.reason;
+    renderTrend(history.value);
+  } catch (error) { renderTrendFailed(); }
+  try {
+    if (alerts.status === 'rejected') throw alerts.reason;
+    renderAlerts(alerts.value);
+  } catch (error) { renderAlertsFailed(error.message); }
 
   clearTimeout(slowTimer);
   if (currentOk) setStatus('ok', 'Hệ thống hoạt động');
