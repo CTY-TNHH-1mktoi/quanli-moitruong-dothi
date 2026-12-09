@@ -166,13 +166,24 @@ function renderCurrent(result) {
 function renderAnalysis(analysis, aqi) {
   const card = $('#aqiCard');
   const hasAqi = aqi !== null && aqi !== undefined;
+  if (!hasAqi) analysis = null;
   const level = analysis ? AQI_LEVELS[analysis.KetQua] : null;
 
   if (level) card.dataset.level = level; else delete card.dataset.level;
   $('#aqiValue').textContent = hasAqi ? Math.round(aqi) : '—';
   $('#aqiBar').style.width = hasAqi ? `${Math.min((aqi / 300) * 100, 100)}%` : '0%';
 
-  if (!analysis) return;
+  if (!analysis) {
+    $('#aqiStatus').textContent = hasAqi ? 'Chưa có phân tích' : 'Chưa có dữ liệu';
+    $('#aqiNote').textContent = hasAqi
+      ? 'Nguồn chưa trả về phân tích cho số liệu này.' : 'Chưa có dữ liệu chất lượng không khí.';
+    $('#aiTitle').textContent = 'Chưa có tư vấn';
+    $('#aiSummary').textContent = hasAqi
+      ? 'Nguồn chưa trả về phân tích cho số liệu này.' : 'Chưa có dữ liệu để đưa ra gợi ý.';
+    $('#aiAdvice').textContent = '';
+    $('#aiBox').classList.remove('filled');
+    return;
+  }
 
   $('#aqiStatus').textContent = analysis.KetQua;
   $('#aqiNote').textContent = analysis.NhanXet;
