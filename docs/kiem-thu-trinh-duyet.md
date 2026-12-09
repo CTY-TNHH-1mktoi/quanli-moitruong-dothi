@@ -11,6 +11,8 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
+| `check_dashboard_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
+| `check_analysis_refresh.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
 | `check_report_focus.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON và CSV tải xuống; POST chỉ đến API mock, không lưu SQL/model |
@@ -50,6 +52,8 @@ Kiểm tra API số liệu bị treo, thử cập nhật lại và đổi địa
 
 Bài này kiểm tra Edge ở 1280/390/320 px, dùng đồng hồ ảo để vượt thời hạn 30 giây của từng request. Kiểm tra cả API số liệu hiện tại, lịch sử và cảnh báo; số liệu đã nhận cùng giờ cập nhật được giữ khi lần cập nhật sau lỗi. Không đo độ trễ của API thật.
 
+Với HTTP 200 nhưng JSON hỏng/sai cấu trúc, chạy `python -B tests/browser/check_dashboard_payloads.py`: lỗi không làm kẹt nút cập nhật, không thay snapshot đã nhận và vẫn cho phép thử lại. Chạy `python -B tests/browser/check_analysis_refresh.py` để kiểm tra snapshot hợp lệ mới thiếu phân tích hoặc AQI phải xóa tư vấn/màu đánh giá cũ. Hai bài chạy ở 1280/390/320 px; xem [trường kết quả và cách phân biệt hai tình huống](dashboard-khi-tai-loi.md#phản-hồi-sai-định-dạng-và-tư-vấn-thiếu).
+
 Danh mục địa điểm có thời hạn 15 giây, sau đó có thể thử lại mà không tải lại trang. Chạy `python -B tests/browser/check_catalogue_timeout.py` để kiểm tra timeout, lỗi HTTP, phản hồi cũ và focus sau khi thử lại ở 1280/390/320 px. Đồng hồ ảo chỉ vượt thời hạn phía giao diện, không đo tốc độ API thật.
 
 Kiểm tra tải thêm lịch sử báo cáo bằng bàn phím:
@@ -75,6 +79,8 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
 | Tìm kiếm đầu trang | `header-search-check.json` |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
+| Cấu trúc phản hồi dashboard | `dashboard-payloads-check.json` |
+| Xóa tư vấn cũ khi cập nhật | `analysis-refresh-check.json` |
 | Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
 | Focus khi mở/tạo báo cáo | `report-focus-check.json`, `report-focus-<width>.png` |
