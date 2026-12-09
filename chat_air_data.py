@@ -102,7 +102,15 @@ def forecast_window(message, now=None):
             return None  # An unspecified week/month is not one forecast day.
     relative = re.search(r"\b(mot|hai|ba|\d+) (gio|phut|ngay) nua\b", question)
     if relative:
-        count = int(relative[1]) if relative[1].isdigit() else {"mot": 1, "hai": 2, "ba": 3}[relative[1]]
+        amount = relative[1]
+        if amount.isdigit():
+            # Bound the significant digits before Python's integer conversion.
+            amount = amount.lstrip("0") or "0"
+            if len(amount) > 4:
+                return None
+            count = int(amount)
+        else:
+            count = {"mot": 1, "hai": 2, "ba": 3}[amount]
         if count > 1000:
             return None
         if relative[2] == "ngay":
