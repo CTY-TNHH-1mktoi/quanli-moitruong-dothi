@@ -53,6 +53,25 @@ def run():
                 expect(page.locator("#locationSelect")).to_have_value("tphcm")
                 expect(sidebar).to_have_attribute("aria-hidden", "true")
 
+                # Browser history must dismiss the modal before focusing its destination.
+                toggle.click()
+                page.go_back()
+                expect(page.locator("body")).to_have_attribute("data-dashboard-view", "overview")
+                expect(sidebar).to_have_attribute("aria-hidden", "true")
+                expect(page.locator("#mainContent")).to_be_focused()
+                assert page.locator("#mainContent").evaluate("element => !element.inert")
+                toggle.click()
+                page.go_forward()
+                expect(page.locator("body")).to_have_attribute("data-dashboard-view", "reports")
+                expect(sidebar).to_have_attribute("aria-hidden", "true")
+                expect(page.locator("#mainContent")).to_be_focused()
+                toggle.click()
+                page.evaluate("location.hash = '#trends'")
+                expect(page.locator("body")).to_have_attribute("data-dashboard-view", "trends")
+                expect(sidebar).to_have_attribute("aria-hidden", "true")
+                expect(page.locator("#mainContent")).to_be_focused()
+                expect(page.locator("#locationSelect")).to_have_value("tphcm")
+
                 toggle.click()
                 # A tap on the uncovered backdrop closes and returns focus.
                 page.locator("#sidebarBackdrop").click(position={"x": width - 10, "y": 100})
@@ -79,6 +98,7 @@ def run():
                 assert all(method == "GET" for _, method in calls), calls
                 results.append({"width": width, "focus_loop": True, "background_inert": True,
                                 "close_methods": 3, "navigation_focus": True, "resize_focus": True,
+                                "history_closes_drawer": True, "hash_closes_drawer": True,
                                 "location_preserved": True, "no_page_errors": True})
                 context.close()
         finally:
