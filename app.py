@@ -442,12 +442,15 @@ def phantich():
 def chat_snapshot(location, message, history):
     """Restore saved readings after a restart; chat doesn't depend on a refresh click."""
     identifier = location["MaDiaDiem"]
-    cached = environment_cache.get(identifier, {})
-    snapshot = cached.get("result") or (last_result if identifier == DEFAULT_LOCATION else None)
+    cached = environment_cache.get(identifier)
+    snapshot = cached.get("result") if isinstance(cached, dict) else None
+    snapshot = snapshot or (last_result if identifier == DEFAULT_LOCATION else None)
+    place = snapshot.get("DiaDiem") if isinstance(snapshot, dict) else None
+    if (not isinstance(place, dict) or place.get("MaDiaDiem") != identifier
+            or not isinstance(snapshot.get("DuLieu"), dict)):
+        snapshot = None
     if not needs_environment_data(message, history):
         return snapshot or {"DiaDiem": location, "DuLieu": {}}
-    if snapshot and snapshot.get("DiaDiem", {}).get("MaDiaDiem") != identifier:
-        snapshot = None
     if not snapshot:
         try:
             location_store.ensure_schema()
