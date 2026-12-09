@@ -8,7 +8,7 @@ from flask import Flask
 import requests
 
 from air_quality_map import (AirMapRepository, AirMapUnavailable, MAX_POINTS, VN_TIME,
-                             create_air_map_blueprint, make_grid, normalize_samples)
+                             create_air_map_blueprint, make_grid, normalize_samples, point_key)
 
 
 class AirGridTests(unittest.TestCase):
@@ -226,6 +226,53 @@ class AirStoredSampleTests(unittest.TestCase):
             samples, _ = self.repo.get_samples([(21, 105)])
         get.assert_not_called()
         self.assertEqual(samples[self.key], sample)
+
+
+class AirGridTimeTests(unittest.TestCase):
+    """Exercise grid JSON with sample/SQL retrieval mocked, without a server."""
+
+    def setUp(self):
+        self.connect = MagicMock(side_effect=AssertionError("SQL must stay mocked"))
+        application = Flask(__name__)
+        application.register_blueprint(create_air_map_blueprint(self.connect))
+        self.client = application.test_client()
+
+    def grid(self, readings):
+        samples = {point_key(lat, 105): {"US_AQI": aqi, "PM25": None, "ThoiGianNguon": timestamp}
+                   for lat, (timestamp, aqi) in zip((21, 22), readings)}
+        with patch('air_quality_map.make_grid', return_value=([21, 22], [105], .4)), \
+                patch.object(AirMapRepository, 'get_samples', return_value=(samples, None)):
+            response = self.client.get('/api/bando/khongkhi?location=hanoi')
+        self.assertEqual(response.status_code, 200)
+        self.connect.assert_not_called()
+        return response.get_json()
+
+    def test_offsets_and_different_dates_are_ordered_by_instant(self):
+        early = '2026-12-09T08:00:00+07:00'
+        late = '2026-12-08T23:45:00-02:00'
+        for readings in (((late, 75), (early, 0)), ((early, 0), (late, 75))):
+            with self.subTest(readings=readings):
+                result = self.grid(readings)
+                self.assertEqual(result['ThoiGianNguonDau'], early)
+                self.assertEqual(result['ThoiGianNguonCuoi'], late)
+                self.assertEqual(result['SoDiem'], 2)
+
+    def test_naive_source_time_is_interpreted_in_vietnam_timezone(self):
+        early = '2026-12-09T08:00:00'
+        late = '2026-12-09T02:00:00+00:00'
+        result = self.grid(((early, 0), (late, 75)))
+        self.assertEqual(result['ThoiGianNguonDau'], early)
+        self.assertEqual(result['ThoiGianNguonCuoi'], late)
+        self.assertEqual(result['AQI'], [[0], [75]])
+
+    def test_missing_times_and_cells_without_aqi_do_not_define_the_time_range(self):
+        for timestamp in (None, '2023-01-02T00:00:00Z'):
+            with self.subTest(timestamp=timestamp):
+                result = self.grid((('2022-01-01T00:00:00Z', None), (timestamp, 0)))
+                self.assertEqual(result['ThoiGianNguonDau'], timestamp)
+                self.assertEqual(result['ThoiGianNguonCuoi'], timestamp)
+                self.assertEqual(result['SoDiem'], 1)
+                self.assertEqual(result['AQI'], [[None], [0]])
 
 
 class AirRouteTests(unittest.TestCase):

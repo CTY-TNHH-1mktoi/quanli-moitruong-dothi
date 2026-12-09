@@ -194,10 +194,16 @@ class AirMapRepository:
         matrix = lambda field: [[(samples.get(point_key(lat, lon)) or {}).get(field) for lon in lons] for lat in lats]
         values = [sample for sample in samples.values() if sample and sample["US_AQI"] is not None]
         times = [sample["ThoiGianNguon"] for sample in values if sample["ThoiGianNguon"]]
+
+        def time_key(timestamp):
+            parsed = datetime.fromisoformat(timestamp)
+            # Open-Meteo times without an offset use the requested Vietnam zone.
+            return parsed.replace(tzinfo=VN_TIME) if parsed.tzinfo is None else parsed
+
         return {"DiaDiem": location, "ViDo": lats, "KinhDo": lons, "AQI": matrix("US_AQI"),
                 "PM25": matrix("PM25"), "BuocLuoiDo": step, "SoDiem": len(values),
-                "ThoiGianNguonDau": min(times) if times else None,
-                "ThoiGianNguonCuoi": max(times) if times else None,
+                "ThoiGianNguonDau": min(times, key=time_key) if times else None,
+                "ThoiGianNguonCuoi": max(times, key=time_key) if times else None,
                 "Nguon": "Open-Meteo / CAMS Global", "DoPhanGiaiMoHinhKm": 45,
                 "CanhBao": warning,
                 "PhamVi": [lats[0], lons[0], lats[-1], lons[-1]] if lats and lons else None}
