@@ -599,7 +599,9 @@ def _air_forecast_reply(message, history, snapshot):
         forecasts = {field: forecast_air(data, window, field) for field in fields}
     except AirDataUnavailable:
         forecasts = {}
-    if not forecasts or not all(forecasts.values()):
+    missing = [field for field in fields if not forecasts.get(field)]
+    forecasts = {field: samples for field, samples in forecasts.items() if samples}
+    if not forecasts:
         return (f"Mình chưa lấy được dự báo không khí {period} ở {location['Ten']}. "
                 "Dữ liệu hiện tại không đủ để kết luận cho thời điểm đó.")
     points = next(iter(forecasts.values()))
@@ -621,8 +623,14 @@ def _air_forecast_reply(message, history, snapshot):
     date = points[0][0].strftime("%d/%m")
     reply = (f"Dự báo Open-Meteo/CAMS cho {location['Ten']} {period} ({date}, {first}–{last}): "
              + "; ".join(parts) + ".")
-    if advice and (is_activity_question(topic, history) or re.search(r"\b(nen lam gi|tu van|khuyen|chu y)\b", question)):
-        reply += " " + advice
+    if missing:
+        labels = {"us_aqi": "US AQI", "pm2_5": "PM2.5", "pm10": "PM10"}
+        reply += " Chưa có đầy đủ dự báo " + " và ".join(labels[field] for field in missing) + " cho khoảng giờ này."
+    if is_activity_question(topic, history) or re.search(r"\b(nen lam gi|tu van|khuyen|chu y)\b", question):
+        if advice:
+            reply += " " + advice
+        elif "us_aqi" in missing:
+            reply += " Chưa có dự báo US AQI đầy đủ nên chưa đủ dữ liệu để khuyên hoạt động ngoài trời."
     return reply
 
 
