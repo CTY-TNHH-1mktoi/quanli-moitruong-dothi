@@ -9,6 +9,8 @@ Luồng chat đọc dự báo bằng `chat_air_data.py` và `chat_weather_data.p
 - Số 0 hợp lệ được giữ nguyên. PM thiếu vẫn là `null`, không dùng PM suy ra AQI. Nhiệt độ có thể âm; độ ẩm tương đối chỉ hợp lệ từ 0 đến 100%. Độ ẩm ngoài khoảng được báo thiếu và bỏ khỏi chứng cứ gửi mô hình; snapshot nguồn không bị sửa.
 - Dự báo thời tiết kiểm tra riêng nhiệt độ và độ ẩm. Khi một chỉ số thiếu hoặc sai ở bất kỳ giờ nào trong khoảng hỏi, bot vẫn trả chỉ số còn đầy đủ và nêu rõ phần thiếu. Không lấy số hiện tại điền vào giờ dự báo; lưới giờ thiếu/trùng vẫn làm cả khoảng không dùng được. Payload sai đơn vị hoặc kích thước mảng vẫn bị từ chối trước khi cache.
 - “PM2.5 mai bao nhiêu?” dùng riêng mảng `pm2_5`, trả khoảng nồng độ `µg/m³`; PM10 dùng `pm10`. Hỏi cả AQI và PM thì mỗi chỉ số giữ số và đơn vị riêng. Các khoảng thấp–cao là theo những giờ đã chọn, không phải trung bình cả ngày hoặc mức đạt quy chuẩn. Chỉ phần US AQI có phân loại AQI và hướng dẫn hoạt động; thiếu AQI thì không suy ra lời khuyên chạy bộ từ nồng độ PM.
+- Khi hỏi nhiều chỉ số không khí, bot giữ từng chỉ số có đủ dữ liệu hợp lệ ở mọi giờ đã chọn và nói rõ chỉ số còn thiếu. Ví dụ AQI đủ nhưng PM2.5 thiếu thì vẫn trả AQI; PM đủ nhưng AQI thiếu thì vẫn trả nồng độ, đồng thời nói chưa đủ dữ liệu để khuyên hoạt động ngoài trời nếu người dùng đang hỏi lời khuyên. Không lấy số hiện tại hoặc chỉ số không được hỏi để bù vào. Lưới giờ thiếu/trùng vẫn làm toàn bộ khoảng không dùng được.
+- Số giờ/phút/ngày tương đối quá lớn được hỏi lại về thời điểm trong phạm vi hỗ trợ, thay vì trả lỗi chuyển số ở JSON hoặc SSE. Số 0 đứng trước không đổi giá trị của khoảng thời gian. Chuỗi số vượt giới hạn chuyển đổi được xử lý trước khi gọi nguồn.
 
 ## Dữ liệu hiện tại thiếu từng chỉ số
 
@@ -17,6 +19,10 @@ Cache phải có giờ cập nhật hợp lệ để được coi là mới. Thi
 Khi thiếu đúng chỉ số không khí người dùng đang hỏi, chat thử lấy lại nguồn dù AQI khác còn mới. Nguồn có PM hợp lệ nhưng thiếu AQI vẫn dùng được phần PM; giá trị không hợp lệ được giữ là thiếu, không lấy số AQI/PM của lần cũ điền vào phần vừa lấy. Làm mới không khí không biến nhiệt độ/độ ẩm cũ thành hiện tại. Nếu nguồn lỗi hoặc toàn bộ chỉ số không khí đều thiếu, snapshot cũ vẫn mang trạng thái cũ.
 
 Khi khôi phục bản ghi SQL, JSON chi tiết hỏng, quá sâu, sai cấu trúc hoặc sai địa điểm được bỏ qua; chat chỉ dùng các cột số liệu của cùng bản ghi và giữ giờ lưu. Không lấy AQI hoặc giờ nguồn từ chi tiết không hợp lệ. Số nguyên quá lớn gây tràn khi kiểm tra tính hữu hạn được coi là thiếu trong ngữ cảnh, câu trả lời hiện tại và dự báo thời tiết.
+
+Cache bộ nhớ cũng cần snapshot dạng object, `DiaDiem.MaDiaDiem` khớp và `DuLieu` dạng object. Cache hoặc snapshot mặc định sai cấu trúc được bỏ qua để khôi phục bản ghi SQL đúng địa điểm khi câu hỏi cần số liệu hiện tại. Câu xã giao và dự báo không đọc SQL để bù cache hỏng; không mang địa điểm hay số liệu của cache sai nơi vào ngữ cảnh.
+
+Khi hỏi thời tiết hiện tại tại địa điểm đang chọn, nếu chỉ nhiệt độ hoặc độ ẩm hợp lệ thì bot giữ phần đó và nêu phần chưa có số đo. Số 0 và nhiệt độ âm vẫn hợp lệ. Hỏi riêng nhiệt độ không kéo thêm cảnh báo thiếu độ ẩm; thiếu cả hai thì báo chưa có số liệu thời tiết. Snapshot cũ vẫn được báo cũ trước khi trả lời về hiện tại.
 
 ## Chọn bài kiểm tra
 
@@ -31,6 +37,10 @@ Khi khôi phục bản ghi SQL, JSON chi tiết hỏng, quá sâu, sai cấu tr�
 | `test_chat_saved_data.py` | JSON SQL hỏng/quá sâu, sai cấu trúc hoặc địa điểm; dùng cột cùng bản ghi, giữ giờ cũ và JSON/SSE |
 | `test_chat_numeric_limits.py` | Số nguyên quá lớn trong ngữ cảnh/hiện tại/dự báo; số 0, nhiệt độ âm, độ ẩm biên và JSON/SSE |
 | `test_chat_partial_weather.py` | Giữ chỉ số dự báo đủ giờ, nêu chỉ số thiếu, giữ địa điểm/đơn vị, JSON/SSE và lưới giờ lỗi |
+| `test_chat_current_weather_missing.py` | Thời tiết hiện tại thiếu một hoặc cả hai chỉ số; số 0, nhiệt độ âm, độ ẩm sai và JSON/SSE |
+| `test_chat_partial_air_forecast.py` | AQI/PM thiếu riêng từng chỉ số, chỉ khuyên hoạt động khi đủ AQI, giữ nồng độ/địa điểm và JSON/SSE |
+| `test_chat_memory_snapshot.py` | Cache bộ nhớ/snapshot mặc định sai cấu trúc, khôi phục SQL đúng nơi, câu xã giao không đọc SQL và JSON/SSE |
+| `test_chat_relative_time_limits.py` | Chuỗi số thời gian quá dài, số 0 đứng trước, hỏi lại thời điểm qua JSON/SSE mà không gọi nguồn |
 
 Chạy từng file bằng `python -m unittest discover -s tests -p <tên-file>`, rồi chạy các bài hồi quy dữ liệu không khí, thời tiết, ngữ cảnh và giờ nguồn liên quan. Ví dụ:
 
