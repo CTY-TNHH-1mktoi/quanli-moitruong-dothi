@@ -44,6 +44,8 @@ Ngược lại, JSON tạo báo cáo phải có `days` là số nguyên đúng m
 
 Khi mở báo cáo vừa tạo, dùng `MaBaoCao` trong phản hồi và cùng `location`. ID không tồn tại, thuộc địa điểm khác hoặc ngoài khoảng SQL INT dương `1–2147483647` trả 404. Một báo cáo không có bản ghi trong kỳ vẫn có thể được lưu; đọc `TongQuan.SoBanGhi` và `GhiChu` trước khi kết luận về môi trường.
 
+Thống kê báo cáo mới coi PM2.5/PM10 âm và độ ẩm ngoài 0–100% là thiếu, không thay bằng 0 hay loại cả bản ghi. `ChiSo[].SoBanGhi` đếm giá trị hợp lệ của từng chỉ số, khác tổng `TongQuan.SoBanGhi`; xem [cách đọc số hợp lệ, số thiếu và mẫu số thống kê](lich-su-bao-cao.md#đọc-số-bản-ghi-hợp-lệ-và-thiếu). Quy tắc không sửa dữ liệu nguồn hoặc nội dung báo cáo cũ.
+
 Danh sách báo cáo không đọc JSON nội dung. `GET /api/baocao/<id>` có thể trả 503 dù bản đó vẫn xuất hiện trong danh sách: trường `loi` là `Không đọc được nội dung báo cáo đã lưu. Hãy thử lại sau.` khi JSON hỏng, không phải object, chứa số không hữu hạn hoặc có `DiaDiem` không hợp lệ/khác địa điểm SQL. API không tính lại hay ghi đè bản lưu. Xem [cách phân biệt lỗi và kiểm tra bản đang mở](lich-su-bao-cao.md#có-báo-cáo-trong-lịch-sử-nhưng-không-mở-được).
 
 ## Phạm vi bản đồ và lỗi
@@ -58,6 +60,8 @@ Không truyền giới hạn thì bản đồ lấy vùng quanh tọa độ tham
 | 503 | SQL không sẵn sàng hoặc nội dung báo cáo đã lưu không đọc được; health dùng `Database: unavailable`, API nghiệp vụ dùng `loi` để phân biệt |
 
 Bản đồ có thể trả 200 kèm `CanhBao` khi chỉ tải được một phần và vẫn còn mẫu AQI dùng được. Vùng thiếu giữ `null`; không điền bằng 0. `ThoiGianLay`/giờ cache khác `ThoiGianNguon`; việc trả 200 không làm dữ liệu nguồn thành số đo trực tiếp hiện tại.
+
+`ThoiGianNguonDau`/`ThoiGianNguonCuoi` chọn theo thời điểm thực sau khi xét múi giờ, chỉ từ ô có AQI và giờ nguồn; không có mốc thì trả `null`. Giờ không có offset được hiểu theo Việt Nam, phản hồi giữ nguyên chuỗi nguồn. Xem [ví dụ offset khác ngày và ô thiếu dữ liệu](kiem-thu-du-lieu-nguon.md#đọc-giờ-nguồn-đầu-và-cuối-của-bản-đồ). Với `/api/capnhat`, độ ẩm nguồn vượt 100% là lỗi nguồn 502 trước khi lưu số đo, khác cách báo cáo xử lý giá trị sai trong các bản ghi cũ.
 
 ## Kiểm tra bằng mock
 
