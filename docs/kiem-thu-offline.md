@@ -9,6 +9,7 @@ Các nhóm dưới đây kiểm tra những phần đã có mà không cần Fla
 | File test | Nội dung kiểm tra | Phần được giả lập |
 |---|---|---|
 | `test_health.py` | HTTP 200/503, kết quả `SELECT 1`, timeout, đóng kết nối, HEAD và từ chối POST | Kết nối và kết quả SQL |
+| `test_database_connections.py` | Đóng kết nối khi truy vấn/thoát giao dịch lỗi, thử lại schema và chỉ đưa kết quả đã commit vào cache | Kết nối, cursor, commit và lỗi SQL; nguồn/RF giả lập khi lưu số đo |
 | `test_locations.py` | Lọc theo địa điểm, cache riêng, cập nhật đồng thời, báo cáo và ngữ cảnh chat không lẫn nơi khác | Schema, truy vấn, cập nhật số đo và sinh phản hồi |
 | `test_environment_reports.py` | Thống kê bản ghi, dữ liệu thiếu, tiếng ồn, kỳ hợp lệ, lưu/mở báo cáo và lỗi SQL/JSON đã lưu | Repository/kết nối SQL giả; dữ liệu phân tích cố định |
 | `test_environment_source.py` | Số/giờ nguồn hợp lệ, dữ liệu thiếu, JSON sai và chặn lưu lô nguồn lỗi | HTTP thời tiết/không khí, NoiseCapture, SQL và dự đoán RF |
@@ -38,6 +39,8 @@ $python = '.\.venv\Scripts\python.exe'
 Mỗi lệnh cần kết thúc với `OK` và mã thoát 0. Ghi riêng số test bị skip, lỗi và thiếu thư viện; không tính skip là đã kiểm tra chức năng. Không cần chạy `app.py`, `run_project.cmd`, migration SQL hay script huấn luyện trước các nhóm này. Các timestamp trong fixture là dữ liệu kiểm thử cố định, không phải số đo mới.
 
 Để kiểm tra phần lấy số đo và khôi phục cache, dùng [bốn nhóm dữ liệu nguồn](kiem-thu-du-lieu-nguon.md#chạy-đúng-nhóm-kiểm-tra). Hướng dẫn đối chiếu điều kiện dùng lại snapshot, cache ô bản đồ và file NoiseCapture; tách lỗi nguồn khỏi lỗi SQL và dữ liệu thiếu.
+
+Khi sửa đường truy vấn hoặc lưu dữ liệu, chạy thêm [kiểm tra kết nối và giao dịch SQL](kiem-thu-ket-noi-sql.md). Nhóm này kiểm tra đóng kết nối và cache sau lỗi commit bằng mock; không xác nhận rollback hoặc quyền SQL trên database thật.
 
 Kiểm tra phép nội suy và màu US AQI bằng Node.js:
 
