@@ -56,6 +56,8 @@ Với HTTP 200 nhưng JSON hỏng/sai cấu trúc, chạy `python -B tests/brows
 
 Danh mục địa điểm có thời hạn 15 giây, sau đó có thể thử lại mà không tải lại trang. Chạy `python -B tests/browser/check_catalogue_timeout.py` để kiểm tra timeout, lỗi HTTP, phản hồi cũ và focus sau khi thử lại ở 1280/390/320 px. Đồng hồ ảo chỉ vượt thời hạn phía giao diện, không đo tốc độ API thật.
 
+Xem [hướng dẫn tìm địa điểm và thử lại danh mục](tim-dia-diem.md) để đối chiếu phím thao tác, focus sau khi chọn/thử lại và các trường JSON kết quả của hai bài tìm kiếm/danh mục.
+
 Kiểm tra tải thêm lịch sử báo cáo bằng bàn phím:
 
 ```powershell
