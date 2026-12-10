@@ -57,6 +57,13 @@ DB_CONNECT_TIMEOUT = max(1, int(os.getenv("DB_CONNECT_TIMEOUT", "5")))
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 API_REFRESH_SECONDS = 600
+# NguonDL uses DECIMAL(6,2) for dust and DECIMAL(5,2) for temperature.
+# At these magnitudes, rounding to two places overflows the SQL column.
+SOURCE_DECIMAL_OVERFLOW = {
+    "pm2_5": Decimal("9999.995"),
+    "pm10": Decimal("9999.995"),
+    "temperature_2m": Decimal("999.995"),
+}
 
 last_api_time = 0
 last_result = None
@@ -194,6 +201,9 @@ def environment_current(response, fields):
             raise EnvironmentSourceError("Nguồn môi trường trả chỉ số không hợp lệ.")
         if field == "relative_humidity_2m" and value > 100:
             raise EnvironmentSourceError("Nguồn môi trường trả độ ẩm ngoài phạm vi 0–100%.")
+        limit = SOURCE_DECIMAL_OVERFLOW.get(field)
+        if limit is not None and Decimal(str(value)).copy_abs() >= limit:
+            raise EnvironmentSourceError("Nguồn môi trường trả chỉ số vượt phạm vi lưu trữ.")
     timestamp = current.get("time")
     try:
         datetime.fromisoformat(timestamp)
