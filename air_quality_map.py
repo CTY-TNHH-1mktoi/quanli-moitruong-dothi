@@ -86,7 +86,7 @@ def normalize_samples(points, payload, captured):
 
 
 def valid_cached_sample(key, sample, hour, now):
-    """Only reuse intact samples for the requested cell and capture hour."""
+    """Only reuse intact AQI samples for the requested cell and capture hour."""
     try:
         if not isinstance(sample, dict) or sample["MaViTri"] != key:
             return False
@@ -102,6 +102,9 @@ def valid_cached_sample(key, sample, hour, now):
             if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
                                       or not math.isfinite(value) or value < 0):
                 return False
+        # A cell without AQI must be retried, rather than blanked for the hour.
+        if sample["US_AQI"] is None:
+            return False
         if sample["ThoiGianNguon"] is not None:
             datetime.fromisoformat(sample["ThoiGianNguon"])
         json.dumps(sample, allow_nan=False)
@@ -168,6 +171,9 @@ class AirMapRepository:
                     samples = normalize_samples(missing, response.json(), now)
                     # Validate the whole batch, including source metadata, before opening a write transaction.
                     contents = [json.dumps(sample, ensure_ascii=False, allow_nan=False) for sample in samples]
+                    if (not any(sample["US_AQI"] is not None for sample in samples)
+                            and not any(self.cache.get(key, {}).get("US_AQI") is not None for key in keys)):
+                        raise AirMapUnavailable("Nguồn bản đồ chưa có AQI hợp lệ.")
                 except (requests.RequestException, ValueError, TypeError, OverflowError, RecursionError, AirMapUnavailable):
                     logging.getLogger(__name__).exception("Không tải đủ dữ liệu màu AQI")
                     samples = []
@@ -186,6 +192,8 @@ class AirMapRepository:
                                 content)
                         conn.commit()
                     self.cache.update({sample["MaViTri"]: sample for sample in samples})
+            if any(self.cache.get(key, {}).get("US_AQI") is None for key in keys):
+                warning = "Chưa tải đủ dữ liệu chất lượng không khí; các vùng thiếu được để trống."
             return {key: self.cache.get(key) for key in keys}, warning
 
     def grid(self, bounds, location):
