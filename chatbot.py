@@ -791,7 +791,10 @@ def _dialogue_question(message, history):
     reading = _reading_followup_question(message, history)
     if reading is not None:
         return reading
-    place=location_followup(message)
+    new_clock=explicit_clock(message)
+    place_text=strip_time_references(without_clock(message) if new_clock else message)
+    place_text=re.sub(r'\b(?:luc|vao|khoang)\b',' ',place_text)
+    place=location_followup(place_text)
     if place is not None:
         for index in range(len(history)-1,-1,-1):
             if history[index].get('role')!='user' or social_intent(history[index]['content']):
@@ -800,8 +803,19 @@ def _dialogue_question(message, history):
             if ((topic_kinds(previous) or is_activity_question(previous))
                     and (_requested_fields(previous,history[:index])!=() or future_period(previous))):
                 clock=explicit_clock(previous)
-                resolved=without_locations(without_clock(previous) if clock else previous)+' tại '+place['Ten']
-                if clock:
+                text=without_locations(without_clock(previous) if clock else previous)
+                time_text=without_locations(message)
+                now_requested=current_time_reply(time_text)
+                period=future_period(message)
+                has_time=bool(period or now_requested or new_clock)
+                if has_time and (not new_clock or period
+                                 or re.search(r'\bhom nay\b',_plain_question(message))):
+                    text=strip_time_references(text)
+                resolved=text+' tại '+place['Ten']
+                if has_time:
+                    resolved+=' '+time_text
+                part_of_day=bool(period and re.search(r'\b(sang|trua|chieu|toi|dem)\b',_plain_question(period)))
+                if clock and not new_clock and not now_requested and not part_of_day:
                     resolved+=' lúc '+clock_label(clock)
                 return resolved
             break
