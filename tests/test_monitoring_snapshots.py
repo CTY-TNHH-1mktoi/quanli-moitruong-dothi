@@ -139,6 +139,41 @@ class MonitoringSnapshotTests(unittest.TestCase):
         self.query.assert_not_called()
         self.update.assert_not_called()
 
+    def test_invalid_memory_cache_falls_back_to_the_saved_place_snapshot(self):
+        invalid = [None, [], "bad", 12, {}, {"time": self.epoch},
+                   {"time": self.epoch, "result": None},
+                   {"time": self.epoch, "result": {**self.saved, "DiaDiem": get_location("hanoi")}},
+                   {"time": self.epoch, "result": {**self.saved, "DuLieu": []}}]
+        invalid.extend({"time": stamp, "result": self.saved}
+                       for stamp in (None, [], {}, "bad", True, float("nan"), float("inf"), 10**400))
+        invalid.extend({"time": self.epoch, "result": {**self.saved, "DuLieu": {"PM25": value}}}
+                       for value in (float("nan"), float("inf"), -float("inf")))
+        for entry in invalid:
+            with self.subTest(entry=entry):
+                self.cache["tphcm"] = entry
+                self.query.reset_mock()
+                self.set_row(json.dumps(self.saved))
+                response = self.refresh()
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.get_json(), self.saved)
+                self.query.assert_called_once()
+                self.update.assert_not_called()
+                self.assertEqual(self.cache["tphcm"]["result"], self.saved)
+
+    def test_invalid_memory_without_a_saved_snapshot_refreshes_the_requested_place(self):
+        self.cache["tphcm"] = {"time": self.epoch, "result": {"DiaDiem": get_location("hanoi")}}
+        self.query.return_value = []
+        response = self.refresh()
+        self.assertEqual(response.get_json(), {"refreshed": "tphcm"})
+        self.update.assert_called_once_with(get_location("tphcm"))
+
+    def test_invalid_memory_does_not_hide_a_source_failure(self):
+        self.cache["tphcm"] = {"time": self.epoch, "result": []}
+        self.query.return_value = []
+        self.update.side_effect = lambda place: (backend.jsonify({"loi": "Nguồn chưa sẵn sàng"}), 502)
+        self.assertEqual(self.refresh().status_code, 502)
+        self.update.assert_called_once_with(get_location("tphcm"))
+
     def test_sql_failure_still_returns_503_without_refreshing(self):
         self.query.side_effect = pyodbc.Error("private connection details")
         with patch.object(backend.app.logger, "exception"):

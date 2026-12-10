@@ -317,8 +317,15 @@ def capnhat():
         lock = environment_locks.setdefault(identifier, Lock())
     with lock:
         cached = environment_cache.get(identifier)
-        if cached and 0 <= time.time() - cached["time"] < API_REFRESH_SECONDS:
-            return jsonify(cached["result"])
+        try:
+            timestamp = cached["time"]
+            if (isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool)
+                    and math.isfinite(timestamp)
+                    and 0 <= time.time() - timestamp < API_REFRESH_SECONDS
+                    and valid_monitoring_snapshot(cached["result"], identifier)):
+                return jsonify(cached["result"])
+        except (KeyError, TypeError, OverflowError):
+            pass
         # Reuse a complete saved snapshot after a restart, only for this place.
         rows = query("""SELECT TOP 1 ChiTiet, ThoiGian FROM NguonDL
                         WHERE MaDiaDiem = ? AND ChiTiet IS NOT NULL
@@ -327,17 +334,27 @@ def capnhat():
             try:
                 timestamp = datetime.fromisoformat(rows[0].get("ThoiGian")).timestamp()
                 saved = json.loads(rows[0].get("ChiTiet"))
-                # The decoder accepts NaN/Infinity and overflowed JSON numbers.
-                json.dumps(saved, allow_nan=False)
             except (ValueError, TypeError, OverflowError, OSError, RecursionError):
                 saved = None
-            if (isinstance(saved, dict) and isinstance(saved.get("DiaDiem"), dict)
-                    and saved["DiaDiem"].get("MaDiaDiem") == identifier
-                    and isinstance(saved.get("DuLieu"), dict)
+            if (valid_monitoring_snapshot(saved, identifier)
                     and 0 <= time.time() - timestamp < API_REFRESH_SECONDS):
                 environment_cache[identifier] = {"time": timestamp, "result": saved}
                 return jsonify(saved)
         return update_environment(location)
+
+
+def valid_monitoring_snapshot(snapshot, identifier):
+    """A cached response must belong to this place and remain valid JSON."""
+    if (not isinstance(snapshot, dict) or not isinstance(snapshot.get("DiaDiem"), dict)
+            or snapshot["DiaDiem"].get("MaDiaDiem") != identifier
+            or not isinstance(snapshot.get("DuLieu"), dict)):
+        return False
+    try:
+        # The decoder accepts NaN/Infinity and overflowed JSON numbers.
+        json.dumps(snapshot, allow_nan=False)
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        return False
+    return True
 
 
 def update_environment(location):

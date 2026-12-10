@@ -37,7 +37,7 @@ class LocationIsolationTests(unittest.TestCase):
             generate.assert_not_called()
 
     def test_switching_places_uses_separate_caches(self):
-        cache = {identifier: {"time": time.time(), "result": {"DiaDiem": get_location(identifier), "Manguon": value}}
+        cache = {identifier: {"time": time.time(), "result": {"DiaDiem": get_location(identifier), "Manguon": value, "DuLieu": {}}}
                  for identifier, value in [("hanoi", 1), ("tphcm", 2)]}
         with patch.object(backend, "environment_cache", cache), patch.object(backend, "query") as query:
             self.assertEqual(self.client.get("/api/capnhat?location=tphcm").get_json()["Manguon"], 2)
@@ -49,7 +49,7 @@ class LocationIsolationTests(unittest.TestCase):
 
         def update(location):
             time.sleep(.05)
-            result = {"Manguon": 3, "DiaDiem": location}
+            result = {"Manguon": 3, "DiaDiem": location, "DuLieu": {}}
             cache[location["MaDiaDiem"]] = {"time": time.time(), "result": result}
             return backend.jsonify(result)
 
