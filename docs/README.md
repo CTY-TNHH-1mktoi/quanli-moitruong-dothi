@@ -9,9 +9,11 @@
 | [Hướng dẫn chi tiết](huong-dan-chi-tiet.md) | Cài đặt, biến môi trường, API, bản đồ, báo cáo và kiểm thử |
 | [Chẩn đoán môi trường](chan-doan-moi-truong.md) | Kiểm tra interpreter, driver, file thiếu và con trỏ LFS trước khi chạy |
 | [API hiện có](api-hien-co.md) | Tham số, phân trang, mã lỗi và những route có thể ghi SQL |
+| [Tìm địa điểm và thử lại danh mục](tim-dia-diem.md) | Tìm không dấu, chọn bằng bàn phím và khôi phục sau lỗi tải danh mục |
 | [Dashboard khi tải lỗi](dashboard-khi-tai-loi.md) | Giữ số liệu cũ, lỗi riêng từng phần, thử lại và hủy khi đổi địa điểm |
 | [Lịch sử báo cáo](lich-su-bao-cao.md) | Phân trang, focus bàn phím và kiểm tra tình trạng lưu sau lỗi |
 | [Kiểm tra offline](kiem-thu-offline.md) | Chọn nhóm mock, chạy Edge trên server tĩnh và hiểu giới hạn kết quả |
+| [Kết nối và giao dịch SQL](kiem-thu-ket-noi-sql.md) | Đóng kết nối khi lỗi, thử lại schema và cache sau commit bằng mock |
 | [Dữ liệu nguồn và cache](kiem-thu-du-lieu-nguon.md) | Snapshot SQL hỏng, giờ tương lai, lô AQI lỗi và giữ cache tiếng ồn cũ |
 | [Kiểm tra trình duyệt](kiem-thu-trinh-duyet.md) | Chọn script theo server, mạng và nơi ghi dữ liệu; đọc ảnh/JSON kết quả |
 | [Đóng góp mã nguồn](../CONTRIBUTING.md) | Nhánh thành viên, cách kiểm tra và mở PR |

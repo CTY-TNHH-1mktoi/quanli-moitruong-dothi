@@ -33,6 +33,21 @@ Nếu hiện **Báo cáo đã lưu, nhưng chưa tải lại được lịch s�
 
 Mở lại một báo cáo đọc nguyên nội dung đã lưu, không tính lại từ số liệu vừa cập nhật. Bản không có bản ghi vẫn có thể được lưu; đọc ghi chú và số bản ghi trước khi kết luận về môi trường. Xem [hợp đồng API báo cáo](api-hien-co.md#phân-trang-và-kỳ-báo-cáo) để phân biệt đọc danh sách, mở bản đã lưu và tạo bản mới.
 
+## Đọc số bản ghi hợp lệ và thiếu
+
+Khi lập báo cáo mới, PM2.5/PM10 âm, độ ẩm ngoài 0–100% và số không hữu hạn được coi là thiếu ở từng chỉ số. Bản ghi vẫn nằm trong kỳ; chỉ giá trị lỗi trong `DuLieu` của báo cáo thành `null`. PM bằng 0, độ ẩm 0/100% và nhiệt độ âm vẫn được giữ.
+
+| Trường trong JSON báo cáo | Cách đọc |
+|---|---|
+| `TongQuan.SoBanGhi` | Tổng số bản ghi trong kỳ, gồm cả bản có chỉ số thiếu |
+| `ChiSo[].SoBanGhi`, `ChiSo[].SoThieu` | Số giá trị hợp lệ và số thiếu của riêng chỉ số đó; tổng hai số bằng tổng bản ghi trong kỳ |
+| `ChiSo[].TrungBinh`, `ChiSo[].TyLeNguongLuuY` | Chỉ tính trên giá trị hợp lệ của chỉ số; không có giá trị thì là `null`. Tiếng ồn không lấy trung bình số học. |
+| `ChiSo[].ThayDoi` | Cần ít nhất hai giá trị hợp lệ; chỉ còn một hoặc không có thì là `null` |
+
+Ví dụ fixture có hai bản ghi PM2.5 là `-50` và `50`: tổng vẫn là 2, riêng PM2.5 có 1 hợp lệ, 1 thiếu, trung bình 50 và thay đổi là `null`. Nhóm giờ/ngày chỉ có PM2.5 lỗi cũng có `TrungBinhPM25: null`. Nếu mọi giá trị độ ẩm đều sai, báo cáo không tạo đề xuất độ ẩm từ các giá trị đó.
+
+Quy tắc này không sửa hàng SQL nguồn, giờ hoặc cảnh báo đã lưu, cũng không tính lại báo cáo cũ khi mở. Đọc `GhiChu` và nội dung của đúng bản đang xem; số bản ghi tổng không cho biết từng chỉ số có đủ dữ liệu để tính thống kê hay chưa.
+
 ## Có báo cáo trong lịch sử nhưng không mở được
 
 Danh sách lịch sử đọc thông tin tóm tắt; thao tác **Mở** đọc JSON trong `dbo.BaoCaoMT.NoiDung`. Vì vậy danh sách có thể tải được dù nội dung của một bản bị hỏng.
@@ -67,6 +82,6 @@ Bài Edge tự mở server tĩnh ở cổng trống, giả lập mọi API, ch�
 | `late_response_keeps_focus` | Không giành lại focus khi người dùng đã chuyển chỗ |
 | `no_overflow` | Trang không tràn ngang ở các chiều rộng đã thử |
 
-Ảnh `report-pagination-1280.png`, `report-pagination-390.png` và `report-pagination-320.png` nằm cùng thư mục kết quả. Trong `test_environment_reports.py`, `ReportAnalysisTests` dùng dữ liệu cố định, `ReportRouteTests` thay repository bằng mock. `StoredReportTests` chạy mã đọc repository thật với kết nối/hàng SQL giả và chặn chuẩn bị schema: kiểm tra JSON hỏng, số không hữu hạn, sai địa điểm, đóng kết nối, bản cũ thiếu địa điểm và giữ nguyên số liệu/giờ đã lưu. Nhóm route còn kiểm tra ID ngoài khoảng SQL không gọi repository. Lệnh cần kết thúc với `OK`; ghi riêng lỗi hoặc skip nếu có.
+Ảnh `report-pagination-1280.png`, `report-pagination-390.png` và `report-pagination-320.png` nằm cùng thư mục kết quả. Trong `test_environment_reports.py`, `ReportAnalysisTests` dùng dữ liệu cố định để kiểm tra mẫu số thống kê, bụi âm/độ ẩm sai thành thiếu, biên 0/100, giữ nhiệt độ âm và không tạo đề xuất từ độ ẩm sai. `ReportRouteTests` thay repository bằng mock. `StoredReportTests` chạy mã đọc repository thật với kết nối/hàng SQL giả và chặn chuẩn bị schema: kiểm tra JSON hỏng, số không hữu hạn, sai địa điểm, đóng kết nối, bản cũ thiếu địa điểm và giữ nguyên số liệu/giờ đã lưu. Nhóm route còn kiểm tra ID ngoài khoảng SQL không gọi repository. Lệnh cần kết thúc với `OK`; ghi riêng lỗi hoặc skip nếu có.
 
 Hai bài không xác nhận SQL thật đã lưu được báo cáo khi mất kết nối. Bài phân trang không bấm tạo, tải CSV hoặc mở hộp thoại in; các thao tác đó được mô tả theo [static/reports.js](../static/reports.js), không tính là đã thử chỉ vì bài phân trang qua. Xem [cách ghi kết quả của lần chạy](kiem-thu-trinh-duyet.md#đọc-và-ghi-kết-quả).
