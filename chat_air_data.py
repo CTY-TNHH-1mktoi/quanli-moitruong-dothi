@@ -28,6 +28,18 @@ def local_now():
     return datetime.now(VN_TIME)
 
 
+def source_moment(value):
+    """Parse a source clock without rounding sub-microsecond values or dates."""
+    if not isinstance(value, str) or not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?", value):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+        return moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)
+    except (ValueError, OverflowError):
+        return None
+
+
 def number(value):
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
@@ -157,13 +169,8 @@ def hourly_indices(times, window):
                 for i in range(int((end - start).total_seconds() // 3600))}
     selected = {}
     for index, stamp in enumerate(times):
-        # fromisoformat also accepts a date alone; it is not an hourly reading.
-        if not isinstance(stamp, str) or not re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", stamp):
-            continue
-        try:
-            moment = datetime.fromisoformat(stamp)
-            moment = moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)
-        except (TypeError, ValueError):
+        moment = source_moment(stamp)
+        if moment is None:
             continue
         if start <= moment < end:
             if moment not in expected or moment in selected:
