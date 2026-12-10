@@ -34,6 +34,13 @@ class PlaceTimeFollowupTests(unittest.TestCase):
         start, end = air.forecast_window(resolved, self.now)
         self.assertEqual((start.day, start.hour, end.hour), (11, 5, 12))
 
+    def test_next_weekend_is_not_an_evening_qualifier(self):
+        history = self.history("AQI Hà Nội ngày mai lúc 8h thế nào?")
+        resolved = chatbot._dialogue_question("Còn Đà Nẵng cuối tuần tới?", history)
+        self.assertEqual(explicit_clock(resolved), (8, 0))
+        start, end = air.forecast_window(resolved, self.now)
+        self.assertEqual((start.day, start.hour, end.hour), (12, 8, 9))
+
     def test_new_clock_keeps_day_and_now_clears_old_date_and_clock(self):
         history = self.history("AQI Hà Nội ngày mai lúc 8h thế nào?")
         resolved = chatbot._dialogue_question("Còn Đà Nẵng lúc 7 giờ tối?", history)

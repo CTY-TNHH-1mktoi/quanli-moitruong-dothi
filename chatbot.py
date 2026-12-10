@@ -814,7 +814,7 @@ def _dialogue_question(message, history):
                 resolved=text+' tại '+place['Ten']
                 if has_time:
                     resolved+=' '+time_text
-                part_of_day=bool(period and re.search(r'\b(sang|trua|chieu|toi|dem)\b',_plain_question(period)))
+                part_of_day=bool(period and re.search(r'\b(sáng|trưa|chiều|tối|đêm)\b',period))
                 if clock and not new_clock and not now_requested and not part_of_day:
                     resolved+=' lúc '+clock_label(clock)
                 return resolved

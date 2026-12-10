@@ -1,6 +1,7 @@
 """Vietnamese clock qualifiers select the provider's correct hourly value."""
 from datetime import datetime, timedelta
 import json
+import unicodedata
 import unittest
 from unittest.mock import patch
 
@@ -30,6 +31,15 @@ class ClockPeriodTests(unittest.TestCase):
         self.assertIn("mai", remaining)
         self.assertNotIn("7", remaining)
         self.assertNotIn("toi", remaining)
+
+    def test_first_person_pronoun_is_not_evening_and_survives_clock_removal(self):
+        for text in ("7 giờ tôi muốn đi bộ", "7 gio tôi muốn đi bộ"):
+            with self.subTest(text=text):
+                self.assertEqual(explicit_clock(text), (7, 0))
+                self.assertIn("toi muon di bo", without_clock(text))
+        self.assertEqual(explicit_clock("7 giờ tối tôi muốn đi bộ"), (19, 0))
+        self.assertEqual(explicit_clock("7 gio toi"), (19, 0))
+        self.assertEqual(explicit_clock(unicodedata.normalize("NFD", "7 giờ tối")), (19, 0))
 
     def test_json_and_sse_use_evening_forecast_without_current_or_model(self):
         start = self.now.replace(hour=0, minute=0)

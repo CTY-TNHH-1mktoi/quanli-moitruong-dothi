@@ -11,12 +11,17 @@ Luồng chat đọc dự báo bằng `chat_air_data.py` và `chat_weather_data.p
 - “PM2.5 mai bao nhiêu?” dùng riêng mảng `pm2_5`, trả khoảng nồng độ `µg/m³`; PM10 dùng `pm10`. Hỏi cả AQI và PM thì mỗi chỉ số giữ số và đơn vị riêng. Các khoảng thấp–cao là theo những giờ đã chọn, không phải trung bình cả ngày hoặc mức đạt quy chuẩn. Chỉ phần US AQI có phân loại AQI và hướng dẫn hoạt động; thiếu AQI thì không suy ra lời khuyên chạy bộ từ nồng độ PM.
 - Khi hỏi nhiều chỉ số không khí, bot giữ từng chỉ số có đủ dữ liệu hợp lệ ở mọi giờ đã chọn và nói rõ chỉ số còn thiếu. Ví dụ AQI đủ nhưng PM2.5 thiếu thì vẫn trả AQI; PM đủ nhưng AQI thiếu thì vẫn trả nồng độ, đồng thời nói chưa đủ dữ liệu để khuyên hoạt động ngoài trời nếu người dùng đang hỏi lời khuyên. Không lấy số hiện tại hoặc chỉ số không được hỏi để bù vào. Lưới giờ thiếu/trùng vẫn làm toàn bộ khoảng không dùng được.
 - Số giờ/phút/ngày tương đối quá lớn được hỏi lại về thời điểm trong phạm vi hỗ trợ, thay vì trả lỗi chuyển số ở JSON hoặc SSE. Số 0 đứng trước không đổi giá trị của khoảng thời gian. Chuỗi số vượt giới hạn chuyển đổi được xử lý trước khi gọi nguồn.
+- Giờ có tên buổi được đổi sang giờ 24 giờ: “7 giờ tối” chọn mẫu 19:00, “12 giờ đêm” chọn 00:00, “12 giờ trưa” chọn 12:00. Phút vẫn được giữ trong ngữ cảnh, còn dữ liệu nguồn được chọn theo giờ. Đại từ “tôi” sau giờ không được hiểu thành “tối”; dạng không dấu `7 gio toi` được hiểu là 19:00.
+- Câu đổi cả nơi và thời điểm như “Còn Đà Nẵng sáng mai?” giữ chủ đề trước, thay địa điểm và ngày. Buổi mới bỏ giờ cũ; đổi riêng ngày vẫn giữ giờ đã chốt. “Cuối tuần tới” chỉ đổi ngày, không phải buổi tối. “Bây giờ” bỏ ngày/giờ dự báo cũ. Câu có chủ đề mới không dùng cơ chế kế thừa này.
+- Timestamp nguồn ở biên năm gây tràn khi đổi múi giờ, hoặc có phần giây dài hơn sáu chữ số, không được dùng làm mẫu dự báo. Không cắt phần giây thành đầu giờ để lấp chỗ thiếu. Mẫu không đọc được ở ngoài khoảng hỏi không làm hỏng những giờ hợp lệ đã đủ trong khoảng đó.
 
 ## Dữ liệu hiện tại thiếu từng chỉ số
 
 Cache phải có giờ cập nhật hợp lệ để được coi là mới. Thiếu giờ, chỉ có ngày, sai định dạng, ở tương lai hoặc đã đủ 600 giây đều được đánh dấu cũ. Timestamp không có offset được hiểu theo múi giờ Việt Nam; có offset thì giữ đúng thời điểm đó. Đây là kiểm tra tuổi snapshot, không xác nhận độ mới của thời gian đo trong nguồn.
 
 Khi thiếu đúng chỉ số không khí người dùng đang hỏi, chat thử lấy lại nguồn dù AQI khác còn mới. Nguồn có PM hợp lệ nhưng thiếu AQI vẫn dùng được phần PM; giá trị không hợp lệ được giữ là thiếu, không lấy số AQI/PM của lần cũ điền vào phần vừa lấy. Làm mới không khí không biến nhiệt độ/độ ẩm cũ thành hiện tại. Nếu nguồn lỗi hoặc toàn bộ chỉ số không khí đều thiếu, snapshot cũ vẫn mang trạng thái cũ.
+
+Phần `current` của luồng lấy không khí chỉ đọc phải có `current.time` hợp lệ, không ở tương lai và chưa đủ 3.600 giây. Đây là ngưỡng chấp nhận của chat, không phải cam kết độ trễ của nguồn. Kiểm tra lại tuổi nguồn mỗi lần dùng, kể cả khi payload còn trong cache 600 giây; `LayLuc` không thay thế giờ nguồn. Điều kiện áp dụng cả khi hỏi riêng một thành phố khác. Phần hiện tại không đạt điều kiện thì giữ snapshot cũ cùng nhãn cũ hoặc báo chưa lấy được; dự báo `hourly` hợp lệ vẫn dùng được và payload gốc được giữ nguyên. Việc này không bổ sung giờ nguồn còn thiếu cho bản ghi SQL cũ; tuổi snapshot SQL vẫn được kiểm tra riêng như mô tả ở trên.
 
 Khi khôi phục bản ghi SQL, JSON chi tiết hỏng, quá sâu, sai cấu trúc hoặc sai địa điểm được bỏ qua; chat chỉ dùng các cột số liệu của cùng bản ghi và giữ giờ lưu. Không lấy AQI hoặc giờ nguồn từ chi tiết không hợp lệ. Số nguyên quá lớn gây tràn khi kiểm tra tính hữu hạn được coi là thiếu trong ngữ cảnh, câu trả lời hiện tại và dự báo thời tiết.
 
@@ -41,6 +46,10 @@ Khi hỏi thời tiết hiện tại tại địa điểm đang chọn, nếu ch
 | `test_chat_partial_air_forecast.py` | AQI/PM thiếu riêng từng chỉ số, chỉ khuyên hoạt động khi đủ AQI, giữ nồng độ/địa điểm và JSON/SSE |
 | `test_chat_memory_snapshot.py` | Cache bộ nhớ/snapshot mặc định sai cấu trúc, khôi phục SQL đúng nơi, câu xã giao không đọc SQL và JSON/SSE |
 | `test_chat_relative_time_limits.py` | Chuỗi số thời gian quá dài, số 0 đứng trước, hỏi lại thời điểm qua JSON/SSE mà không gọi nguồn |
+| `test_chat_clock_period.py` | Giờ sáng/chiều/tối/đêm, phân biệt “tôi”, dạng có dấu/không dấu và JSON/SSE chọn mẫu 19:00 |
+| `test_chat_place_time_followup.py` | Đổi nơi kèm ngày/buổi/giờ, giữ giờ khi chỉ đổi ngày, bỏ giờ cũ khi đổi buổi và không kế thừa chủ đề mới |
+| `test_chat_timestamp_limits.py` | Timestamp tràn ngày khi đổi offset, phần giây quá dài, payload không bị sửa và JSON/SSE báo thiếu dự báo |
+| `test_chat_current_air_time.py` | Giờ nguồn hiện tại thiếu/sai/cũ/tương lai, biên một giờ, UTC tương đương, kiểm tra lại tuổi và giữ dự báo độc lập |
 
 Chạy từng file bằng `python -m unittest discover -s tests -p <tên-file>`, rồi chạy các bài hồi quy dữ liệu không khí, thời tiết, ngữ cảnh và giờ nguồn liên quan. Ví dụ:
 

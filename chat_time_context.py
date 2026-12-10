@@ -5,7 +5,7 @@ import unicodedata
 
 _CLOCK = re.compile(
     r'\b(?:(\d{1,2})\s*(?:h|gi[oờ])(?:\s*(\d{1,2}))?|(\d{1,2}):(\d{2}))\b'
-    r'(?:\s+(?:buoi\s+)?(sang|trua|chieu|toi|dem)\b)?', re.I)
+    r'(?:\s+(?:(?:buổi|buoi)\s+)?(sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem)\b)?', re.I)
 
 
 def _plain(text):
@@ -13,9 +13,10 @@ def _plain(text):
 
 
 def _match(text):
-    raw=_plain(text)
+    # Keep Vietnamese accents until the period is identified: tôi is not tối.
+    raw=unicodedata.normalize('NFC',text.casefold())
     match=_CLOCK.search(raw)
-    if match and not re.match(r'\s*nua\b',raw[match.end():]):
+    if match and not re.match(r'\s*nua\b',_plain(raw[match.end():])):
         return match
     return None
 
@@ -28,7 +29,7 @@ def explicit_clock(text):
     minute=int((match[2] or '0') if match[1] is not None else match[4])
     if not (0<=hour<24 and 0<=minute<60):
         return None
-    period=match[5]
+    period=_plain(match[5]) if match[5] else None
     if 1<=hour<12 and (period in {'chieu','toi'}
                       or (period=='trua' and hour<6)
                       or (period=='dem' and hour>=6)):
@@ -43,9 +44,9 @@ def invalid_clock(text):
 
 
 def without_clock(text):
-    raw=_plain(text)
+    raw=unicodedata.normalize('NFC',text.casefold())
     match=_match(text)
-    return raw[:match.start()]+' '+raw[match.end():] if match else text
+    return _plain(raw[:match.start()]+' '+raw[match.end():]) if match else text
 
 
 def clock_label(clock):
