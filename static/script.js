@@ -27,6 +27,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isRowList = (value) => Array.isArray(value) && value.every(isObject);
 const invalidData = () => new Error('Máy chủ trả về dữ liệu không đúng định dạng.');
+const isReading = (value, field) => Number.isFinite(value)
+  && (field === 'NhietDo' || value >= 0) && (field !== 'DoAm' || value <= 100);
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -138,6 +140,9 @@ function renderCurrent(result) {
       || (result.CanhBao != null && !isRowList(result.CanhBao))
       || (result.PhanTich != null && !isObject(result.PhanTich))) throw invalidData();
   const data = result.DuLieu;
+  // Reject broken readings before replacing any part of the previous snapshot.
+  const fields = ['US_AQI', ...Object.values(METRICS).map((cfg) => cfg.field)];
+  if (fields.some((field) => data[field] != null && !isReading(data[field], field))) throw invalidData();
 
   $('#lastUpdate').textContent = formatFull(result.ThoiGian);
 
@@ -253,9 +258,8 @@ function trendTimestamp(value) {
 function renderTrend(rows) {
   if (!isRowList(rows)) throw invalidData();
   trendPoints = rows
-    .filter((r) => r.PM25 !== null && r.PM25 !== undefined)
-    .map((r) => ({ v: Number(r.PM25), t: r.ThoiGian }))
-    .filter((point) => Number.isFinite(point.v) && point.v >= 0);
+    .filter((r) => isReading(r.PM25, 'PM25'))
+    .map((r) => ({ v: r.PM25, t: r.ThoiGian }));
 
   const n = trendPoints.length;
   const last = n ? trendPoints[n - 1].v : null;
