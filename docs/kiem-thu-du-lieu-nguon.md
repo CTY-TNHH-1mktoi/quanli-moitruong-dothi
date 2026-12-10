@@ -23,10 +23,24 @@ Một danh sách `features: []` hợp lệ vẫn là nguồn không có ô đo; 
 | Nguồn thời tiết/không khí có `current` hợp lệ nhưng thiếu một chỉ số | Giữ chỉ số đó là `null`; số 0 hợp lệ vẫn là 0. Không suy US AQI từ PM2.5. |
 | Chỉ `current.time` thiếu hoặc sai định dạng | Giữ số đo hợp lệ, giờ nguồn là `null`; timestamp hợp lệ giữ nguyên giờ và offset. |
 | JSON/`current` sai cấu trúc, chỉ số là chuỗi/boolean/số không hữu hạn hoặc gây tràn, hay giá trị âm ngoài nhiệt độ | `/api/capnhat` trả 502 trước bước dự đoán và lưu số đo; phản hồi không chứa chi tiết lỗi nguồn. |
+| Độ ẩm nguồn lớn hơn 100% | Trả 502 trước khi đọc nguồn không khí, gọi NoiseCapture, RF hoặc mở kết nối lưu số đo. Độ ẩm `0`, `100` và `null` vẫn được nhận; không ép giá trị sai về 100%. |
 | Lô nguồn bản đồ không thể ghi thành JSON chuẩn | Không chèn mẫu nào của lô đó. Nếu còn ô cache có AQI dùng được thì trả 200 kèm `CanhBao`, ô thiếu để `null`; không còn thì trả 502. |
 | NoiseCapture tải lỗi nhưng còn file cũ đọc được | Có thể tiếp tục trả tiếng ồn lịch sử từ file cũ; không đổi ngày đo thành ngày tải lại. |
 
 Hai API cập nhật/bản đồ vẫn có thể chuẩn bị schema hoặc ghi SQL khi gọi thật. Điều kiện “không lưu số đo/mẫu của lô lỗi” không có nghĩa toàn bộ request không thể ghi database. Dùng các bài mock bên dưới để kiểm tra trong checkout riêng.
+
+## Đọc giờ nguồn đầu và cuối của bản đồ
+
+`ThoiGianNguonDau` và `ThoiGianNguonCuoi` là mốc sớm nhất/muộn nhất theo thời điểm thực của các ô có AQI và giờ nguồn. Không xếp chúng bằng thứ tự chuỗi ngày giờ. Timestamp không có offset được hiểu theo múi giờ Việt Nam (`+07:00`); JSON vẫn giữ nguyên chuỗi và offset nguồn.
+
+Ví dụ cố định trong `AirGridTimeTests`, không phải dữ liệu hiện tại:
+
+| Giờ trong ô | Thời điểm UTC để so sánh | Trường kết quả |
+|---|---|---|
+| `2026-12-09T08:00:00+07:00` | `2026-12-09T01:00:00Z` | `ThoiGianNguonDau` |
+| `2026-12-08T23:45:00-02:00` | `2026-12-09T01:45:00Z` | `ThoiGianNguonCuoi` |
+
+Ô thiếu AQI không góp vào khoảng giờ dù có timestamp; AQI bằng 0 vẫn là dữ liệu hợp lệ. Ô có AQI nhưng thiếu giờ vẫn được tính trong `SoDiem`, chỉ không góp mốc thời gian. Không có mốc dùng được thì cả hai trường giờ là `null`. Khoảng này không thay cho `ThoiGianLay` của cache và không xác nhận mọi ô đều có cùng giờ nguồn.
 
 ## Chạy đúng nhóm kiểm tra
 
@@ -42,9 +56,9 @@ $python = '.\.venv\Scripts\python.exe'
 
 | Nhóm | Phần kiểm tra bằng giả lập |
 |---|---|
-| `test_environment_source.py` | HTTP thời tiết/không khí và NoiseCapture giả; kiểm tra số/giờ nguồn, giá trị thiếu, 502 trước khi lưu, JSON lưu qua kết nối SQL giả và không gọi RF thật. |
+| `test_environment_source.py` | HTTP thời tiết/không khí và NoiseCapture giả; kiểm tra số/giờ nguồn, độ ẩm vượt 100%, biên 0/100 và giá trị thiếu, 502 trước khi lưu, JSON lưu qua kết nối SQL giả và không gọi RF thật. |
 | `test_monitoring_snapshots.py` | Hàng SQL và đồng hồ cố định; kiểm tra snapshot đúng nơi, hỏng JSON, số không hữu hạn, JSON quá sâu, hết hạn/giờ tương lai và lỗi SQL. Hàm cập nhật được thay bằng mock nên không tải hay lưu số đo mới. |
-| `test_air_quality_map.py` | SQL/HTTP giả; kiểm tra ô/lưới, cache SQL/bộ nhớ hỏng, giờ lấy mẫu, tải đồng thời, giữ ô tốt khi nguồn lỗi và từ chối lô JSON lỗi trước khi chèn mẫu. |
+| `test_air_quality_map.py` | SQL/HTTP giả; kiểm tra ô/lưới, cache SQL/bộ nhớ hỏng, giờ lấy mẫu, tải đồng thời, giữ ô tốt khi nguồn lỗi và từ chối lô JSON lỗi trước khi chèn mẫu. `AirGridTimeTests` dùng Flask test client với mẫu ô giả để kiểm tra offset khác ngày, giờ không có offset và ô thiếu AQI/giờ. |
 | `test_noise_data.py` | ZIP dựng trong bộ nhớ, HTTP giả, file cache trong thư mục tạm; kiểm tra cấu trúc GeoJSON, file vùng bị thiếu, ô lỗi, số 0, giờ lịch sử và giữ nguyên file cũ khi tải lỗi. |
 
 Mỗi lệnh cần mã thoát 0 và `OK`; ghi riêng lỗi và skip, không tính skip là đã kiểm tra. Test qua chỉ xác nhận cách xử lý fixture. Chưa xác nhận SQL Server, quyền/schema thật, nguồn còn truy cập được, độ mới/phạm vi số đo hay kết quả mô hình. Các ngày trong fixture là mốc thử cố định, không phải số đo của hôm chạy test.
