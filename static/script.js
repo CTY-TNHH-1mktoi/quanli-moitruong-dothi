@@ -72,30 +72,43 @@ async function getJSON(path, signal) {
 // ---------------------------------------------------------------------------
 // Định dạng
 // ---------------------------------------------------------------------------
-const pad2 = (n) => String(n).padStart(2, '0');
+const vietnamDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
 
 function formatNumber(value, digits) {
   return value === null || value === undefined ? '—' : Number(value).toFixed(digits);
 }
 
 function parseDate(iso) {
-  const d = new Date(iso);
+  if (typeof iso !== 'string' || !iso.trim()) return null;
+  let source = iso.trim().replace(' ', 'T');
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(source)) return null;
+  // SQL timestamps without an offset use the monitoring system's Vietnam time.
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(source)) source += '+07:00';
+  const d = new Date(source);
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function formatFull(iso) {          // 17:30, 27/09/2026
+function dateParts(iso) {
   const d = parseDate(iso);
-  return d ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}, ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}` : '—';
+  return d ? Object.fromEntries(vietnamDate.formatToParts(d).map(({type, value}) => [type, value])) : null;
+}
+
+function formatFull(iso) {          // 17:30, 27/09/2026
+  const d = dateParts(iso);
+  return d ? `${d.hour}:${d.minute}, ${d.day}/${d.month}/${d.year}` : '—';
 }
 
 function formatShort(iso) {         // 27/09 17:30
-  const d = parseDate(iso);
-  return d ? `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '';
+  const d = dateParts(iso);
+  return d ? `${d.day}/${d.month} ${d.hour}:${d.minute}` : '—';
 }
 
 function formatClock(iso) {         // 17:30
-  const d = parseDate(iso);
-  return d ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '';
+  const d = dateParts(iso);
+  return d ? `${d.hour}:${d.minute}` : '—';
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +275,7 @@ function renderTrend(rows) {
     const indexes = new Set(Array.from({ length: count }, (_, i) => Math.round((i * (n - 1)) / Math.max(count - 1, 1))));
     [...indexes].forEach((idx) => {
       const stamp = trendPoints[idx].t;
-      const date = trendTimestamp(stamp);
+      const date = dateParts(stamp);
       if (!date) {
         const unknown = el('span', '', '—');
         unknown.setAttribute('aria-label', 'Chưa rõ thời gian');
@@ -274,7 +287,7 @@ function renderTrend(rows) {
       marker.title = formatFull(stamp);
       marker.setAttribute('aria-label', marker.title);
       marker.append(el('span', '', formatClock(stamp)),
-        el('small', '', `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`));
+        el('small', '', `${date.day}/${date.month}`));
       labels.append(marker);
     });
   }
