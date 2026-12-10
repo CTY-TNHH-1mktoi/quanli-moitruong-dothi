@@ -3,11 +3,13 @@ import re
 import unicodedata
 
 
-_CLOCK = re.compile(r'\b(?:(\d{1,2})\s*(?:h|gi[oờ])(?:\s*(\d{1,2}))?|(\d{1,2}):(\d{2}))\b',re.I)
+_CLOCK = re.compile(
+    r'\b(?:(\d{1,2})\s*(?:h|gi[oờ])(?:\s*(\d{1,2}))?|(\d{1,2}):(\d{2}))\b'
+    r'(?:\s+(?:buoi\s+)?(sang|trua|chieu|toi|dem)\b)?', re.I)
 
 
 def _plain(text):
-    return ''.join(c for c in unicodedata.normalize('NFD',text.casefold()) if not unicodedata.combining(c))
+    return ''.join(c for c in unicodedata.normalize('NFD',text.casefold()) if not unicodedata.combining(c)).replace('đ','d')
 
 
 def _match(text):
@@ -24,7 +26,16 @@ def explicit_clock(text):
         return None
     hour=int(match[1] if match[1] is not None else match[3])
     minute=int((match[2] or '0') if match[1] is not None else match[4])
-    return (hour,minute) if 0<=hour<24 and 0<=minute<60 else None
+    if not (0<=hour<24 and 0<=minute<60):
+        return None
+    period=match[5]
+    if 1<=hour<12 and (period in {'chieu','toi'}
+                      or (period=='trua' and hour<6)
+                      or (period=='dem' and hour>=6)):
+        hour+=12
+    elif hour==12 and period in {'sang','dem'}:
+        hour=0
+    return hour,minute
 
 
 def invalid_clock(text):
