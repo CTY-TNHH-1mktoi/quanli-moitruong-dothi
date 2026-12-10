@@ -14,6 +14,7 @@ from chat_knowledge import normalized
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 VN_TIME = timezone(timedelta(hours=7))
 CACHE_SECONDS = 600
+CURRENT_MAX_AGE_SECONDS = 3600
 # Open-Meteo SDK Unit.swift: US AQI is an index, PM values are concentrations.
 AIR_UNITS = {"us_aqi": ("USAQI",), "pm2_5": ("μg/m³", "µg/m³"), "pm10": ("μg/m³", "µg/m³")}
 _cache = {}
@@ -38,6 +39,18 @@ def source_moment(value):
         return moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)
     except (ValueError, OverflowError):
         return None
+
+
+def current_air(data, now=None):
+    """Use the source clock, rather than fetch time, to accept current readings."""
+    current = data.get("current") if isinstance(data, dict) else None
+    if not isinstance(current, dict):
+        return {}
+    moment = source_moment(current.get("time"))
+    if moment is None:
+        return {}
+    age = ((now or local_now()).astimezone(VN_TIME) - moment).total_seconds()
+    return current if 0 <= age < CURRENT_MAX_AGE_SECONDS else {}
 
 
 def number(value):

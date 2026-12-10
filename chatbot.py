@@ -18,7 +18,7 @@ from chat_scope import (assistant_help_intent, is_activity_question,
                         is_activity_suggestion, is_environment_question, is_followup_question,
                         future_period, social_intent, expand_shorthand, current_time_reply,
                         brief_reply_request, uncertain_reply, is_time_followup, strip_time_references)
-from chat_air_data import AirDataUnavailable, forecast_air, forecast_window, get_air_data
+from chat_air_data import AirDataUnavailable, current_air, forecast_air, forecast_window, get_air_data
 from chat_weather_data import WeatherDataUnavailable, forecast_weather, get_weather_data
 from chat_clarification import (clarification_reply, resolve_topic_choice,
                                 single_topic_question, topic_kinds)
@@ -950,7 +950,7 @@ def _grounded_reply(message, history, snapshot):
             return 'Bạn muốn xem chất lượng không khí ở địa điểm nào trước?'
         try:
             data=get_air_data(requested)
-            current=data.get('current',{})
+            current=current_air(data)
             value=_reading(current.get('us_aqi'))
         except AirDataUnavailable:
             value=None

@@ -37,7 +37,7 @@ from location_catalog import DEFAULT_LOCATION, LOCATIONS, LocationStore, get_loc
 from noise_data import NoiseData, aggregate_noise, read_cells
 from chatbot import ChatbotBusy, generate_reply, runtime_status, stream_reply, validate_chat, warm_up_chatbot
 from chatbot import needs_environment_data, needs_air_data, requested_air_fields, ACTIVE_RELEASE
-from chat_air_data import AirDataUnavailable, VN_TIME, get_air_data, number as air_number
+from chat_air_data import AirDataUnavailable, VN_TIME, current_air, get_air_data, number as air_number
 from chat_feedback import (FeedbackStore, create_feedback_blueprint, is_helpful_message,
                            record_helpful_message, feedback_events)
 from chat_learning import ConversationLearner
@@ -490,7 +490,7 @@ def chat_snapshot(location, message, history):
         # This is a read-only air request, separate from writing monitoring records.
         try:
             data = get_air_data(location)
-            current = data["current"]
+            current = current_air(data)
             readings = {field: air_number(current.get(source)) for field, source in
                         (("US_AQI", "us_aqi"), ("PM25", "pm2_5"), ("PM10", "pm10"))}
             if any(value is not None for value in readings.values()):
