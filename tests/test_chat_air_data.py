@@ -106,10 +106,11 @@ class AirDataTests(unittest.TestCase):
     def test_saved_other_city_cannot_leak_its_aqi_into_selected_city(self):
         wrong = {"DiaDiem": get_location("tphcm"), "DuLieu": {"US_AQI": 999}}
         rows = [{"ThoiGian": datetime.now().isoformat(), "ChiTiet": json.dumps(wrong)}]
-        data = {"LayLuc": self.now.isoformat(), "current": {"us_aqi": 42}}
+        data = {"LayLuc": self.now.isoformat(), "current": {"time": self.now.isoformat(), "us_aqi": 42}}
         with patch.object(backend, "environment_cache", {}), patch.object(backend, "last_result", None), \
                 patch.object(backend.location_store, "ensure_schema"), patch.object(backend, "query", return_value=rows), \
-                patch.object(backend, "get_air_data", return_value=data):
+                patch.object(backend, "get_air_data", return_value=data), \
+                patch.object(air, "local_now", return_value=self.now):
             snapshot = backend.chat_snapshot(get_location("hanoi"), "AQI hiện tại?", [])
         self.assertEqual(snapshot["DuLieu"]["US_AQI"], 42)
         self.assertNotIn("999", json.dumps(snapshot))
@@ -117,9 +118,10 @@ class AirDataTests(unittest.TestCase):
     def test_air_refresh_does_not_relabel_old_weather_as_current(self):
         old = {"DiaDiem": get_location("hanoi"), "ThoiGian": "2026-01-01T00:00:00",
                "DuLieu": {"US_AQI": 175, "NhietDo": 24.8}}
-        data = {"LayLuc": self.now.isoformat(), "current": {"us_aqi": 42}}
+        data = {"LayLuc": self.now.isoformat(), "current": {"time": self.now.isoformat(), "us_aqi": 42}}
         with patch.object(backend, "environment_cache", {"hanoi": {"result": old}}), \
-                patch.object(backend, "get_air_data", return_value=data):
+                patch.object(backend, "get_air_data", return_value=data), \
+                patch.object(air, "local_now", return_value=self.now):
             snapshot = backend.chat_snapshot(get_location("hanoi"), "AQI hiện tại?", [])
         self.assertEqual(snapshot["DuLieu"]["US_AQI"], 42)
         reply = chatbot.generate_reply("Nhiệt độ hiện tại bao nhiêu?", [], snapshot)["reply"]

@@ -37,7 +37,7 @@ from location_catalog import DEFAULT_LOCATION, LOCATIONS, LocationStore, get_loc
 from noise_data import NoiseData, aggregate_noise, read_cells
 from chatbot import ChatbotBusy, generate_reply, runtime_status, stream_reply, validate_chat, warm_up_chatbot
 from chatbot import needs_environment_data, needs_air_data, requested_air_fields, ACTIVE_RELEASE
-from chat_air_data import AirDataUnavailable, VN_TIME, get_air_data, number as air_number
+from chat_air_data import AirDataUnavailable, VN_TIME, current_air, get_air_data, number as air_number, source_moment
 from chat_feedback import (FeedbackStore, create_feedback_blueprint, is_helpful_message,
                            record_helpful_message, feedback_events)
 from chat_learning import ConversationLearner
@@ -442,12 +442,15 @@ def phantich():
 def chat_snapshot(location, message, history):
     """Restore saved readings after a restart; chat doesn't depend on a refresh click."""
     identifier = location["MaDiaDiem"]
-    cached = environment_cache.get(identifier, {})
-    snapshot = cached.get("result") or (last_result if identifier == DEFAULT_LOCATION else None)
+    cached = environment_cache.get(identifier)
+    snapshot = cached.get("result") if isinstance(cached, dict) else None
+    snapshot = snapshot or (last_result if identifier == DEFAULT_LOCATION else None)
+    place = snapshot.get("DiaDiem") if isinstance(snapshot, dict) else None
+    if (not isinstance(place, dict) or place.get("MaDiaDiem") != identifier
+            or not isinstance(snapshot.get("DuLieu"), dict)):
+        snapshot = None
     if not needs_environment_data(message, history):
         return snapshot or {"DiaDiem": location, "DuLieu": {}}
-    if snapshot and snapshot.get("DiaDiem", {}).get("MaDiaDiem") != identifier:
-        snapshot = None
     if not snapshot:
         try:
             location_store.ensure_schema()
@@ -470,14 +473,11 @@ def chat_snapshot(location, message, history):
             app.logger.warning("Chưa đọc được số liệu đã lưu cho hội thoại tại %s", identifier)
     snapshot = snapshot or {"DiaDiem": location, "DuLieu": {}}
     try:
-        stamp = snapshot.get("ThoiGian", "")
-        if not isinstance(stamp, str) or len(stamp) < 16:
+        moment = source_moment(snapshot.get("ThoiGian"))
+        if moment is None:
             raise ValueError("Missing snapshot clock")
-        moment = datetime.fromisoformat(stamp)
-        if moment.tzinfo is None:
-            moment = moment.replace(tzinfo=VN_TIME)
         age = time.time() - moment.timestamp()
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError, OSError):
         age = float("inf")
     if age < 0 or age >= API_REFRESH_SECONDS:
         snapshot = {**snapshot, "DuLieuCu": True}
@@ -487,7 +487,7 @@ def chat_snapshot(location, message, history):
         # This is a read-only air request, separate from writing monitoring records.
         try:
             data = get_air_data(location)
-            current = data["current"]
+            current = current_air(data)
             readings = {field: air_number(current.get(source)) for field, source in
                         (("US_AQI", "us_aqi"), ("PM25", "pm2_5"), ("PM10", "pm10"))}
             if any(value is not None for value in readings.values()):

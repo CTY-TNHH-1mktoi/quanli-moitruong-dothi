@@ -95,6 +95,12 @@ def future_period(message):
     return " ".join(result)
 
 
+def has_day_period(message):
+    """A named morning/evening replaces an earlier specific clock time."""
+    period = future_period(message)
+    return bool(period and re.search(r"\b(sáng|trưa|chiều|tối|đêm)\b", period))
+
+
 def is_helpful_message(message):
     return bool(re.fullmatch(
         r"(?:(?:cau tra loi|thong tin)(?: nay| do| vua roi)? (?:rat )?|rat )?huu ich"

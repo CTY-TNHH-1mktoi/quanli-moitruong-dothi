@@ -83,7 +83,10 @@ class PMForecastTests(unittest.TestCase):
         self.assertIn("giảm", reply)
         self.data["hourly"]["us_aqi"] = [None] * 24
         reply = self.reply("Mai PM2.5 thế nào, có nên chạy bộ không?")
-        self.assertIn("chưa lấy được dự báo", reply)
+        self.assertIn("PM2.5 khoảng 0–12.5 µg/m³", reply)
+        self.assertIn("Chưa có đầy đủ dự báo US AQI", reply)
+        self.assertIn("chưa đủ dữ liệu để khuyên hoạt động", reply)
+        self.assertNotIn("US AQI khoảng", reply)
 
     def test_pm_forecast_rejects_duplicate_or_missing_hours_in_requested_window(self):
         for stamp in (self.data["hourly"]["time"][1], "not-a-clock"):
