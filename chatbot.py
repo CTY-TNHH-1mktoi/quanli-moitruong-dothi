@@ -16,7 +16,7 @@ from chat_output import ReplyFilter, clean_reply, has_dangling_intro
 from chat_knowledge import concept_answer, exact_answer, reference_context, advice_topic, practical_answer
 from chat_scope import (assistant_help_intent, is_activity_question,
                         is_activity_suggestion, is_environment_question, is_followup_question,
-                        future_period, social_intent, expand_shorthand, current_time_reply,
+                        future_period, has_day_period, social_intent, expand_shorthand, current_time_reply,
                         brief_reply_request, uncertain_reply, is_time_followup, strip_time_references)
 from chat_air_data import AirDataUnavailable, current_air, forecast_air, forecast_window, get_air_data
 from chat_weather_data import WeatherDataUnavailable, forecast_weather, get_weather_data
@@ -773,7 +773,8 @@ def _reading_followup_question(message, history):
         if not period and not now_requested:
             period = ('hôm nay' if re.search(r'\bhom nay\b', question)
                       else future_period(previous))
-        clock = None if now_requested else explicit_clock(message) or explicit_clock(previous)
+        clock = None if now_requested else (explicit_clock(message) or
+                                            (None if has_day_period(message) else explicit_clock(previous)))
         resolved = label + (' tại ' + place['Ten'] if place else '')
         if period:
             resolved += ' ' + period
@@ -814,7 +815,7 @@ def _dialogue_question(message, history):
                 resolved=text+' tại '+place['Ten']
                 if has_time:
                     resolved+=' '+time_text
-                part_of_day=bool(period and re.search(r'\b(sáng|trưa|chiều|tối|đêm)\b',period))
+                part_of_day=has_day_period(message)
                 if clock and not new_clock and not now_requested and not part_of_day:
                     resolved+=' lúc '+clock_label(clock)
                 return resolved
@@ -850,7 +851,7 @@ def _dialogue_question(message, history):
                             and not re.search(r'\bhom nay\b',question))
             if not clock_only:
                 text=strip_time_references(text)
-            if old_clock and not new_clock and not now_requested:
+            if old_clock and not new_clock and not now_requested and not has_day_period(message):
                 text+=' lúc '+clock_label(old_clock)
             timeframe = message if time_followup else ("Hôm nay" if "hom nay" in question else "Bây giờ")
             return text + " " + timeframe
