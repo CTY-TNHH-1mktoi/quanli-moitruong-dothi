@@ -22,7 +22,7 @@ class ContextUpgradeTests(unittest.TestCase):
 
     def readings(self):
         start=self.now.replace(hour=0,minute=0)
-        return {'LayLuc':self.now.isoformat(),'current':{'us_aqi':77},'hourly':{
+        return {'LayLuc':self.now.isoformat(),'current':{'time':self.now.isoformat(),'us_aqi':77},'hourly':{
             'time':[(start+timedelta(hours=i)).isoformat() for i in range(96)],
             'temperature_2m':[22]*96,'relative_humidity_2m':[63]*96,
             'us_aqi':[40 if i%24!=18 else 173 for i in range(96)]}}
@@ -94,7 +94,7 @@ class ContextUpgradeTests(unittest.TestCase):
 
     def test_air_place_change_uses_new_current_aqi(self):
         turns=self.history('Không khí Hà Nội hiện tại thế nào?','US AQI 12.')
-        with patch.object(chatbot,'get_air_data',return_value=self.readings()) as fetch,patch.object(chatbot,'_load_runtime',side_effect=AssertionError('No model')):
+        with patch.object(air,'local_now',return_value=self.now),patch.object(chatbot,'get_air_data',return_value=self.readings()) as fetch,patch.object(chatbot,'_load_runtime',side_effect=AssertionError('No model')):
             reply=chatbot.generate_reply('Còn Đà Nẵng?',turns,self.snapshot)['reply']
         self.assertIn('77',reply)
         self.assertIn('Đà Nẵng',reply)

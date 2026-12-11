@@ -1,11 +1,13 @@
 """Regression coverage for concise, grounded Xanh Non responses."""
 
 import json
+from datetime import datetime
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 import chatbot
+import chat_air_data as air
 from location_catalog import get_location
 
 
@@ -308,7 +310,10 @@ class ChatGroundedReplyTests(unittest.TestCase):
 
     def test_another_explicit_city_does_not_inherit_selected_city_measurements(self):
         hanoi = {"DiaDiem": get_location("hanoi"), "DuLieu": {"US_AQI": 42}}
-        with patch.object(chatbot, 'get_air_data', return_value={'current': {'us_aqi': 77}}) as fetch:
+        now = datetime(2026, 12, 10, 10, tzinfo=air.VN_TIME)
+        with patch.object(air, 'local_now', return_value=now), \
+                patch.object(chatbot, 'get_air_data', return_value={
+                    'current': {'time': now.isoformat(), 'us_aqi': 77}}) as fetch:
             for question, snapshot, place in [
                     ("AQI tại Hà Nội hiện tại bao nhiêu?", self.snapshot(42), 'hanoi'),
                     ("Ở Đà Nẵng hiện tại có nên ra ngoài không?", self.snapshot(42), 'danang'),

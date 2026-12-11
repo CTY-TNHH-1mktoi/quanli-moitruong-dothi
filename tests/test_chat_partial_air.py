@@ -21,6 +21,7 @@ class PartialAirTests(unittest.TestCase):
             "time": "2026-12-07T10:00", "us_aqi": None, "pm2_5": 0, "pm10": 12.5}}
         self.enterContext(patch.object(backend, "environment_cache", {"hanoi": {"result": self.saved}}))
         self.enterContext(patch.object(backend.time, "time", return_value=self.now.timestamp()))
+        self.enterContext(patch.object(air, "local_now", return_value=self.now))
         self.enterContext(patch.object(backend, "get_conn", side_effect=AssertionError("No SQL")))
         self.enterContext(patch.object(chatbot, "_load_runtime", side_effect=AssertionError("No model")))
         self.fetch = self.enterContext(patch.object(backend, "get_air_data", return_value=self.data))
