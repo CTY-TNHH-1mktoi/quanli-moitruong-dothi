@@ -22,6 +22,7 @@ Một danh sách `features: []` hợp lệ vẫn là nguồn không có ô đo; 
 |---|---|
 | Nguồn thời tiết/không khí có `current` hợp lệ nhưng thiếu một chỉ số | Giữ chỉ số đó là `null`; số 0 hợp lệ vẫn là 0. Không suy US AQI từ PM2.5. |
 | Chỉ `current.time` thiếu hoặc sai định dạng | Giữ số đo hợp lệ, giờ nguồn là `null`; timestamp hợp lệ giữ nguyên giờ và offset. |
+| `current.time` chỉ có ngày, ngày dạng gọn/tuần ISO hoặc ký tự ngăn ngày giờ sai | Coi giờ nguồn là thiếu; không thêm giờ 00:00. Dashboard giữ chuỗi giờ hợp lệ, bản đồ chuẩn hóa ISO như trước; cả hai không lấy giờ refresh thay vào. |
 | JSON/`current` sai cấu trúc, chỉ số là chuỗi/boolean/số không hữu hạn hoặc gây tràn, hay giá trị âm ngoài nhiệt độ | `/api/capnhat` trả 502 trước bước dự đoán và lưu số đo; phản hồi không chứa chi tiết lỗi nguồn. |
 | Độ ẩm nguồn lớn hơn 100% | Trả 502 trước khi đọc nguồn không khí, gọi NoiseCapture, RF hoặc mở kết nối lưu số đo. Độ ẩm `0`, `100` và `null` vẫn được nhận; không ép giá trị sai về 100%. |
 | Lô nguồn bản đồ không thể ghi thành JSON chuẩn | Không chèn mẫu nào của lô đó. Nếu còn ô cache có AQI dùng được thì trả 200 kèm `CanhBao`, ô thiếu để `null`; không còn thì trả 502. |

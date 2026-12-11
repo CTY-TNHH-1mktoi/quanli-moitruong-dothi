@@ -66,7 +66,8 @@ class EnvironmentSourceTests(unittest.TestCase):
         self.assertEqual(readings["ThoiGianNguonKhongKhi"], self.air["current"]["time"])
 
     def test_invalid_source_times_remain_missing_without_losing_measurements(self):
-        for timestamp in (None, "", "private-invalid-time", "2026-99-05T09:00", [], {}, True, 123, float("nan")):
+        for timestamp in (None, "", "private-invalid-time", "2026-99-05T09:00", [], {}, True, 123, float("nan"),
+                          "2026-12-05", "20261205", "2026-W49-6", "2026-12-05X09:45"):
             for source in ("weather", "air"):
                 with self.subTest(source=source, timestamp=timestamp):
                     payload = deepcopy(self.weather if source == "weather" else self.air)

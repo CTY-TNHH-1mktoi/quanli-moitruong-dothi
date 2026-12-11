@@ -73,6 +73,16 @@ class AirGridTests(unittest.TestCase):
                     with self.assertRaises(AirMapUnavailable):
                         normalize_samples([(21, 105), (22, 106)], payload, datetime(2026, 10, 7))
 
+    def test_date_only_or_invalid_source_clocks_do_not_become_midnight(self):
+        for timestamp in ('2026-12-05', '20261205', '2026-W49-6', '2026-12-05X09:45',
+                          'bad', [], {}, True, 123):
+            with self.subTest(timestamp=timestamp):
+                payload = {'current': {'time': timestamp, 'us_aqi': 0, 'pm2_5': 20}}
+                sample = normalize_samples([(21, 105)], payload, datetime(2026, 12, 5))[0]
+                self.assertIsNone(sample['ThoiGianNguon'])
+                self.assertEqual((sample['US_AQI'], sample['PM25']), (0, 20))
+                self.assertEqual(sample['ChiTietNguon'], payload)
+
 
 class AirRepositoryTests(unittest.TestCase):
     def setUp(self):
@@ -257,7 +267,8 @@ class AirStoredSampleTests(unittest.TestCase):
         bad_samples = [None, '{', 'null', '[]', '{}',
                        json.dumps({**self.sample, 'MaViTri': 'other'}),
                        json.dumps({**self.sample, 'ViDo': 22}),
-                       json.dumps({**self.sample, 'ThoiGianNguon': []})]
+                       json.dumps({**self.sample, 'ThoiGianNguon': []}),
+                       json.dumps({**self.sample, 'ThoiGianNguon': '2026-12-07'})]
         for field in ('US_AQI', 'PM25'):
             bad_samples.extend(json.dumps({**self.sample, field: value})
                                for value in (True, -1, '75', float('nan'), float('inf'), 10**400))

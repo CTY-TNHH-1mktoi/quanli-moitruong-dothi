@@ -35,6 +35,7 @@ from environment_reports import create_report_blueprint
 from air_quality_map import create_air_map_blueprint
 from location_catalog import DEFAULT_LOCATION, LOCATIONS, LocationStore, get_location
 from noise_data import NoiseData, aggregate_noise, read_cells
+from source_time import parse_source_time
 from chatbot import ChatbotBusy, generate_reply, runtime_status, stream_reply, validate_chat, warm_up_chatbot
 from chatbot import needs_environment_data, needs_air_data, requested_air_fields, ACTIVE_RELEASE
 from chat_air_data import AirDataUnavailable, VN_TIME, current_air, get_air_data, number as air_number, source_moment
@@ -205,9 +206,7 @@ def environment_current(response, fields):
         if limit is not None and Decimal(str(value)).copy_abs() >= limit:
             raise EnvironmentSourceError("Nguồn môi trường trả chỉ số vượt phạm vi lưu trữ.")
     timestamp = current.get("time")
-    try:
-        datetime.fromisoformat(timestamp)
-    except (TypeError, ValueError):
+    if parse_source_time(timestamp) is None:
         timestamp = None
     # Keep valid offsets verbatim; a missing source time is never the refresh time.
     return {**current, "time": timestamp}

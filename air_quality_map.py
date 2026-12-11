@@ -12,6 +12,7 @@ from flask import Blueprint, jsonify, request, current_app
 import pyodbc
 
 from location_catalog import get_location
+from source_time import parse_source_time
 
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 VN_TIME = timezone(timedelta(hours=7))
@@ -75,11 +76,8 @@ def normalize_samples(points, payload, captured):
             readings = {}
         if not isinstance(readings, dict):
             raise AirMapUnavailable("Nguồn bản đồ trả chỉ số không hợp lệ.")
-        timestamp = readings.get("time")
-        try:
-            source_time = datetime.fromisoformat(timestamp).isoformat() if timestamp else None
-        except (ValueError, TypeError):
-            source_time = None
+        timestamp = parse_source_time(readings.get("time"))
+        source_time = timestamp.isoformat() if timestamp is not None else None
         samples.append({"MaViTri": point_key(lat, lon), "ViDo": lat, "KinhDo": lon,
                         "ThoiGianLay": captured.isoformat(), "ThoiGianNguon": source_time,
                         "US_AQI": finite_value(readings.get("us_aqi")),
@@ -95,7 +93,9 @@ def valid_cached_sample(key, sample, hour, now):
             return False
         if point_key(sample["ViDo"], sample["KinhDo"]) != key:
             return False
-        captured = datetime.fromisoformat(sample["ThoiGianLay"])
+        captured = parse_source_time(sample["ThoiGianLay"])
+        if captured is None:
+            return False
         if captured.tzinfo is not None:
             captured = captured.astimezone(VN_TIME).replace(tzinfo=None)
         if not hour <= captured <= now:
@@ -108,8 +108,8 @@ def valid_cached_sample(key, sample, hour, now):
         # A cell without AQI must be retried, rather than blanked for the hour.
         if sample["US_AQI"] is None:
             return False
-        if sample["ThoiGianNguon"] is not None:
-            datetime.fromisoformat(sample["ThoiGianNguon"])
+        if sample["ThoiGianNguon"] is not None and parse_source_time(sample["ThoiGianNguon"]) is None:
+            return False
         json.dumps(sample, allow_nan=False)
     except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
         return False
