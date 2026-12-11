@@ -24,9 +24,13 @@
   let cityLabels;
 
   function sourceTime(value) {
-    if (!value) return 'chưa rõ thời gian';
-    const iso = /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}+07:00`;
-    return new Date(iso).toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh',
+    if (typeof value !== 'string') return 'chưa rõ thời gian';
+    let iso = value.trim().replace(' ', 'T');
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(iso)) return 'chưa rõ thời gian';
+    if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(iso)) iso += '+07:00';
+    const parsed = new Date(iso);
+    if (!Number.isFinite(parsed.getTime())) return 'chưa rõ thời gian';
+    return parsed.toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh',
       day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
   }
 
@@ -62,8 +66,15 @@
       const response = await fetch(`${base}/api/bando/khongkhi?${query}`, {signal: controller.signal});
       const result = await response.json();
       if (version !== airVersion || identifier !== selected.MaDiaDiem) return;
-      if (!response.ok) throw new Error(result.loi || 'Chưa tải được lớp màu AQI.');
+      if (!response.ok) throw new Error(result?.loi || 'Chưa tải được lớp màu AQI.');
+      if (!window.EnvironmentAirQuality.isGrid(result)
+          || typeof result.Nguon !== 'string' || !result.Nguon.trim()
+          || !Number.isFinite(result.DoPhanGiaiMoHinhKm) || result.DoPhanGiaiMoHinhKm <= 0
+          || (result.CanhBao != null && typeof result.CanhBao !== 'string')) {
+        throw new Error('Máy chủ trả về lưới AQI không đúng định dạng. Hãy thử tải lại.');
+      }
       if (result.DiaDiem?.MaDiaDiem !== identifier) throw new Error('Dữ liệu bản đồ không đúng địa điểm đang chọn.');
+      // Keep both the painted layer and popup data intact until validation succeeds.
       airData = result;
       airLayer.setData(result);
       if (!result.SoDiem) {
@@ -78,7 +89,9 @@
       if (version !== airVersion) return;
       airStatus.textContent = error.name === 'AbortError'
         ? 'Nguồn AQI chưa phản hồi. Bạn có thể thử tải lại.'
-        : (error instanceof TypeError ? 'Chưa kết nối được máy chủ để tải lớp màu AQI.' : error.message);
+        : (error instanceof TypeError ? 'Chưa kết nối được máy chủ để tải lớp màu AQI.'
+          : error instanceof SyntaxError ? 'Máy chủ trả về lưới AQI không đúng định dạng. Hãy thử tải lại.' : error.message);
+      if (airData?.SoDiem) airStatus.textContent += ' Lớp màu đang hiển thị là dữ liệu đã tải trước đó.';
       airRetry.hidden = false;
     } finally {
       clearTimeout(timer);
