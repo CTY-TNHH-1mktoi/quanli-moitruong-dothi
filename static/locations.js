@@ -46,6 +46,19 @@
       && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
   }
 
+  function validCatalogue(result) {
+    if (!result || !Array.isArray(result.DiaDiem) || !result.DiaDiem.length) return false;
+    const identifiers = new Set();
+    return result.DiaDiem.every((place) => {
+      if (!place || !['MaDiaDiem', 'Ten', 'Nhom', 'TenKhuVucTiengOn'].every((key) =>
+        typeof place[key] === 'string' && place[key].trim())
+          || !validCoordinates(place.ViDo, place.KinhDo)
+          || identifiers.has(place.MaDiaDiem)) return false;
+      identifiers.add(place.MaDiaDiem);
+      return true;
+    });
+  }
+
   function distanceKm(latitude, longitude, place) {
     const radians = (degrees) => degrees * Math.PI / 180;
     const latDifference = radians(place.ViDo - latitude);
@@ -167,8 +180,9 @@
     try {
       const response = await fetch(`${base}/api/diadiem`, {signal: controller.signal});
       const result = await response.json();
-      if (!response.ok) throw new Error(result.loi || 'Không tải được danh sách địa điểm.');
-      if (!Array.isArray(result.DiaDiem) || !result.DiaDiem.length) throw new Error('Danh sách địa điểm trống.');
+      if (!response.ok) throw new Error(result?.loi || 'Không tải được danh sách địa điểm.');
+      // Reject the whole response before replacing the shared location or options.
+      if (!validCatalogue(result)) throw new Error('Danh sách địa điểm không hợp lệ.');
       places = result.DiaDiem;
       let saved = null;
       try { saved = localStorage.getItem('environment.location.v1'); } catch (error) { /* Storage can be disabled. */ }
