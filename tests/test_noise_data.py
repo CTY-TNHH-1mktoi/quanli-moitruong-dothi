@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 import zipfile
 
-from noise_data import NoiseData, read_cells
+from noise_data import NoiseData, aggregate_noise, read_cells
 
 
 def archive_bytes(document):
@@ -94,6 +94,44 @@ class NoiseGeoJSONTests(unittest.TestCase):
         self.assertEqual(cell['value'], 60)
         self.assertIsNone(cell['first'])
         self.assertIsNone(cell['last'])
+
+    def test_invalid_or_timezone_missing_clocks_do_not_replace_historical_measurements(self):
+        for timestamp in ('', 'private-invalid', '2023-01-01', '2023-01-01T09:00',
+                          '2023-02-30T09:00:00Z', '2023-01-01T09:00:00+25:00'):
+            with self.subTest(timestamp=timestamp):
+                feature = deepcopy(self.feature)
+                feature['properties']['first_measure_ISO_8601'] = timestamp
+                feature['properties']['last_measure_ISO_8601'] = timestamp
+                cell = self.read([feature])[0]
+                self.assertEqual(cell['value'], 60)
+                self.assertIsNone(cell['first'])
+                self.assertIsNone(cell['last'])
+
+    def test_noise_time_range_uses_instants_and_preserves_original_offset_strings(self):
+        early = '2023-01-02T08:00:00+07:00'
+        late = '2023-01-01T23:45:00-02:00'
+        features = []
+        for timestamp in (late, early):
+            feature = deepcopy(self.feature)
+            feature['properties']['first_measure_ISO_8601'] = timestamp
+            feature['properties']['last_measure_ISO_8601'] = timestamp
+            features.append(feature)
+        cells = self.read(features)
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        for ordered in (cells, list(reversed(cells))):
+            with self.subTest(ordered=ordered):
+                result = aggregate_noise(ordered, location, 2)
+                self.assertEqual((result['DoDauTien'], result['DoGanNhat']), (early, late))
+                self.assertEqual((result['TiengOn'], result['SoLanDo']), (60, 4))
+
+    def test_missing_noise_time_range_does_not_remove_cells_or_fill_refresh_time(self):
+        self.feature['properties']['first_measure_ISO_8601'] = None
+        self.feature['properties']['last_measure_ISO_8601'] = 'bad'
+        result = aggregate_noise(self.read([self.feature]),
+                                 {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}, 2)
+        self.assertEqual(result['TiengOn'], 60)
+        self.assertIsNone(result['DoDauTien'])
+        self.assertIsNone(result['DoGanNhat'])
 
     def test_bad_download_keeps_the_previous_cache_and_its_historical_times(self):
         cached = archive_bytes({'type': 'FeatureCollection', 'features': [self.feature]})

@@ -1,5 +1,6 @@
 """Share one cached country dump, then calculate noise for each reference place."""
 import json
+from datetime import timezone
 import logging
 import math
 from pathlib import Path
@@ -9,8 +10,21 @@ import zipfile
 
 import requests
 
+from source_time import parse_source_time
+
 
 URL = "https://data.noise-planet.org/dump/Vietnam.zip"
+
+
+def noise_moment(value):
+    """NoiseCapture clocks need an explicit offset; do not guess a timezone."""
+    moment = parse_source_time(value)
+    if moment is None or moment.tzinfo is None:
+        return None
+    try:
+        return moment.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -72,7 +86,7 @@ def read_cells(archive):
                     continue
             except (ValueError, TypeError, KeyError, IndexError, ZeroDivisionError, OverflowError):
                 continue
-            times = {key: value if isinstance(value, str) else None for key, value in
+            times = {key: value if noise_moment(value) is not None else None for key, value in
                      (("first", properties.get("first_measure_ISO_8601")),
                       ("last", properties.get("last_measure_ISO_8601")))}
             cells.append({"lat": lat, "lon": lon, "value": value, "weight": weight, "file": name,
@@ -90,11 +104,12 @@ def aggregate_noise(cells, location, radius):
         return None
     weight = sum(cell["weight"] for cell in selected)
     energy = sum(cell["weight"] * 10 ** (cell["value"] / 10) for cell in selected)
-    first = [cell["first"] for cell in selected if cell["first"]]
-    last = [cell["last"] for cell in selected if cell["last"]]
+    first = [cell["first"] for cell in selected if noise_moment(cell["first"]) is not None]
+    last = [cell["last"] for cell in selected if noise_moment(cell["last"]) is not None]
     return {"TiengOn": round(10 * math.log10(energy / weight), 2),
             "SoO": len(selected), "SoLanDo": int(weight), "BanKinhKm": radius,
-            "DoDauTien": min(first) if first else None, "DoGanNhat": max(last) if last else None,
+            "DoDauTien": min(first, key=noise_moment) if first else None,
+            "DoGanNhat": max(last, key=noise_moment) if last else None,
             "KhuVuc": location["TenKhuVucTiengOn"],
             "Nguon": f"NoiseCapture tổng hợp quanh {location['TenKhuVucTiengOn']}; không phải đo trực tiếp theo thời gian thực"}
 
