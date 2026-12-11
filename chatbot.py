@@ -16,9 +16,9 @@ from chat_output import ReplyFilter, clean_reply, has_dangling_intro
 from chat_knowledge import concept_answer, exact_answer, reference_context, advice_topic, practical_answer
 from chat_scope import (assistant_help_intent, is_activity_question,
                         is_activity_suggestion, is_environment_question, is_followup_question,
-                        future_period, social_intent, expand_shorthand, current_time_reply,
+                        future_period, has_day_period, social_intent, expand_shorthand, current_time_reply,
                         brief_reply_request, uncertain_reply, is_time_followup, strip_time_references)
-from chat_air_data import AirDataUnavailable, forecast_air, forecast_window, get_air_data
+from chat_air_data import AirDataUnavailable, current_air, forecast_air, forecast_window, get_air_data, source_moment
 from chat_weather_data import WeatherDataUnavailable, forecast_weather, get_weather_data
 from chat_clarification import (clarification_reply, resolve_topic_choice,
                                 single_topic_question, topic_kinds)
@@ -310,14 +310,7 @@ def _requested_fields(message, history=()):
 
 
 def _source_timestamp(value):
-    if not isinstance(value, str) or not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?", value):
-        return None
-    try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return value
+    return value if source_moment(value) is not None else None
 
 
 def _dashboard_context(snapshot, selected_fields=None):
@@ -440,8 +433,14 @@ def _weather_reply(message, history, snapshot):
         values.append(f"{temperature:g} °C")
     if humidity is not None:
         values.append(f"độ ẩm {humidity:g}%")
-    return (f"Ở {location['Ten']} hiện " + ", ".join(values) + "." if values
-            else f"Mình chưa có số liệu thời tiết ở {location['Ten']}.")
+    if not values:
+        return f"Mình chưa có số liệu thời tiết ở {location['Ten']}."
+    reply = f"Ở {location['Ten']} hiện " + ", ".join(values) + "."
+    missing = [label for value, label in ((temperature, "nhiệt độ"), (humidity, "độ ẩm"))
+               if value is None]
+    if missing:
+        reply += " Chưa có số đo " + " và ".join(missing) + " ở địa điểm này."
+    return reply
 
 
 def _weather_forecast_topic(message, history=()):
@@ -593,7 +592,9 @@ def _air_forecast_reply(message, history, snapshot):
         forecasts = {field: forecast_air(data, window, field) for field in fields}
     except AirDataUnavailable:
         forecasts = {}
-    if not forecasts or not all(forecasts.values()):
+    missing = [field for field in fields if not forecasts.get(field)]
+    forecasts = {field: samples for field, samples in forecasts.items() if samples}
+    if not forecasts:
         return (f"Mình chưa lấy được dự báo không khí {period} ở {location['Ten']}. "
                 "Dữ liệu hiện tại không đủ để kết luận cho thời điểm đó.")
     points = next(iter(forecasts.values()))
@@ -615,8 +616,14 @@ def _air_forecast_reply(message, history, snapshot):
     date = points[0][0].strftime("%d/%m")
     reply = (f"Dự báo Open-Meteo/CAMS cho {location['Ten']} {period} ({date}, {first}–{last}): "
              + "; ".join(parts) + ".")
-    if advice and (is_activity_question(topic, history) or re.search(r"\b(nen lam gi|tu van|khuyen|chu y)\b", question)):
-        reply += " " + advice
+    if missing:
+        labels = {"us_aqi": "US AQI", "pm2_5": "PM2.5", "pm10": "PM10"}
+        reply += " Chưa có đầy đủ dự báo " + " và ".join(labels[field] for field in missing) + " cho khoảng giờ này."
+    if is_activity_question(topic, history) or re.search(r"\b(nen lam gi|tu van|khuyen|chu y)\b", question):
+        if advice:
+            reply += " " + advice
+        elif "us_aqi" in missing:
+            reply += " Chưa có dự báo US AQI đầy đủ nên chưa đủ dữ liệu để khuyên hoạt động ngoài trời."
     return reply
 
 
@@ -759,7 +766,8 @@ def _reading_followup_question(message, history):
         if not period and not now_requested:
             period = ('hôm nay' if re.search(r'\bhom nay\b', question)
                       else future_period(previous))
-        clock = None if now_requested else explicit_clock(message) or explicit_clock(previous)
+        clock = None if now_requested else (explicit_clock(message) or
+                                            (None if has_day_period(message) else explicit_clock(previous)))
         resolved = label + (' tại ' + place['Ten'] if place else '')
         if period:
             resolved += ' ' + period
@@ -777,7 +785,10 @@ def _dialogue_question(message, history):
     reading = _reading_followup_question(message, history)
     if reading is not None:
         return reading
-    place=location_followup(message)
+    new_clock=explicit_clock(message)
+    place_text=strip_time_references(without_clock(message) if new_clock else message)
+    place_text=re.sub(r'\b(?:luc|vao|khoang)\b',' ',place_text)
+    place=location_followup(place_text)
     if place is not None:
         for index in range(len(history)-1,-1,-1):
             if history[index].get('role')!='user' or social_intent(history[index]['content']):
@@ -786,8 +797,19 @@ def _dialogue_question(message, history):
             if ((topic_kinds(previous) or is_activity_question(previous))
                     and (_requested_fields(previous,history[:index])!=() or future_period(previous))):
                 clock=explicit_clock(previous)
-                resolved=without_locations(without_clock(previous) if clock else previous)+' tại '+place['Ten']
-                if clock:
+                text=without_locations(without_clock(previous) if clock else previous)
+                time_text=without_locations(message)
+                now_requested=current_time_reply(time_text)
+                period=future_period(message)
+                has_time=bool(period or now_requested or new_clock)
+                if has_time and (not new_clock or period
+                                 or re.search(r'\bhom nay\b',_plain_question(message))):
+                    text=strip_time_references(text)
+                resolved=text+' tại '+place['Ten']
+                if has_time:
+                    resolved+=' '+time_text
+                part_of_day=has_day_period(message)
+                if clock and not new_clock and not now_requested and not part_of_day:
                     resolved+=' lúc '+clock_label(clock)
                 return resolved
             break
@@ -822,7 +844,7 @@ def _dialogue_question(message, history):
                             and not re.search(r'\bhom nay\b',question))
             if not clock_only:
                 text=strip_time_references(text)
-            if old_clock and not new_clock and not now_requested:
+            if old_clock and not new_clock and not now_requested and not has_day_period(message):
                 text+=' lúc '+clock_label(old_clock)
             timeframe = message if time_followup else ("Hôm nay" if "hom nay" in question else "Bây giờ")
             return text + " " + timeframe
@@ -922,7 +944,7 @@ def _grounded_reply(message, history, snapshot):
             return 'Bạn muốn xem chất lượng không khí ở địa điểm nào trước?'
         try:
             data=get_air_data(requested)
-            current=data.get('current',{})
+            current=current_air(data)
             value=_reading(current.get('us_aqi'))
         except AirDataUnavailable:
             value=None

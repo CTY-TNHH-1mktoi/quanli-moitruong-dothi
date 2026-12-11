@@ -14,6 +14,8 @@ from chat_knowledge import normalized
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 VN_TIME = timezone(timedelta(hours=7))
 CACHE_SECONDS = 600
+CURRENT_MAX_AGE_SECONDS = 3600
+FORECAST_DAYS = 5
 # Open-Meteo SDK Unit.swift: US AQI is an index, PM values are concentrations.
 AIR_UNITS = {"us_aqi": ("USAQI",), "pm2_5": ("μg/m³", "µg/m³"), "pm10": ("μg/m³", "µg/m³")}
 _cache = {}
@@ -26,6 +28,30 @@ class AirDataUnavailable(Exception):
 
 def local_now():
     return datetime.now(VN_TIME)
+
+
+def source_moment(value):
+    """Parse a source clock without rounding sub-microsecond values or dates."""
+    if not isinstance(value, str) or not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?", value):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+        return moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)
+    except (ValueError, OverflowError):
+        return None
+
+
+def current_air(data, now=None):
+    """Use the source clock, rather than fetch time, to accept current readings."""
+    current = data.get("current") if isinstance(data, dict) else None
+    if not isinstance(current, dict):
+        return {}
+    moment = source_moment(current.get("time"))
+    if moment is None:
+        return {}
+    age = ((now or local_now()).astimezone(VN_TIME) - moment).total_seconds()
+    return current if 0 <= age < CURRENT_MAX_AGE_SECONDS else {}
 
 
 def number(value):
@@ -46,7 +72,7 @@ def get_air_data(location):
     try:
         response = requests.get(AIR_URL, params={
             "latitude": location["ViDo"], "longitude": location["KinhDo"],
-            "timezone": "Asia/Ho_Chi_Minh", "forecast_days": 5,
+            "timezone": "Asia/Ho_Chi_Minh", "forecast_days": FORECAST_DAYS,
             "current": "us_aqi,pm2_5,pm10",
             "hourly": "us_aqi,pm2_5,pm10",
         }, timeout=10)
@@ -82,6 +108,13 @@ def get_air_data(location):
     return result
 
 
+def _supported_window(start, end, now):
+    # forecast_days includes today, starting at Vietnam midnight.
+    first_hour = now.replace(minute=0, second=0, microsecond=0)
+    limit = first_hour.replace(hour=0) + timedelta(days=FORECAST_DAYS)
+    return (start, end) if first_hour <= start < end <= limit else None
+
+
 def forecast_window(message, now=None):
     """Resolve a requested relative date/period in Vietnam local time."""
     now = (now or local_now()).astimezone(VN_TIME)
@@ -102,7 +135,15 @@ def forecast_window(message, now=None):
             return None  # An unspecified week/month is not one forecast day.
     relative = re.search(r"\b(mot|hai|ba|\d+) (gio|phut|ngay) nua\b", question)
     if relative:
-        count = int(relative[1]) if relative[1].isdigit() else {"mot": 1, "hai": 2, "ba": 3}[relative[1]]
+        amount = relative[1]
+        if amount.isdigit():
+            # Bound the significant digits before Python's integer conversion.
+            amount = amount.lstrip("0") or "0"
+            if len(amount) > 4:
+                return None
+            count = int(amount)
+        else:
+            count = {"mot": 1, "hai": 2, "ba": 3}[amount]
         if count > 1000:
             return None
         if relative[2] == "ngay":
@@ -110,7 +151,7 @@ def forecast_window(message, now=None):
         else:
             target = now + timedelta(**({"hours": count} if relative[2] == "gio" else {"minutes": count}))
             start = target.replace(minute=0, second=0, microsecond=0)
-            return start, start + timedelta(hours=1)
+            return _supported_window(start, start + timedelta(hours=1), now)
     start = datetime.combine(date, day_time.min, VN_TIME)
     end = start + timedelta(days=1)
     from chat_time_context import explicit_clock,invalid_clock
@@ -121,7 +162,7 @@ def forecast_window(message, now=None):
         # The provider supplies hourly values, not minute-resolution forecasts.
         start=start.replace(hour=clock[0])
         end=start+timedelta(hours=1)
-        return (start,end) if end>now else None
+        return _supported_window(start, end, now)
     periods = {"sang": (5, 12), "trua": (11, 14), "chieu": (12, 18), "toi": (18, 24), "dem": (20, 24)}
     day_phrase = r"(?:ngay kia|(?:ngay )?mai|(?:hom )?nay)"
     part = re.search(r"\b(sang|trua|chieu|toi|dem) " + day_phrase + r"\b", question)
@@ -133,7 +174,7 @@ def forecast_window(message, now=None):
         end = datetime.combine(date, day_time.min, VN_TIME) + timedelta(hours=last)
     if date == now.date():
         start = max(start, now.replace(minute=0, second=0, microsecond=0))
-    return start, end
+    return _supported_window(start, end, now)
 
 
 def hourly_indices(times, window):
@@ -149,13 +190,8 @@ def hourly_indices(times, window):
                 for i in range(int((end - start).total_seconds() // 3600))}
     selected = {}
     for index, stamp in enumerate(times):
-        # fromisoformat also accepts a date alone; it is not an hourly reading.
-        if not isinstance(stamp, str) or not re.match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", stamp):
-            continue
-        try:
-            moment = datetime.fromisoformat(stamp)
-            moment = moment.replace(tzinfo=VN_TIME) if moment.tzinfo is None else moment.astimezone(VN_TIME)
-        except (TypeError, ValueError):
+        moment = source_moment(stamp)
+        if moment is None:
             continue
         if start <= moment < end:
             if moment not in expected or moment in selected:

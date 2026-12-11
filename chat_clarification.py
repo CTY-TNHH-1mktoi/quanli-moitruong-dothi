@@ -4,7 +4,7 @@ import re
 
 from chat_knowledge import normalized
 from chat_time_context import explicit_clock, without_clock, clock_label
-from chat_scope import (expand_shorthand, future_period, is_environment_question,
+from chat_scope import (expand_shorthand, future_period, has_day_period, is_environment_question,
                         is_followup_question, is_time_followup, social_intent,
                         strip_time_references, uncertain_reply)
 
@@ -51,7 +51,8 @@ def _request(message, history):
         break
     period = future_period(message)
     now_requested = bool(re.search(r'\b(bay gio|hien tai|luc nay)\b', normalized(message)))
-    clock = None if now_requested else explicit_clock(message) or explicit_clock(context)
+    clock = None if now_requested else (explicit_clock(message) or
+                                        (None if has_day_period(message) else explicit_clock(context)))
     if period is None and explicit_clock(message) and not now_requested:
         period = future_period(context)
     if period is None:

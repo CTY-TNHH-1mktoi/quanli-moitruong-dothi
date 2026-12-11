@@ -23,7 +23,7 @@ class ReadingFollowupTests(unittest.TestCase):
 
     def setUp(self):
         start = self.now.replace(hour=0, minute=0)
-        self.data = {'LayLuc': self.now.isoformat(), 'current': {'us_aqi': 77}, 'hourly': {
+        self.data = {'LayLuc': self.now.isoformat(), 'current': {'time': self.now.isoformat(), 'us_aqi': 77}, 'hourly': {
             'time': [(start + timedelta(hours=i)).isoformat() for i in range(120)],
             'temperature_2m': [20 + i//24*3 + i%24/10 for i in range(120)],
             'relative_humidity_2m': [40 + i//24*10 + i%24 for i in range(120)],
