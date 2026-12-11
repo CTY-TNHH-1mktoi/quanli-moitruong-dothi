@@ -50,9 +50,9 @@ class AnswerRelevanceTests(unittest.TestCase):
         self.assertEqual(chatbot.generate_reply("Thời tiết hiện tại thế nào?", [],
                                               self.snapshot(NhietDo=None, DoAm=None))["reply"],
                          "Mình chưa có số liệu thời tiết ở Hà Nội.")
-        # An unreported field is not treated as zero or appended to a broad summary.
+        # A weather summary names missing humidity without inventing its value.
         reply = chatbot.generate_reply("Thời tiết hiện tại thế nào?", [], self.snapshot(DoAm=None))["reply"]
-        self.assertEqual(reply, "Ở Hà Nội hiện 24.8 °C.")
+        self.assertEqual(reply, "Ở Hà Nội hiện 24.8 °C. Chưa có số đo độ ẩm ở địa điểm này.")
 
     def test_numeric_validity_zero_and_negative_temperature_are_preserved(self):
         reply = chatbot.generate_reply("Thời tiết hiện tại thế nào?", [], self.snapshot(NhietDo=-5, DoAm=0))["reply"]
