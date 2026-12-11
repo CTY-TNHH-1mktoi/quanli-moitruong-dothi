@@ -4,6 +4,7 @@ Luồng chat đọc dự báo bằng `chat_air_data.py` và `chat_weather_data.p
 
 - Câu hỏi dự báo không khí/thời tiết đi thẳng tới nguồn dự báo, không đọc số hiện tại từ SQL, chuẩn bị schema hay gọi thêm nguồn không khí hiện tại để dựng snapshot. Khi người dùng chuyển về “bây giờ”, chat lại chọn luồng dữ liệu hiện tại.
 - Khoảng giờ dùng múi giờ Việt Nam. “Sáng ngày kia” và “ngày kia vào buổi sáng” cùng chọn 05:00 đến trước 12:00; giờ cụ thể ưu tiên hơn tên buổi. Câu nối tiếp giữ địa điểm từ câu hỏi của người dùng, không lấy số trong câu trả lời cũ làm dữ liệu nguồn.
+- `FORECAST_DAYS = 5` được dùng chung cho yêu cầu không khí, thời tiết và giới hạn cửa sổ chat: phần còn lại của hôm nay cùng bốn ngày kế tiếp theo giờ Việt Nam, không phải 120 giờ tính từ lúc hỏi. Ngày ngoài khoảng hoặc buổi hôm nay đã qua được hỏi lại trước khi gọi nguồn; giờ cuối của ngày thứ năm vẫn dùng được nếu nguồn có đủ dữ liệu.
 - Mỗi giờ trong khoảng hỏi phải có đúng một mẫu ở đầu giờ. Thiếu giờ, trùng giờ hoặc lệch phút/giây/phần giây thì không tóm tắt khoảng đó thành dự báo đầy đủ. Timestamp có offset được đối chiếu theo cùng thời điểm; mẫu đảo thứ tự được sắp lại, không đổi giá trị.
 - Nguồn không khí phải có đơn vị `USAQI` cho `us_aqi` và `μg/m³` (hoặc ký tự tương đương `µg/m³`) cho PM2.5/PM10 ở cả `current_units` và `hourly_units`. Đây là các nhãn trong [SDK Open-Meteo](https://github.com/open-meteo/sdk/blob/main/swift/Sources/OpenMeteoSdk/Unit.swift), được đối chiếu ngày 05/12/2026. Xem thêm [cấu trúc JSON của nguồn](https://open-meteo.com/en/docs/air-quality-api). Payload thiếu/sai đơn vị hoặc mảng không khớp không được lưu vào cache chat.
 - Số 0 hợp lệ được giữ nguyên. PM thiếu vẫn là `null`, không dùng PM suy ra AQI. Nhiệt độ có thể âm; độ ẩm tương đối chỉ hợp lệ từ 0 đến 100%. Độ ẩm ngoài khoảng được báo thiếu và bỏ khỏi chứng cứ gửi mô hình; snapshot nguồn không bị sửa.
@@ -13,11 +14,14 @@ Luồng chat đọc dự báo bằng `chat_air_data.py` và `chat_weather_data.p
 - Số giờ/phút/ngày tương đối quá lớn được hỏi lại về thời điểm trong phạm vi hỗ trợ, thay vì trả lỗi chuyển số ở JSON hoặc SSE. Số 0 đứng trước không đổi giá trị của khoảng thời gian. Chuỗi số vượt giới hạn chuyển đổi được xử lý trước khi gọi nguồn.
 - Giờ có tên buổi được đổi sang giờ 24 giờ: “7 giờ tối” chọn mẫu 19:00, “12 giờ đêm” chọn 00:00, “12 giờ trưa” chọn 12:00. Phút vẫn được giữ trong ngữ cảnh, còn dữ liệu nguồn được chọn theo giờ. Đại từ “tôi” sau giờ không được hiểu thành “tối”; dạng không dấu `7 gio toi` được hiểu là 19:00.
 - Câu đổi cả nơi và thời điểm như “Còn Đà Nẵng sáng mai?” giữ chủ đề trước, thay địa điểm và ngày. Buổi mới bỏ giờ cũ; đổi riêng ngày vẫn giữ giờ đã chốt. “Cuối tuần tới” chỉ đổi ngày, không phải buổi tối. “Bây giờ” bỏ ngày/giờ dự báo cũ. Câu có chủ đề mới không dùng cơ chế kế thừa này.
+- Quy tắc bỏ giờ cũ cũng áp dụng khi giữ nguyên địa điểm, đổi chỉ số hoặc đang chọn lại chủ đề. Sau “AQI Đà Nẵng ngày mai lúc 19h”, câu “Còn sáng mai?” dùng cả khoảng sáng; “Còn độ ẩm sáng mai?” đổi sang độ ẩm buổi sáng. Nếu trước đó hỏi cả thời tiết và AQI, câu hỏi làm rõ chủ đề cũng bỏ 19h. “Còn ngày kia?” vẫn giữ 19h; “Còn sáng mai lúc 9h?” ưu tiên giờ 9h vừa nêu.
 - Timestamp nguồn ở biên năm gây tràn khi đổi múi giờ, hoặc có phần giây dài hơn sáu chữ số, không được dùng làm mẫu dự báo. Không cắt phần giây thành đầu giờ để lấp chỗ thiếu. Mẫu không đọc được ở ngoài khoảng hỏi không làm hỏng những giờ hợp lệ đã đủ trong khoảng đó.
 
 ## Dữ liệu hiện tại thiếu từng chỉ số
 
 Cache phải có giờ cập nhật hợp lệ để được coi là mới. Thiếu giờ, chỉ có ngày, sai định dạng, ở tương lai hoặc đã đủ 600 giây đều được đánh dấu cũ. Timestamp không có offset được hiểu theo múi giờ Việt Nam; có offset thì giữ đúng thời điểm đó. Đây là kiểm tra tuổi snapshot, không xác nhận độ mới của thời gian đo trong nguồn.
+
+Giờ snapshot và giờ nguồn dùng chung bộ đọc: ngày dạng `YYYY-MM-DD`, phân cách `T` hoặc dấu cách, có giờ/phút; giây và tối đa sáu chữ số phần giây là tùy chọn. Offset dạng `Z` hoặc `±HH:MM` phải có giờ dưới 24, phút dưới 60. Ngày theo tuần, phân cách lạ, phần giây dài hơn hoặc offset như `+06:60` bị bỏ qua thay vì tự chuẩn hóa. Chuỗi hợp lệ vẫn giữ nguyên trong chứng cứ; không sửa timestamp hay số liệu gốc. Cache sai giờ mang nhãn cũ, chỉ thử lấy lại không khí khi câu hỏi cần nguồn đó.
 
 Khi thiếu đúng chỉ số không khí người dùng đang hỏi, chat thử lấy lại nguồn dù AQI khác còn mới. Nguồn có PM hợp lệ nhưng thiếu AQI vẫn dùng được phần PM; giá trị không hợp lệ được giữ là thiếu, không lấy số AQI/PM của lần cũ điền vào phần vừa lấy. Làm mới không khí không biến nhiệt độ/độ ẩm cũ thành hiện tại. Nếu nguồn lỗi hoặc toàn bộ chỉ số không khí đều thiếu, snapshot cũ vẫn mang trạng thái cũ.
 
@@ -50,6 +54,9 @@ Khi hỏi thời tiết hiện tại tại địa điểm đang chọn, nếu ch
 | `test_chat_place_time_followup.py` | Đổi nơi kèm ngày/buổi/giờ, giữ giờ khi chỉ đổi ngày, bỏ giờ cũ khi đổi buổi và không kế thừa chủ đề mới |
 | `test_chat_timestamp_limits.py` | Timestamp tràn ngày khi đổi offset, phần giây quá dài, payload không bị sửa và JSON/SSE báo thiếu dự báo |
 | `test_chat_current_air_time.py` | Giờ nguồn hiện tại thiếu/sai/cũ/tương lai, biên một giờ, UTC tương đương, kiểm tra lại tuổi và giữ dự báo độc lập |
+| `test_chat_period_replacement.py` | Đổi buổi bỏ giờ cũ khi nối tiếp, đổi chỉ số và chọn chủ đề; đổi riêng ngày giữ giờ, giờ mới ưu tiên và JSON/SSE |
+| `test_chat_clock_validation.py` | Cache sai định dạng, offset sai thành phần, giờ Việt Nam/UTC tương đương, chứng cứ nguồn và JSON/SSE không gọi số cũ là hiện tại |
+| `test_chat_forecast_horizon.py` | Biên hôm nay cộng bốn ngày, giờ cuối còn hỗ trợ, buổi đã qua và JSON/SSE hỏi lại trước khi gọi nguồn |
 
 Chạy từng file bằng `python -m unittest discover -s tests -p <tên-file>`, rồi chạy các bài hồi quy dữ liệu không khí, thời tiết, ngữ cảnh và giờ nguồn liên quan. Ví dụ:
 
