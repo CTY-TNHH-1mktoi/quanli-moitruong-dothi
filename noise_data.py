@@ -141,15 +141,12 @@ class NoiseData:
                     mtime = self.path.stat().st_mtime
                 except (requests.RequestException, zipfile.BadZipFile, ValueError, OSError):
                     logging.getLogger(__name__).exception("Không cập nhật được NoiseCapture; giữ dữ liệu hiện có")
-            if not self.path.is_file():
-                return None
-            if self.cells is None or mtime != self.loaded_mtime:
+            if self.path.is_file() and (self.cells is None or mtime != self.loaded_mtime):
                 try:
                     with zipfile.ZipFile(self.path) as archive:
                         self.cells = read_cells(archive)
                     self.loaded_mtime = mtime
                 except (zipfile.BadZipFile, ValueError, OSError):
                     logging.getLogger(__name__).exception("Không đọc được NoiseCapture")
-                    return None
             cells = self.cells
-        return aggregate_noise(cells, location, radius)
+        return aggregate_noise(cells, location, radius) if cells is not None else None
