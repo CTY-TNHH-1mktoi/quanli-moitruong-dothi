@@ -359,6 +359,21 @@ def valid_monitoring_snapshot(snapshot, identifier):
             or snapshot["DiaDiem"].get("MaDiaDiem") != identifier
             or not isinstance(snapshot.get("DuLieu"), dict)):
         return False
+    for field in ("PM25", "PM10", "CO", "NO2", "SO2", "O3", "US_AQI", "NhietDo", "DoAm", "TiengOn"):
+        value = snapshot["DuLieu"].get(field)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        try:
+            if not math.isfinite(value):
+                return False
+        except OverflowError:
+            return False
+        if field not in {"NhietDo", "TiengOn"} and value < 0:
+            return False
+        if field == "DoAm" and value > 100:
+            return False
     try:
         # The decoder accepts NaN/Infinity and overflowed JSON numbers.
         json.dumps(snapshot, allow_nan=False)

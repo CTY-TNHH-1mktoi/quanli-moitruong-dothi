@@ -182,6 +182,43 @@ class MonitoringSnapshotTests(unittest.TestCase):
         self.assertNotIn("private", response.get_data(as_text=True))
         self.update.assert_not_called()
 
+    def test_invalid_reading_types_and_ranges_are_not_reused_from_sql_or_memory(self):
+        fields = ('PM25', 'PM10', 'CO', 'NO2', 'SO2', 'O3', 'US_AQI', 'NhietDo', 'DoAm', 'TiengOn')
+        invalid = [(field, value) for field in fields for value in ('12', True, False, [], {}, 10**400)]
+        invalid += [(field, -1) for field in fields if field not in ('NhietDo', 'TiengOn')]
+        invalid += [('DoAm', 100.01)]
+        for memory in (False, True):
+            for field, value in invalid:
+                with self.subTest(memory=memory, field=field, value=value):
+                    bad = {**self.saved, 'DuLieu': {**self.saved['DuLieu'], field: value}}
+                    self.cache.clear()
+                    self.query.reset_mock()
+                    self.update.reset_mock()
+                    if memory:
+                        self.cache['tphcm'] = {'time': self.epoch, 'result': bad}
+                        self.set_row(json.dumps(self.saved))
+                        self.assertEqual(self.refresh().get_json(), self.saved)
+                        self.query.assert_called_once()
+                        self.update.assert_not_called()
+                    else:
+                        self.set_row(json.dumps(bad))
+                        self.assert_refreshes()
+
+    def test_null_zero_and_valid_signed_readings_keep_values_and_source_clocks(self):
+        for memory in (False, True):
+            for humidity in (None, 0, 100):
+                with self.subTest(memory=memory, humidity=humidity):
+                    saved = {**self.saved, 'DuLieu': {**self.saved['DuLieu'], 'PM25': 0,
+                             'PM10': None, 'US_AQI': 0, 'DoAm': humidity, 'NhietDo': -3.5, 'TiengOn': -1}}
+                    self.cache.clear()
+                    self.query.reset_mock()
+                    self.set_row(json.dumps(saved))
+                    if memory:
+                        self.cache['tphcm'] = {'time': self.epoch, 'result': saved}
+                    self.assertEqual(self.refresh().get_json(), saved)
+                    self.assertEqual(self.query.call_count, 0 if memory else 1)
+                    self.update.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
