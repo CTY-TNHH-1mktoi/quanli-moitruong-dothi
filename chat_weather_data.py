@@ -27,7 +27,7 @@ def get_weather_data(location):
     try:
         response = requests.get(WEATHER_URL, params={
             'latitude': location['ViDo'], 'longitude': location['KinhDo'],
-            'timezone': 'Asia/Ho_Chi_Minh', 'forecast_days': 5,
+            'timezone': 'Asia/Ho_Chi_Minh', 'forecast_days': air.FORECAST_DAYS,
             'temperature_unit': 'celsius', 'hourly': ','.join(VARIABLES.values()),
         }, timeout=10)
         response.raise_for_status()

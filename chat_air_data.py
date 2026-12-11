@@ -15,6 +15,7 @@ AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 VN_TIME = timezone(timedelta(hours=7))
 CACHE_SECONDS = 600
 CURRENT_MAX_AGE_SECONDS = 3600
+FORECAST_DAYS = 5
 # Open-Meteo SDK Unit.swift: US AQI is an index, PM values are concentrations.
 AIR_UNITS = {"us_aqi": ("USAQI",), "pm2_5": ("μg/m³", "µg/m³"), "pm10": ("μg/m³", "µg/m³")}
 _cache = {}
@@ -71,7 +72,7 @@ def get_air_data(location):
     try:
         response = requests.get(AIR_URL, params={
             "latitude": location["ViDo"], "longitude": location["KinhDo"],
-            "timezone": "Asia/Ho_Chi_Minh", "forecast_days": 5,
+            "timezone": "Asia/Ho_Chi_Minh", "forecast_days": FORECAST_DAYS,
             "current": "us_aqi,pm2_5,pm10",
             "hourly": "us_aqi,pm2_5,pm10",
         }, timeout=10)
@@ -105,6 +106,13 @@ def get_air_data(location):
                 _cache.pop(previous)
         _cache[key] = (time.monotonic(), result)
     return result
+
+
+def _supported_window(start, end, now):
+    # forecast_days includes today, starting at Vietnam midnight.
+    first_hour = now.replace(minute=0, second=0, microsecond=0)
+    limit = first_hour.replace(hour=0) + timedelta(days=FORECAST_DAYS)
+    return (start, end) if first_hour <= start < end <= limit else None
 
 
 def forecast_window(message, now=None):
@@ -143,7 +151,7 @@ def forecast_window(message, now=None):
         else:
             target = now + timedelta(**({"hours": count} if relative[2] == "gio" else {"minutes": count}))
             start = target.replace(minute=0, second=0, microsecond=0)
-            return start, start + timedelta(hours=1)
+            return _supported_window(start, start + timedelta(hours=1), now)
     start = datetime.combine(date, day_time.min, VN_TIME)
     end = start + timedelta(days=1)
     from chat_time_context import explicit_clock,invalid_clock
@@ -154,7 +162,7 @@ def forecast_window(message, now=None):
         # The provider supplies hourly values, not minute-resolution forecasts.
         start=start.replace(hour=clock[0])
         end=start+timedelta(hours=1)
-        return (start,end) if end>now else None
+        return _supported_window(start, end, now)
     periods = {"sang": (5, 12), "trua": (11, 14), "chieu": (12, 18), "toi": (18, 24), "dem": (20, 24)}
     day_phrase = r"(?:ngay kia|(?:ngay )?mai|(?:hom )?nay)"
     part = re.search(r"\b(sang|trua|chieu|toi|dem) " + day_phrase + r"\b", question)
@@ -166,7 +174,7 @@ def forecast_window(message, now=None):
         end = datetime.combine(date, day_time.min, VN_TIME) + timedelta(hours=last)
     if date == now.date():
         start = max(start, now.replace(minute=0, second=0, microsecond=0))
-    return start, end
+    return _supported_window(start, end, now)
 
 
 def hourly_indices(times, window):
