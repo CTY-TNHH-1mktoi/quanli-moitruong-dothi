@@ -9,6 +9,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | Script | Server và nguồn | Phần ghi dữ liệu |
 |---|---|---|
 | `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
+| `check_sidebar.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 390/320 px và đổi qua 1280 px | Ảnh/JSON kết quả; chỉ GET, không SQL/model |
 | `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_dashboard_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
@@ -42,6 +43,8 @@ Khi chỉ cần kiểm tra điều hướng, bàn phím, giữ địa điểm, i
 Không khởi động `app.py` hoặc `run_project.cmd` trước bài này. Script dùng server tĩnh riêng, không cần SQL Server hoặc trọng số. Lỗi tải nền bản đồ là trạng thái dự kiến do chặn mạng; bài này không xác nhận tile hoặc nguồn AQI thật hoạt động.
 
 Bài shortcuts chờ đủ phản hồi số liệu, lịch sử và cảnh báo của đúng địa điểm trước khi kiểm tra trạng thái sẵn sàng. Lần mở đầu giữ phản hồi lịch sử chưa trả về để kiểm tra dashboard vẫn báo đang tải và khóa nút cập nhật; sau khi trả dữ liệu, dashboard phải mở khóa. Thao tác đổi địa điểm và tải lại cũng chờ đúng các phản hồi này; không dùng mốc 5 giây sau khi trang vừa mở để đo tốc độ tải.
+
+Với menu di động, chạy `python -B tests/browser/check_sidebar.py`. Bài kiểm tra vòng Tab, nền không nhận tương tác, ba cách đóng, giữ địa điểm, Quay lại/Tiến, đổi hash và focus khi đổi kích thước. Hai lượt bắt đầu ở 390/320 px rồi đổi sang 1280 px và quay lại; xem [thao tác và các trường kết quả](dieu-huong-menu.md).
 
 Với ô tìm kiếm đầu trang, chạy `python -B tests/browser/check_header_search.py`. Bài kiểm tra chọn chức năng/địa điểm bằng bàn phím và chuột, chuyển focus đến nội dung, mở cảnh báo, Escape, không có kết quả và giữ địa điểm sau tải lại ở 1280/390/320 px.
 
@@ -82,6 +85,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Bài | Tệp kết quả chính |
 |---|---|
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
+| Menu di động | `sidebar-check.json`, `sidebar-390.png`, `sidebar-320.png` |
 | Tìm kiếm đầu trang | `header-search-check.json` |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Cấu trúc phản hồi dashboard | `dashboard-payloads-check.json` |
