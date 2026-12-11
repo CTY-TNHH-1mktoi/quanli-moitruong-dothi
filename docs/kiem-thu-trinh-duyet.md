@@ -17,6 +17,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
 | `check_report_focus.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON và CSV tải xuống; POST chỉ đến API mock, không lưu SQL/model |
 | `check_report_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả và CSV tải xuống; chỉ GET, không SQL/model |
+| `check_report_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; chạy ở ba múi giờ | JSON kết quả, đọc CSV tải xuống tạm; chỉ GET, không SQL/model |
 | `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
 | `check_map.py` | Dùng `TEST_BASE_URL`, danh mục và nền bản đồ thật; chỉ chặn một số API nghiệp vụ | Danh mục/bản đồ vẫn có thể chuẩn bị schema hoặc lưu cache SQL |
 | `check_air_map.py` | Dùng `TEST_BASE_URL`, nền bản đồ và API AQI thật ở phần đầu; phần lỗi/đến muộn dùng mock | API bản đồ vẫn có thể lưu mẫu vào SQL |
@@ -70,6 +71,8 @@ Chạy `python -B tests/browser/check_report_focus.py` để kiểm tra mở/t�
 
 Chạy `python -B tests/browser/check_report_payloads.py` để kiểm tra phản hồi thiếu trường, sai kiểu danh sách, JSON hỏng và sai địa điểm. Giao diện báo lỗi trước khi thay nội dung/bản xuất, giữ danh sách cùng vị trí phân trang và mở khóa các nút. Bài kiểm tra cả lần tải đầu lỗi rồi mở được bản khác; không xác nhận tính hợp lệ của bản lưu trong SQL thật.
 
+Với giờ báo cáo và CSV, chạy `python -B tests/browser/check_report_times.py`. Bài dùng ba múi giờ UTC, Los Angeles và Việt Nam để kiểm tra kỳ/giờ tạo, nhóm ngày, dấu `—` khi giờ tạo sai và timestamp CSV giữ nguyên. Không chạy ma trận 1280/390/320 px; xem [cách đọc giờ và kết quả kiểm tra](lich-su-bao-cao.md#đọc-giờ-báo-cáo-và-đối-chiếu-csv).
+
 Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
 
 ## Đọc và ghi kết quả
@@ -87,6 +90,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
 | Focus khi mở/tạo báo cáo | `report-focus-check.json`, `report-focus-<width>.png` |
 | Cấu trúc phản hồi báo cáo | `report-payloads-check.json` |
+| Giờ báo cáo và timestamp CSV | `report-times-check.json`; mảng ba múi giờ, không có ảnh |
 | Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
 | Bản đồ, AQI, địa điểm | `map-*.png`, `air-map-*.png`, `locations-*.png` và kết luận trên stdout |
 | Góp ý | `feedback/result.json`, ảnh desktop/mobile trong cùng thư mục |

@@ -48,6 +48,44 @@ Ví dụ fixture có hai bản ghi PM2.5 là `-50` và `50`: tổng vẫn là 2,
 
 Quy tắc này không sửa hàng SQL nguồn, giờ hoặc cảnh báo đã lưu, cũng không tính lại báo cáo cũ khi mở. Đọc `GhiChu` và nội dung của đúng bản đang xem; số bản ghi tổng không cho biết từng chỉ số có đủ dữ liệu để tính thống kê hay chưa.
 
+## Đọc giờ báo cáo và đối chiếu CSV
+
+Giờ trong nội dung và lịch sử báo cáo luôn hiển thị theo Việt Nam (`Asia/Ho_Chi_Minh`), kể cả khi máy hoặc trình duyệt ở múi giờ khác. Các trường thời gian có ý nghĩa riêng:
+
+| Trường trong báo cáo | Ý nghĩa |
+|---|---|
+| `TuNgay`, `DenNgay` | Hai mốc của kỳ được chọn để lập báo cáo |
+| `ThoiGianTao` | Lúc tạo bản báo cáo đã lưu, không phải lần đo gần nhất |
+| `TongQuan.ThoiGianDau`, `TongQuan.ThoiGianCuoi` | Khoảng bản ghi thực tế có trong kỳ; có thể ngắn hơn kỳ đã chọn |
+| `XuHuong[].ThoiGian` | Nhóm theo giờ với kỳ 24 giờ, theo ngày với kỳ 7/30 ngày; không nội suy khoảng thiếu |
+| `DuLieu[].ThoiGian` | Timestamp của bản ghi được lưu trong nội dung báo cáo và xuất ra CSV |
+
+Chuỗi có `Z` hoặc offset được đổi sang giờ Việt Nam khi hiển thị. Timestamp SQL không có offset được hiểu là giờ Việt Nam; ngày chỉ có dạng `YYYY-MM-DD` giữ đúng ngày đó. Giá trị thiếu hoặc không đọc được thành dấu `—`, không lấy giờ mở trang điền vào.
+
+Ví dụ fixture `2026-12-05T17:00:00Z` hiển thị thành 00:00 ngày 06/12/2026; `2026-12-06T09:30:00` vẫn là 09:30 ngày 06/12/2026. Đây là ví dụ dữ liệu kiểm thử, không phải số đo hiện tại.
+
+CSV lấy chuỗi thời gian từ bản đang mở, không chuyển thành giờ hiển thị: `2026-12-06T02:00:00Z` vẫn nằm nguyên trong file dù giao diện hiển thị 09:00. Đối chiếu cả offset, mã báo cáo và địa điểm trước khi so sánh. Excel có thể tự diễn giải ô ngày giờ; mở file bằng trình soạn thảo văn bản để kiểm tra chuỗi thực sự được xuất. File dùng UTF-8 BOM.
+
+### Kiểm tra giờ bằng Edge
+
+Chạy từ thư mục gốc, bằng Python đã cài `requirements-dev.txt` và có Microsoft Edge:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_report_times.py
+```
+
+[Bài kiểm tra](../tests/browser/check_report_times.py) tự mở server tĩnh ở cổng trống, mock mọi API, chặn HTTPS ngoài và chỉ gửi GET đến API mock. Không cần Flask, SQL Server, nguồn môi trường hoặc model. Script tải CSV vào nơi tải xuống tạm của Playwright và kiểm tra nội dung; không mở Excel hay hộp thoại in.
+
+Mã thoát phải là 0. File `.runtime/test-results/report-times-check.json` là **mảng ba kết quả**, tương ứng `UTC`, `America/Los_Angeles`, `Asia/Ho_Chi_Minh`; mỗi kết quả có các mục sau bằng `true`:
+
+| Mục kết quả | Đã kiểm tra |
+|---|---|
+| `dates` | Kỳ và giờ tạo hiển thị đúng giờ Việt Nam, lịch sử có giờ tạo đúng, nhóm ngày không lệch ngày |
+| `source_csv_unchanged` | CSV giữ nguyên timestamp bản ghi có `Z` trong fixture |
+| `invalid_date_placeholder` | Giờ tạo sai định dạng hiển thị `—` |
+
+Bài này kiểm tra ba múi giờ, không chạy ba kích thước màn hình và không tự chụp ảnh. Nó không xác nhận mọi định dạng timestamp, dữ liệu SQL thật hoặc cách Excel nhập ngày giờ. Các mốc trong fixture không đánh giá độ mới của nguồn.
+
 ## Có báo cáo trong lịch sử nhưng không mở được
 
 Danh sách lịch sử đọc thông tin tóm tắt; thao tác **Mở** đọc JSON trong `dbo.BaoCaoMT.NoiDung`. Vì vậy danh sách có thể tải được dù nội dung của một bản bị hỏng.
