@@ -18,7 +18,7 @@ from chat_scope import (assistant_help_intent, is_activity_question,
                         is_activity_suggestion, is_environment_question, is_followup_question,
                         future_period, has_day_period, social_intent, expand_shorthand, current_time_reply,
                         brief_reply_request, uncertain_reply, is_time_followup, strip_time_references)
-from chat_air_data import AirDataUnavailable, current_air, forecast_air, forecast_window, get_air_data
+from chat_air_data import AirDataUnavailable, current_air, forecast_air, forecast_window, get_air_data, source_moment
 from chat_weather_data import WeatherDataUnavailable, forecast_weather, get_weather_data
 from chat_clarification import (clarification_reply, resolve_topic_choice,
                                 single_topic_question, topic_kinds)
@@ -310,14 +310,7 @@ def _requested_fields(message, history=()):
 
 
 def _source_timestamp(value):
-    if not isinstance(value, str) or not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})?", value):
-        return None
-    try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return value
+    return value if source_moment(value) is not None else None
 
 
 def _dashboard_context(snapshot, selected_fields=None):

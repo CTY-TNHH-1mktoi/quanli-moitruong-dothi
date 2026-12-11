@@ -37,7 +37,7 @@ from location_catalog import DEFAULT_LOCATION, LOCATIONS, LocationStore, get_loc
 from noise_data import NoiseData, aggregate_noise, read_cells
 from chatbot import ChatbotBusy, generate_reply, runtime_status, stream_reply, validate_chat, warm_up_chatbot
 from chatbot import needs_environment_data, needs_air_data, requested_air_fields, ACTIVE_RELEASE
-from chat_air_data import AirDataUnavailable, VN_TIME, current_air, get_air_data, number as air_number
+from chat_air_data import AirDataUnavailable, VN_TIME, current_air, get_air_data, number as air_number, source_moment
 from chat_feedback import (FeedbackStore, create_feedback_blueprint, is_helpful_message,
                            record_helpful_message, feedback_events)
 from chat_learning import ConversationLearner
@@ -473,14 +473,11 @@ def chat_snapshot(location, message, history):
             app.logger.warning("Chưa đọc được số liệu đã lưu cho hội thoại tại %s", identifier)
     snapshot = snapshot or {"DiaDiem": location, "DuLieu": {}}
     try:
-        stamp = snapshot.get("ThoiGian", "")
-        if not isinstance(stamp, str) or len(stamp) < 16:
+        moment = source_moment(snapshot.get("ThoiGian"))
+        if moment is None:
             raise ValueError("Missing snapshot clock")
-        moment = datetime.fromisoformat(stamp)
-        if moment.tzinfo is None:
-            moment = moment.replace(tzinfo=VN_TIME)
         age = time.time() - moment.timestamp()
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError, OSError):
         age = float("inf")
     if age < 0 or age >= API_REFRESH_SECONDS:
         snapshot = {**snapshot, "DuLieuCu": True}
