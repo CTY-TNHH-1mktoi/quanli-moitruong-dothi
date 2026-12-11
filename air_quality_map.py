@@ -25,7 +25,7 @@ class AirMapUnavailable(Exception):
 
 
 def finite_value(value):
-    if value is None or isinstance(value, bool):
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     try:
         value = float(value)
@@ -65,7 +65,10 @@ def normalize_samples(points, payload, captured):
         raise AirMapUnavailable("Nguồn bản đồ trả thiếu điểm dữ liệu.")
     samples = []
     for index, ((lat, lon), item) in enumerate(zip(points, items)):
-        if not isinstance(item, dict) or item.get("location_id", index) != index:
+        if not isinstance(item, dict):
+            raise AirMapUnavailable("Nguồn bản đồ trả vị trí dữ liệu không hợp lệ.")
+        location_id = item.get("location_id", index)
+        if type(location_id) is not int or location_id != index:
             raise AirMapUnavailable("Nguồn bản đồ trả vị trí dữ liệu không hợp lệ.")
         readings = item.get("current")
         if readings is None:

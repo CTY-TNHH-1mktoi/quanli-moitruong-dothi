@@ -54,6 +54,25 @@ class AirGridTests(unittest.TestCase):
         self.assertIsNone(sample['US_AQI'])
         self.assertEqual(sample['PM25'], 0)
 
+    def test_numeric_strings_and_booleans_are_missing_in_source_samples(self):
+        for field, saved_field in (('us_aqi', 'US_AQI'), ('pm2_5', 'PM25')):
+            for value in ('75', '0', '', True, False, [], {}):
+                with self.subTest(field=field, value=value):
+                    current = {'us_aqi': 0, 'pm2_5': 0, field: value}
+                    sample = normalize_samples([(21, 105)], {'current': current},
+                                               datetime(2026, 10, 7))[0]
+                    self.assertIsNone(sample[saved_field])
+                    self.assertEqual(sample['ChiTietNguon']['current'][field], value)
+
+    def test_source_location_ids_must_be_integers_in_the_requested_order(self):
+        for index, values in ((0, (False, 0.0, '0', None)), (1, (True, 1.0, '1', None))):
+            for value in values:
+                with self.subTest(index=index, value=value):
+                    payload = [{'location_id': 0}, {'location_id': 1}]
+                    payload[index]['location_id'] = value
+                    with self.assertRaises(AirMapUnavailable):
+                        normalize_samples([(21, 105), (22, 106)], payload, datetime(2026, 10, 7))
+
 
 class AirRepositoryTests(unittest.TestCase):
     def setUp(self):
@@ -91,7 +110,8 @@ class AirSourcePayloadTests(unittest.TestCase):
         self.repo.ready = True
 
     def test_source_without_any_usable_aqi_is_not_saved_as_a_successful_map(self):
-        for current in ({}, {"us_aqi": None, "pm2_5": 20}, {"us_aqi": -1}, {"us_aqi": True}):
+        for current in ({}, {"us_aqi": None, "pm2_5": 20}, {"us_aqi": -1}, {"us_aqi": True},
+                        {"us_aqi": "75"}, {"us_aqi": "0"}):
             with self.subTest(current=current):
                 self.conn.reset_mock()
                 response = MagicMock()
