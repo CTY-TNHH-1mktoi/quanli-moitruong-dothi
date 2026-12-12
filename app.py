@@ -35,6 +35,7 @@ from environment_reports import create_report_blueprint
 from air_quality_map import create_air_map_blueprint
 from location_catalog import DEFAULT_LOCATION, LOCATIONS, LocationStore, get_location
 from noise_data import NoiseData, aggregate_noise, read_cells
+from source_time import parse_source_time
 from chatbot import ChatbotBusy, generate_reply, runtime_status, stream_reply, validate_chat, warm_up_chatbot
 from chatbot import needs_environment_data, needs_air_data, requested_air_fields, ACTIVE_RELEASE
 from chat_air_data import AirDataUnavailable, VN_TIME, current_air, get_air_data, number as air_number, source_moment
@@ -57,6 +58,13 @@ DB_CONNECT_TIMEOUT = max(1, int(os.getenv("DB_CONNECT_TIMEOUT", "5")))
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 API_REFRESH_SECONDS = 600
+# NguonDL uses DECIMAL(6,2) for dust and DECIMAL(5,2) for temperature.
+# At these magnitudes, rounding to two places overflows the SQL column.
+SOURCE_DECIMAL_OVERFLOW = {
+    "pm2_5": Decimal("9999.995"),
+    "pm10": Decimal("9999.995"),
+    "temperature_2m": Decimal("999.995"),
+}
 
 last_api_time = 0
 last_result = None
@@ -194,10 +202,11 @@ def environment_current(response, fields):
             raise EnvironmentSourceError("Nguồn môi trường trả chỉ số không hợp lệ.")
         if field == "relative_humidity_2m" and value > 100:
             raise EnvironmentSourceError("Nguồn môi trường trả độ ẩm ngoài phạm vi 0–100%.")
+        limit = SOURCE_DECIMAL_OVERFLOW.get(field)
+        if limit is not None and Decimal(str(value)).copy_abs() >= limit:
+            raise EnvironmentSourceError("Nguồn môi trường trả chỉ số vượt phạm vi lưu trữ.")
     timestamp = current.get("time")
-    try:
-        datetime.fromisoformat(timestamp)
-    except (TypeError, ValueError):
+    if parse_source_time(timestamp) is None:
         timestamp = None
     # Keep valid offsets verbatim; a missing source time is never the refresh time.
     return {**current, "time": timestamp}
@@ -317,8 +326,15 @@ def capnhat():
         lock = environment_locks.setdefault(identifier, Lock())
     with lock:
         cached = environment_cache.get(identifier)
-        if cached and 0 <= time.time() - cached["time"] < API_REFRESH_SECONDS:
-            return jsonify(cached["result"])
+        try:
+            timestamp = cached["time"]
+            if (isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool)
+                    and math.isfinite(timestamp)
+                    and 0 <= time.time() - timestamp < API_REFRESH_SECONDS
+                    and valid_monitoring_snapshot(cached["result"], identifier)):
+                return jsonify(cached["result"])
+        except (KeyError, TypeError, OverflowError):
+            pass
         # Reuse a complete saved snapshot after a restart, only for this place.
         rows = query("""SELECT TOP 1 ChiTiet, ThoiGian FROM NguonDL
                         WHERE MaDiaDiem = ? AND ChiTiet IS NOT NULL
@@ -327,17 +343,42 @@ def capnhat():
             try:
                 timestamp = datetime.fromisoformat(rows[0].get("ThoiGian")).timestamp()
                 saved = json.loads(rows[0].get("ChiTiet"))
-                # The decoder accepts NaN/Infinity and overflowed JSON numbers.
-                json.dumps(saved, allow_nan=False)
             except (ValueError, TypeError, OverflowError, OSError, RecursionError):
                 saved = None
-            if (isinstance(saved, dict) and isinstance(saved.get("DiaDiem"), dict)
-                    and saved["DiaDiem"].get("MaDiaDiem") == identifier
-                    and isinstance(saved.get("DuLieu"), dict)
+            if (valid_monitoring_snapshot(saved, identifier)
                     and 0 <= time.time() - timestamp < API_REFRESH_SECONDS):
                 environment_cache[identifier] = {"time": timestamp, "result": saved}
                 return jsonify(saved)
         return update_environment(location)
+
+
+def valid_monitoring_snapshot(snapshot, identifier):
+    """A cached response must belong to this place and remain valid JSON."""
+    if (not isinstance(snapshot, dict) or not isinstance(snapshot.get("DiaDiem"), dict)
+            or snapshot["DiaDiem"].get("MaDiaDiem") != identifier
+            or not isinstance(snapshot.get("DuLieu"), dict)):
+        return False
+    for field in ("PM25", "PM10", "CO", "NO2", "SO2", "O3", "US_AQI", "NhietDo", "DoAm", "TiengOn"):
+        value = snapshot["DuLieu"].get(field)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        try:
+            if not math.isfinite(value):
+                return False
+        except OverflowError:
+            return False
+        if field not in {"NhietDo", "TiengOn"} and value < 0:
+            return False
+        if field == "DoAm" and value > 100:
+            return False
+    try:
+        # The decoder accepts NaN/Infinity and overflowed JSON numbers.
+        json.dumps(snapshot, allow_nan=False)
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        return False
+    return True
 
 
 def update_environment(location):

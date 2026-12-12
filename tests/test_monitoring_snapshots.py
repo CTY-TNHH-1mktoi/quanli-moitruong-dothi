@@ -139,6 +139,41 @@ class MonitoringSnapshotTests(unittest.TestCase):
         self.query.assert_not_called()
         self.update.assert_not_called()
 
+    def test_invalid_memory_cache_falls_back_to_the_saved_place_snapshot(self):
+        invalid = [None, [], "bad", 12, {}, {"time": self.epoch},
+                   {"time": self.epoch, "result": None},
+                   {"time": self.epoch, "result": {**self.saved, "DiaDiem": get_location("hanoi")}},
+                   {"time": self.epoch, "result": {**self.saved, "DuLieu": []}}]
+        invalid.extend({"time": stamp, "result": self.saved}
+                       for stamp in (None, [], {}, "bad", True, float("nan"), float("inf"), 10**400))
+        invalid.extend({"time": self.epoch, "result": {**self.saved, "DuLieu": {"PM25": value}}}
+                       for value in (float("nan"), float("inf"), -float("inf")))
+        for entry in invalid:
+            with self.subTest(entry=entry):
+                self.cache["tphcm"] = entry
+                self.query.reset_mock()
+                self.set_row(json.dumps(self.saved))
+                response = self.refresh()
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.get_json(), self.saved)
+                self.query.assert_called_once()
+                self.update.assert_not_called()
+                self.assertEqual(self.cache["tphcm"]["result"], self.saved)
+
+    def test_invalid_memory_without_a_saved_snapshot_refreshes_the_requested_place(self):
+        self.cache["tphcm"] = {"time": self.epoch, "result": {"DiaDiem": get_location("hanoi")}}
+        self.query.return_value = []
+        response = self.refresh()
+        self.assertEqual(response.get_json(), {"refreshed": "tphcm"})
+        self.update.assert_called_once_with(get_location("tphcm"))
+
+    def test_invalid_memory_does_not_hide_a_source_failure(self):
+        self.cache["tphcm"] = {"time": self.epoch, "result": []}
+        self.query.return_value = []
+        self.update.side_effect = lambda place: (backend.jsonify({"loi": "Nguồn chưa sẵn sàng"}), 502)
+        self.assertEqual(self.refresh().status_code, 502)
+        self.update.assert_called_once_with(get_location("tphcm"))
+
     def test_sql_failure_still_returns_503_without_refreshing(self):
         self.query.side_effect = pyodbc.Error("private connection details")
         with patch.object(backend.app.logger, "exception"):
@@ -146,6 +181,43 @@ class MonitoringSnapshotTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("private", response.get_data(as_text=True))
         self.update.assert_not_called()
+
+    def test_invalid_reading_types_and_ranges_are_not_reused_from_sql_or_memory(self):
+        fields = ('PM25', 'PM10', 'CO', 'NO2', 'SO2', 'O3', 'US_AQI', 'NhietDo', 'DoAm', 'TiengOn')
+        invalid = [(field, value) for field in fields for value in ('12', True, False, [], {}, 10**400)]
+        invalid += [(field, -1) for field in fields if field not in ('NhietDo', 'TiengOn')]
+        invalid += [('DoAm', 100.01)]
+        for memory in (False, True):
+            for field, value in invalid:
+                with self.subTest(memory=memory, field=field, value=value):
+                    bad = {**self.saved, 'DuLieu': {**self.saved['DuLieu'], field: value}}
+                    self.cache.clear()
+                    self.query.reset_mock()
+                    self.update.reset_mock()
+                    if memory:
+                        self.cache['tphcm'] = {'time': self.epoch, 'result': bad}
+                        self.set_row(json.dumps(self.saved))
+                        self.assertEqual(self.refresh().get_json(), self.saved)
+                        self.query.assert_called_once()
+                        self.update.assert_not_called()
+                    else:
+                        self.set_row(json.dumps(bad))
+                        self.assert_refreshes()
+
+    def test_null_zero_and_valid_signed_readings_keep_values_and_source_clocks(self):
+        for memory in (False, True):
+            for humidity in (None, 0, 100):
+                with self.subTest(memory=memory, humidity=humidity):
+                    saved = {**self.saved, 'DuLieu': {**self.saved['DuLieu'], 'PM25': 0,
+                             'PM10': None, 'US_AQI': 0, 'DoAm': humidity, 'NhietDo': -3.5, 'TiengOn': -1}}
+                    self.cache.clear()
+                    self.query.reset_mock()
+                    self.set_row(json.dumps(saved))
+                    if memory:
+                        self.cache['tphcm'] = {'time': self.epoch, 'result': saved}
+                    self.assertEqual(self.refresh().get_json(), saved)
+                    self.assertEqual(self.query.call_count, 0 if memory else 1)
+                    self.update.assert_not_called()
 
 
 if __name__ == "__main__":

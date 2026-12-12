@@ -66,7 +66,8 @@ class EnvironmentSourceTests(unittest.TestCase):
         self.assertEqual(readings["ThoiGianNguonKhongKhi"], self.air["current"]["time"])
 
     def test_invalid_source_times_remain_missing_without_losing_measurements(self):
-        for timestamp in (None, "", "private-invalid-time", "2026-99-05T09:00", [], {}, True, 123, float("nan")):
+        for timestamp in (None, "", "private-invalid-time", "2026-99-05T09:00", [], {}, True, 123, float("nan"),
+                          "2026-12-05", "20261205", "2026-W49-6", "2026-12-05X09:45"):
             for source in ("weather", "air"):
                 with self.subTest(source=source, timestamp=timestamp):
                     payload = deepcopy(self.weather if source == "weather" else self.air)
@@ -172,6 +173,30 @@ class EnvironmentSourceTests(unittest.TestCase):
                 self.assertEqual(readings["DoAm"], humidity)
                 self.assertEqual(readings["NhietDo"], -3.5)
                 self.assertEqual(readings["ThoiGianNguonThoiTiet"], self.weather["current"]["time"])
+
+    def test_readings_that_overflow_sql_decimal_are_rejected_before_writes(self):
+        for source, field, values in (
+                ("air", "pm2_5", (9999.995, 10000, 1e308)),
+                ("air", "pm10", (9999.995, 10000, 1e308)),
+                ("weather", "temperature_2m", (999.995, 1000, 1e308, -999.995, -1000, -1e308))):
+            for value in values:
+                with self.subTest(source=source, field=field, value=value):
+                    payload = deepcopy(self.weather if source == "weather" else self.air)
+                    payload["current"][field] = value
+                    responses = ([self.response(payload)] if source == "weather" else
+                                 [self.response(self.weather), self.response(payload)])
+                    self.assert_upstream_rejected(responses)
+
+    def test_values_inside_sql_decimal_range_keep_the_original_precision(self):
+        for temperature in (-999.994, 999.994):
+            with self.subTest(temperature=temperature):
+                weather = {"current": {**self.weather["current"], "temperature_2m": temperature}}
+                air = {"current": {**self.air["current"], "pm2_5": 9999.994, "pm10": 9999.994}}
+                readings = self.fetch(weather=weather, air=air)
+                self.assertEqual(readings["NhietDo"], temperature)
+                self.assertEqual(readings["PM25"], 9999.994)
+                self.assertEqual(readings["PM10"], 9999.994)
+                self.assertEqual(readings["ThoiGianNguonKhongKhi"], air["current"]["time"])
 
     def test_provider_aqi_takes_priority_over_pm_and_preserves_zero(self):
         for aqi, label in ((0, "Tốt"), (75, "Trung bình"), (125, "Kém"), (175, "Xấu"), (250, "Rất xấu"), (350, "Nguy hại")):
