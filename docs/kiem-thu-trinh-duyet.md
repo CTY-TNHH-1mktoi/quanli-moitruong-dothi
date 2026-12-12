@@ -22,6 +22,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_report_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả và CSV tải xuống; chỉ GET, không SQL/model |
 | `check_report_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; chạy ở ba múi giờ | JSON kết quả, đọc CSV tải xuống tạm; chỉ GET, không SQL/model |
 | `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
+| `check_air_map_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; kiểm tra canvas ở 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_map.py` | Dùng `TEST_BASE_URL`, danh mục và nền bản đồ thật; chỉ chặn một số API nghiệp vụ | Danh mục/bản đồ vẫn có thể chuẩn bị schema hoặc lưu cache SQL |
 | `check_air_map.py` | Dùng `TEST_BASE_URL`, nền bản đồ và API AQI thật ở phần đầu; phần lỗi/đến muộn dùng mock | API bản đồ vẫn có thể lưu mẫu vào SQL |
 | `check_locations.py` | Dùng `TEST_BASE_URL`; phần đầu chạy thật, phần sau mock một số API để kiểm tra phản hồi đến muộn/chat | Mở trang và đổi nơi có thể gọi cập nhật số đo; cần báo cáo TP.HCM đã lưu cho kiểm tra CSV |
@@ -84,6 +85,8 @@ Với giờ báo cáo và CSV, chạy `python -B tests/browser/check_report_time
 
 Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
 
+Để chỉ kiểm tra lớp màu AQI bằng mock, chạy `python -B tests/browser/check_air_map_payloads.py`. Bài thử 42 lưới sai cấu trúc ở mỗi chiều rộng, JSON hỏng/sai địa điểm, giữ lớp cũ, khôi phục, ô thiếu/số 0 và lưới rỗng. Xem [trạng thái bản đồ và cách đọc kết quả](ban-do-khong-khi.md); bài này tự mở server tĩnh, chặn nền bản đồ thật và không dùng `TEST_BASE_URL`.
+
 ## Đọc và ghi kết quả
 
 Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
@@ -104,6 +107,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Cấu trúc phản hồi báo cáo | `report-payloads-check.json` |
 | Giờ báo cáo và timestamp CSV | `report-times-check.json`; mảng ba múi giờ, không có ảnh |
 | Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
+| Lưới AQI và lớp canvas bằng mock | `air-map-payloads-check.json`, `air-map-payloads-<width>.png` |
 | Bản đồ, AQI, địa điểm | `map-*.png`, `air-map-*.png`, `locations-*.png` và kết luận trên stdout |
 | Góp ý | `feedback/result.json`, ảnh desktop/mobile trong cùng thư mục |
 | Tích lũy câu hỏi | `chat-learning/result.json`, ảnh desktop/mobile trong cùng thư mục |
