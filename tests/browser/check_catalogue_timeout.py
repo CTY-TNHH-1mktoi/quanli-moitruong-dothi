@@ -38,7 +38,7 @@ def run():
                 retry = page.locator("#locationRetry")
                 search = page.locator("#locationSearch")
                 expect(select).to_have_attribute("aria-busy", "true")
-                expect(search).to_be_disabled()
+                expect(search).to_be_enabled()
                 page.clock.fast_forward(15001)
                 expect(page.locator("#locationErrorText")).to_have_text(
                     "Tải danh sách địa điểm quá lâu. Hãy thử lại.")

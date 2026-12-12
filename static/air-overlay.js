@@ -7,6 +7,30 @@
   ];
   const valid = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+  function isGrid(data) {
+    if (!data || !Number.isSafeInteger(data.SoDiem) || data.SoDiem < 0
+        || !Number.isFinite(data.BuocLuoiDo) || data.BuocLuoiDo <= 0
+        || !Array.isArray(data.ViDo) || !Array.isArray(data.KinhDo) || !Array.isArray(data.AQI)) return false;
+    const lats = data.ViDo, lons = data.KinhDo;
+    if (!lats.length || !lons.length) {
+      return !lats.length && !lons.length && !data.AQI.length && data.SoDiem === 0;
+    }
+    const axis = (values, limit) => values.length >= 2 && values.every((value, index) =>
+      Number.isFinite(value) && Math.abs(value) <= limit
+      && (!index || (value > values[index - 1]
+        && Math.abs(value - values[index - 1] - data.BuocLuoiDo) <= 1e-6)));
+    if (!axis(lats, 90) || !axis(lons, 180) || data.AQI.length !== lats.length) return false;
+    let count = 0;
+    const matrix = data.AQI.every((row) => Array.isArray(row) && row.length === lons.length
+      && row.every((value) => {
+        if (value === null) return true;
+        if (!valid(value)) return false;
+        count += 1;
+        return true;
+      }));
+    return matrix && count === data.SoDiem;
+  }
+
   function colorFor(value) {
     if (!valid(value)) return null;
     value = Math.min(value, 500);
@@ -102,7 +126,7 @@
     }))();
   }
 
-  const api = {colorFor, sampleGrid, createLayer};
+  const api = {colorFor, sampleGrid, createLayer, isGrid};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.EnvironmentAirQuality = api;
 })();
