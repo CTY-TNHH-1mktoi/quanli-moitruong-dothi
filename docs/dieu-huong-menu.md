@@ -19,6 +19,30 @@ Với chiều rộng tối đa 991 px, menu mở như một hộp thoại. Trong
 
 Nếu đang mở menu rồi đổi chiều rộng qua ngưỡng 991 px, menu đóng. Khi phần tử đang có focus trong menu bị ẩn, focus trở lại nút mở. Trên màn hình rộng hơn 991 px, menu mở không khóa tương tác ở phần nền và không giữ vòng Tab như hộp thoại di động.
 
+## Mở một mục ở tab mới
+
+Trên Windows, giữ **Ctrl** rồi bấm liên kết mục để trình duyệt mở tab mới. Cách này áp dụng cho liên kết mục trong menu, thanh vào nhanh, tên ứng dụng trong menu và nút **Về tổng quan**. Tab mới mở đúng mục và giữ địa điểm đã chọn; URL và mục đang xem ở tab gốc vẫn giữ nguyên.
+
+Bấm chuột trái bình thường vẫn chuyển mục ngay trong tab hiện tại và đưa focus đến nội dung chính. Các tổ hợp Meta/Shift/Alt được giao cho trình duyệt xử lý; kết quả cửa sổ hoặc tải xuống tùy trình duyệt và hệ điều hành. Nút mở chat là nút thao tác, không nằm trong nhóm liên kết mở mục ở tab mới.
+
+Kiểm tra riêng bằng môi trường Edge/mock bên dưới:
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_navigation_tabs.py
+```
+
+[Bài tab mới](../tests/browser/check_navigation_tabs.py) tự mở server tĩnh trên cổng trống, mock mọi API, chặn HTTPS ngoài và chỉ GET đến API mock. Không dùng `TEST_BASE_URL`, Flask, SQL Server hoặc model. Mã thoát cần là 0; file `.runtime/test-results/navigation-tabs-check.json` có `api: "mock"` và kết quả ở 1280, 390, 320 px:
+
+| Mục kết quả | Đã kiểm tra |
+|---|---|
+| `native_ctrl_click_tabs` | `4`: Ctrl+bấm mở tab thật từ thanh vào nhanh, mục Xu hướng trong menu, tên ứng dụng và nút Về tổng quan |
+| `selected_location_preserved` | `true`: tab con giữ TP.HCM trong fixture, tab gốc giữ URL và mục đang xem |
+| `plain_click_focus` | `true`: bấm thường chuyển mục trong cùng tab và đưa focus đến nội dung |
+| `other_modifiers_not_cancelled` | `true`: sự kiện Meta/Shift/Alt tổng hợp không bị mã ứng dụng chặn; chưa thử mở cửa sổ hoặc tải xuống thật bằng các phím này |
+| `no_page_errors` | `true`: không có lỗi JavaScript trong các tab được kiểm tra |
+
+Script tự đóng tab con, không chụp ảnh, và kiểm tra không tràn ngang. Kết quả không xác nhận hành vi macOS, trình duyệt khác hoặc toàn bộ liên kết ngoài ứng dụng.
+
 ## Chạy kiểm tra riêng bằng mock
 
 Chạy từ thư mục gốc bằng Python đã cài `requirements-dev.txt` và có Microsoft Edge:

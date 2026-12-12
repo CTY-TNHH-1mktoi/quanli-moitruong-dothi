@@ -34,6 +34,14 @@ Khi đang đọc hoặc lưu báo cáo, vẫn có thể tìm và mở chức nă
 
 Dùng Tab đến **Thử lại**, rồi Enter. Nếu vẫn lỗi, focus trở về nút để thử tiếp; thành công thì chuyển đến nội dung chính. Nếu đã chuyển focus sang chỗ khác trong lúc chờ, kết quả thử lại không kéo focus về. Phản hồi của request đầu đã bị hủy không được thay địa điểm của lần thử lại thành công.
 
+### HTTP 200 nhưng danh mục không hợp lệ
+
+Giao diện từ chối cả danh mục nếu `DiaDiem` không phải mảng có phần tử, có mã địa điểm trùng hoặc một mục không hợp lệ. Mỗi mục cần `MaDiaDiem`, `Ten`, `Nhom`, `TenKhuVucTiengOn` là chuỗi không rỗng; `ViDo`/`KinhDo` là số hữu hạn trong khoảng −90…90/−180…180. Tọa độ dạng chuỗi số hoặc boolean không được tự ép thành số.
+
+Khi lần tải đầu nhận danh mục lỗi, danh sách chọn và nút định vị vẫn khóa; tên Hà Nội ban đầu chưa phải kết quả danh mục đã nhận. Ô tìm kiếm vẫn mở được chức năng như **Báo cáo**, trạng thái đang tải của nội dung/báo cáo được kết thúc để trang không mắc kẹt. **Thử lại** thành công mới nạp danh mục, khôi phục chọn/tìm địa điểm và giữ lựa chọn cho lần tải lại sau.
+
+Với danh sách gợi ý có cả chức năng và địa điểm đang khóa, Mũi tên lên/xuống chỉ đi qua mục chọn được. Khi yêu cầu báo cáo kết thúc, kết quả địa điểm đang mở được bật lại; không cần đóng gợi ý rồi gõ lại.
+
 ## Kiểm tra bằng API giả lập
 
 Cần Python đã cài `requirements-dev.txt` và Microsoft Edge. Chạy từ thư mục gốc repo:
@@ -43,16 +51,18 @@ $python = '.\.venv\Scripts\python.exe'
 & $python -B tests/browser/check_header_search.py
 & $python -B tests/browser/check_catalogue_timeout.py
 & $python -B tests/browser/check_search_loading.py
+& $python -B tests/browser/check_catalogue_payloads.py
 ```
 
-Ba bài tự mở server tĩnh trên cổng trống, mock mọi API và chặn HTTPS ra ngoài; không dùng `TEST_BASE_URL`, Flask, SQL Server hay model. Chúng chỉ gửi GET đến API mock. Danh mục lấy từ `locations.json`, số AQI và giờ trong fixture không phải số đo mới.
+Bốn bài tự mở server tĩnh trên cổng trống, mock mọi API và chặn HTTPS ra ngoài; không dùng `TEST_BASE_URL`, Flask, SQL Server hay model. Chúng chỉ gửi GET đến API mock. Danh mục lấy từ `locations.json`, số AQI và giờ trong fixture không phải số đo mới.
 
 | Tệp trong `.runtime/test-results/` | Kết quả mong đợi ở 1280, 390 và 320 px |
 |---|---|
 | `header-search-check.json` | `api: "mock"`; `keyboard_destination_focus`, `pointer_destination_focus`, `place_focus`, `notifications_focus`, `escape_no_results`, `history_location_preserved` đều `true` |
 | `catalogue-timeout-check.json` | `api: "mock"`, `clock: "virtual"`; `timeout_unblocks_bootstrap`, `retry_keyboard`, `late_response_ignored`, `focus_preserved`, `no_page_errors` đều `true` |
-| `search-loading-check.json` | `api: "mock"`; `pending_catalogue_navigation`, `pending_reports_navigation`, `places_locked_until_ready`, `open_result_updates`, `no_page_errors` đều `true` |
+| `search-loading-check.json` | `api: "mock"`; `pending_catalogue_navigation`, `pending_reports_navigation`, `places_locked_until_ready`, `open_result_updates`, `mixed_results_skip_locked_places`, `no_page_errors` đều `true` |
+| `catalogue-payloads-check.json` | `api: "mock"`, `invalid_catalogues: 32`; `bootstrap_and_function_search`, `retry_and_place_search`, `selection_persisted`, `no_page_errors` đều `true` |
 
-Cả ba phải kết thúc với mã thoát 0, không lỗi JavaScript và không tràn ngang ở ba chiều rộng. Bài tìm kiếm thử chuột, bàn phím, Quay lại và giữ địa điểm sau tải lại. Bài danh mục thử request treo, HTTP 503, thử lại thành công, phản hồi cũ đến muộn và người dùng đã chuyển focus. Bài tìm kiếm khi đang tải giữ phản hồi danh mục/báo cáo để kiểm tra điều hướng và khóa đổi địa điểm. Đồng hồ ảo vượt mốc 15 giây, không đo độ trễ API thật.
+Cả bốn phải kết thúc với mã thoát 0, không lỗi JavaScript và không tràn ngang ở ba chiều rộng. Bài tìm kiếm thử chuột, bàn phím, Quay lại và giữ địa điểm sau tải lại. Bài timeout danh mục thử request treo, HTTP 503, thử lại thành công, phản hồi cũ đến muộn và người dùng đã chuyển focus. Bài tìm kiếm khi đang tải giữ phản hồi danh mục/báo cáo để kiểm tra điều hướng và khóa đổi địa điểm; có ảnh `search-loading-<width>.png` lúc địa điểm còn khóa. Bài payload thử 32 danh mục lỗi ở mỗi chiều rộng rồi khôi phục, tìm/chọn địa điểm và tải lại trang; không tự chụp ảnh. Đồng hồ ảo của bài timeout vượt mốc 15 giây, không đo độ trễ API thật.
 
 Đối chiếu [mã tìm kiếm](../static/dashboard.js), [mã chọn địa điểm](../static/locations.js), [bài tìm kiếm](../tests/browser/check_header_search.py) và [bài tải danh mục](../tests/browser/check_catalogue_timeout.py) khi sửa. Kết quả mock không xác nhận SQL, quyền schema, định vị thiết bị, độ mới dữ liệu hay trình đọc màn hình. Xem [cách ghi kết quả của lần chạy](kiem-thu-trinh-duyet.md#đọc-và-ghi-kết-quả); không dùng JSON cũ để kết luận lần mới đã qua.
