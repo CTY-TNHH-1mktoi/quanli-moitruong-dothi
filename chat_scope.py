@@ -151,7 +151,7 @@ def current_time_reply(message):
 
 def is_time_followup(message):
     """A time-only conversational turn can inherit a topic, never a new subject."""
-    from chat_time_context import explicit_clock,invalid_clock,without_clock,relative_duration
+    from chat_time_context import explicit_clock,invalid_clock,multiple_clocks,without_clock,relative_duration
     has_clock=explicit_clock(message) is not None or invalid_clock(message)
     question = _intent_text(without_clock(message) if has_clock else message)
     relative = relative_duration(message)
@@ -160,6 +160,8 @@ def is_time_followup(message):
                                 + relative.string[relative.end():])
     if has_clock:
         question=re.sub(r'\b(?:luc|vao|khoang)\b',' ',question)
+        if multiple_clocks(message):
+            question=re.sub(r'\b(?:tu|den|toi|hay|hoac|va)\b',' ',question)
         question=re.sub(r'\b(?:doi sang|chuyen sang|doi lai|xem lai)\b',' ',question)
         question=' '.join(question.split())
         if re.fullmatch(r'(?:(?:thi sao|the nao|ra sao|the|vay|con|nhe|nhi|ban|a|xem|giup minh|giup toi)\s*)*',question):

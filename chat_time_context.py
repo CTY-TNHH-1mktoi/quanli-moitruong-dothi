@@ -4,7 +4,7 @@ import unicodedata
 
 
 _CLOCK = re.compile(
-    r'(?<![\w.,/+−-])(?:[+−-]\s*)?'
+    r'(?<![\w.,/])(?:[+−-]\s*)?'
     r'(?:(\d+(?:[.,/]\d+)*)\s*(?:h|gi[oờ])(?:\s*(\d+(?:[.,/]\d+)*))?'
     r'|(\d+):(\d+(?::\d+)*))\b'
     r'(?:\s+(?:(?:buổi|buoi)\s+)?(sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem)\b)?', re.I)
@@ -21,13 +21,20 @@ def relative_duration(text):
         r'\s+(gio|phut|ngay)\s+nua\b', _plain(text))
 
 
-def _match(text):
+def _matches(text):
     # Keep Vietnamese accents until the period is identified: tôi is not tối.
     raw=unicodedata.normalize('NFC',text.casefold())
-    match=_CLOCK.search(raw)
-    if match and not re.match(r'\s*nua\b',_plain(raw[match.end():])):
-        return match
-    return None
+    return [match for match in _CLOCK.finditer(raw)
+            if not re.match(r'\s*nua\b',_plain(raw[match.end():]))]
+
+
+def _match(text):
+    matches=_matches(text)
+    return matches[0] if len(matches)==1 else None
+
+
+def multiple_clocks(text):
+    return len(_matches(text))>1
 
 
 def explicit_clock(text):
@@ -56,13 +63,15 @@ def explicit_clock(text):
 
 
 def invalid_clock(text):
-    return _match(text) is not None and explicit_clock(text) is None
+    return bool(_matches(text)) and explicit_clock(text) is None
 
 
 def without_clock(text):
     raw=unicodedata.normalize('NFC',text.casefold())
-    match=_match(text)
-    return _plain(raw[:match.start()]+' '+raw[match.end():]) if match else text
+    matches=_matches(text)
+    for match in reversed(matches):
+        raw=raw[:match.start()]+' '+raw[match.end():]
+    return _plain(raw) if matches else text
 
 
 def clock_label(clock):
