@@ -9,6 +9,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | Script | Server và nguồn | Phần ghi dữ liệu |
 |---|---|---|
 | `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
+| `check_sidebar.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 390/320 px và đổi qua 1280 px | Ảnh/JSON kết quả; chỉ GET, không SQL/model |
 | `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_dashboard_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
@@ -17,6 +18,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
 | `check_report_focus.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON và CSV tải xuống; POST chỉ đến API mock, không lưu SQL/model |
 | `check_report_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả và CSV tải xuống; chỉ GET, không SQL/model |
+| `check_report_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; chạy ở ba múi giờ | JSON kết quả, đọc CSV tải xuống tạm; chỉ GET, không SQL/model |
 | `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
 | `check_map.py` | Dùng `TEST_BASE_URL`, danh mục và nền bản đồ thật; chỉ chặn một số API nghiệp vụ | Danh mục/bản đồ vẫn có thể chuẩn bị schema hoặc lưu cache SQL |
 | `check_air_map.py` | Dùng `TEST_BASE_URL`, nền bản đồ và API AQI thật ở phần đầu; phần lỗi/đến muộn dùng mock | API bản đồ vẫn có thể lưu mẫu vào SQL |
@@ -41,6 +43,8 @@ Khi chỉ cần kiểm tra điều hướng, bàn phím, giữ địa điểm, i
 Không khởi động `app.py` hoặc `run_project.cmd` trước bài này. Script dùng server tĩnh riêng, không cần SQL Server hoặc trọng số. Lỗi tải nền bản đồ là trạng thái dự kiến do chặn mạng; bài này không xác nhận tile hoặc nguồn AQI thật hoạt động.
 
 Bài shortcuts chờ đủ phản hồi số liệu, lịch sử và cảnh báo của đúng địa điểm trước khi kiểm tra trạng thái sẵn sàng. Lần mở đầu giữ phản hồi lịch sử chưa trả về để kiểm tra dashboard vẫn báo đang tải và khóa nút cập nhật; sau khi trả dữ liệu, dashboard phải mở khóa. Thao tác đổi địa điểm và tải lại cũng chờ đúng các phản hồi này; không dùng mốc 5 giây sau khi trang vừa mở để đo tốc độ tải.
+
+Với menu di động, chạy `python -B tests/browser/check_sidebar.py`. Bài kiểm tra vòng Tab, nền không nhận tương tác, ba cách đóng, giữ địa điểm, Quay lại/Tiến, đổi hash và focus khi đổi kích thước. Hai lượt bắt đầu ở 390/320 px rồi đổi sang 1280 px và quay lại; xem [thao tác và các trường kết quả](dieu-huong-menu.md).
 
 Với ô tìm kiếm đầu trang, chạy `python -B tests/browser/check_header_search.py`. Bài kiểm tra chọn chức năng/địa điểm bằng bàn phím và chuột, chuyển focus đến nội dung, mở cảnh báo, Escape, không có kết quả và giữ địa điểm sau tải lại ở 1280/390/320 px.
 
@@ -70,6 +74,8 @@ Chạy `python -B tests/browser/check_report_focus.py` để kiểm tra mở/t�
 
 Chạy `python -B tests/browser/check_report_payloads.py` để kiểm tra phản hồi thiếu trường, sai kiểu danh sách, JSON hỏng và sai địa điểm. Giao diện báo lỗi trước khi thay nội dung/bản xuất, giữ danh sách cùng vị trí phân trang và mở khóa các nút. Bài kiểm tra cả lần tải đầu lỗi rồi mở được bản khác; không xác nhận tính hợp lệ của bản lưu trong SQL thật.
 
+Với giờ báo cáo và CSV, chạy `python -B tests/browser/check_report_times.py`. Bài dùng ba múi giờ UTC, Los Angeles và Việt Nam để kiểm tra kỳ/giờ tạo, nhóm ngày, dấu `—` khi giờ tạo sai và timestamp CSV giữ nguyên. Không chạy ma trận 1280/390/320 px; xem [cách đọc giờ và kết quả kiểm tra](lich-su-bao-cao.md#đọc-giờ-báo-cáo-và-đối-chiếu-csv).
+
 Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
 
 ## Đọc và ghi kết quả
@@ -79,6 +85,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Bài | Tệp kết quả chính |
 |---|---|
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
+| Menu di động | `sidebar-check.json`, `sidebar-390.png`, `sidebar-320.png` |
 | Tìm kiếm đầu trang | `header-search-check.json` |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Cấu trúc phản hồi dashboard | `dashboard-payloads-check.json` |
@@ -87,6 +94,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
 | Focus khi mở/tạo báo cáo | `report-focus-check.json`, `report-focus-<width>.png` |
 | Cấu trúc phản hồi báo cáo | `report-payloads-check.json` |
+| Giờ báo cáo và timestamp CSV | `report-times-check.json`; mảng ba múi giờ, không có ảnh |
 | Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
 | Bản đồ, AQI, địa điểm | `map-*.png`, `air-map-*.png`, `locations-*.png` và kết luận trên stdout |
 | Góp ý | `feedback/result.json`, ảnh desktop/mobile trong cùng thư mục |
