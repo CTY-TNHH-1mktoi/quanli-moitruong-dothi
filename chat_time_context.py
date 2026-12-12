@@ -12,6 +12,13 @@ def _plain(text):
     return ''.join(c for c in unicodedata.normalize('NFD',text.casefold()) if not unicodedata.combining(c)).replace('đ','d')
 
 
+def relative_duration(text):
+    """Keep the whole numeric token before normalization removes its punctuation."""
+    return re.search(
+        r'(?<![\w.,/+−-])([+−-]?\s*\d+(?:\s*[.,/]\s*\d+)*|mot|hai|ba)'
+        r'\s+(gio|phut|ngay)\s+nua\b', _plain(text))
+
+
 def _match(text):
     # Keep Vietnamese accents until the period is identified: tôi is not tối.
     raw=unicodedata.normalize('NFC',text.casefold())

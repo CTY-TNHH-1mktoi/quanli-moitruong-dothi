@@ -133,9 +133,12 @@ def forecast_window(message, now=None):
             date += timedelta(days=1)
         else:
             return None  # An unspecified week/month is not one forecast day.
-    relative = re.search(r"\b(mot|hai|ba|\d+) (gio|phut|ngay) nua\b", question)
+    from chat_time_context import relative_duration
+    relative = relative_duration(message)
     if relative:
-        amount = relative[1]
+        amount = relative[1].strip()
+        if not amount.isdigit() and amount not in {"mot", "hai", "ba"}:
+            return None  # Do not turn -2 or 1,5 into a positive integer suffix.
         if amount.isdigit():
             # Bound the significant digits before Python's integer conversion.
             amount = amount.lstrip("0") or "0"
