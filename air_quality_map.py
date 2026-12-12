@@ -12,6 +12,7 @@ from flask import Blueprint, jsonify, request, current_app
 import pyodbc
 
 from location_catalog import get_location
+from source_time import parse_source_time
 
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 VN_TIME = timezone(timedelta(hours=7))
@@ -25,7 +26,7 @@ class AirMapUnavailable(Exception):
 
 
 def finite_value(value):
-    if value is None or isinstance(value, bool):
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
     try:
         value = float(value)
@@ -65,18 +66,18 @@ def normalize_samples(points, payload, captured):
         raise AirMapUnavailable("Nguồn bản đồ trả thiếu điểm dữ liệu.")
     samples = []
     for index, ((lat, lon), item) in enumerate(zip(points, items)):
-        if not isinstance(item, dict) or item.get("location_id", index) != index:
+        if not isinstance(item, dict):
+            raise AirMapUnavailable("Nguồn bản đồ trả vị trí dữ liệu không hợp lệ.")
+        location_id = item.get("location_id", index)
+        if type(location_id) is not int or location_id != index:
             raise AirMapUnavailable("Nguồn bản đồ trả vị trí dữ liệu không hợp lệ.")
         readings = item.get("current")
         if readings is None:
             readings = {}
         if not isinstance(readings, dict):
             raise AirMapUnavailable("Nguồn bản đồ trả chỉ số không hợp lệ.")
-        timestamp = readings.get("time")
-        try:
-            source_time = datetime.fromisoformat(timestamp).isoformat() if timestamp else None
-        except (ValueError, TypeError):
-            source_time = None
+        timestamp = parse_source_time(readings.get("time"))
+        source_time = timestamp.isoformat() if timestamp is not None else None
         samples.append({"MaViTri": point_key(lat, lon), "ViDo": lat, "KinhDo": lon,
                         "ThoiGianLay": captured.isoformat(), "ThoiGianNguon": source_time,
                         "US_AQI": finite_value(readings.get("us_aqi")),
@@ -86,13 +87,15 @@ def normalize_samples(points, payload, captured):
 
 
 def valid_cached_sample(key, sample, hour, now):
-    """Only reuse intact samples for the requested cell and capture hour."""
+    """Only reuse intact AQI samples for the requested cell and capture hour."""
     try:
         if not isinstance(sample, dict) or sample["MaViTri"] != key:
             return False
         if point_key(sample["ViDo"], sample["KinhDo"]) != key:
             return False
-        captured = datetime.fromisoformat(sample["ThoiGianLay"])
+        captured = parse_source_time(sample["ThoiGianLay"])
+        if captured is None:
+            return False
         if captured.tzinfo is not None:
             captured = captured.astimezone(VN_TIME).replace(tzinfo=None)
         if not hour <= captured <= now:
@@ -102,8 +105,11 @@ def valid_cached_sample(key, sample, hour, now):
             if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
                                       or not math.isfinite(value) or value < 0):
                 return False
-        if sample["ThoiGianNguon"] is not None:
-            datetime.fromisoformat(sample["ThoiGianNguon"])
+        # A cell without AQI must be retried, rather than blanked for the hour.
+        if sample["US_AQI"] is None:
+            return False
+        if sample["ThoiGianNguon"] is not None and parse_source_time(sample["ThoiGianNguon"]) is None:
+            return False
         json.dumps(sample, allow_nan=False)
     except (KeyError, TypeError, ValueError, OverflowError, RecursionError):
         return False
@@ -168,6 +174,9 @@ class AirMapRepository:
                     samples = normalize_samples(missing, response.json(), now)
                     # Validate the whole batch, including source metadata, before opening a write transaction.
                     contents = [json.dumps(sample, ensure_ascii=False, allow_nan=False) for sample in samples]
+                    if (not any(sample["US_AQI"] is not None for sample in samples)
+                            and not any(self.cache.get(key, {}).get("US_AQI") is not None for key in keys)):
+                        raise AirMapUnavailable("Nguồn bản đồ chưa có AQI hợp lệ.")
                 except (requests.RequestException, ValueError, TypeError, OverflowError, RecursionError, AirMapUnavailable):
                     logging.getLogger(__name__).exception("Không tải đủ dữ liệu màu AQI")
                     samples = []
@@ -186,6 +195,8 @@ class AirMapRepository:
                                 content)
                         conn.commit()
                     self.cache.update({sample["MaViTri"]: sample for sample in samples})
+            if any(self.cache.get(key, {}).get("US_AQI") is None for key in keys):
+                warning = "Chưa tải đủ dữ liệu chất lượng không khí; các vùng thiếu được để trống."
             return {key: self.cache.get(key) for key in keys}, warning
 
     def grid(self, bounds, location):

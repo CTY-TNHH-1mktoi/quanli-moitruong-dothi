@@ -9,7 +9,9 @@ import unittest
 from unittest.mock import MagicMock, patch
 import zipfile
 
-from noise_data import NoiseData, read_cells
+import requests
+
+from noise_data import NoiseData, aggregate_noise, read_cells
 
 
 def archive_bytes(document):
@@ -95,6 +97,44 @@ class NoiseGeoJSONTests(unittest.TestCase):
         self.assertIsNone(cell['first'])
         self.assertIsNone(cell['last'])
 
+    def test_invalid_or_timezone_missing_clocks_do_not_replace_historical_measurements(self):
+        for timestamp in ('', 'private-invalid', '2023-01-01', '2023-01-01T09:00',
+                          '2023-02-30T09:00:00Z', '2023-01-01T09:00:00+25:00'):
+            with self.subTest(timestamp=timestamp):
+                feature = deepcopy(self.feature)
+                feature['properties']['first_measure_ISO_8601'] = timestamp
+                feature['properties']['last_measure_ISO_8601'] = timestamp
+                cell = self.read([feature])[0]
+                self.assertEqual(cell['value'], 60)
+                self.assertIsNone(cell['first'])
+                self.assertIsNone(cell['last'])
+
+    def test_noise_time_range_uses_instants_and_preserves_original_offset_strings(self):
+        early = '2023-01-02T08:00:00+07:00'
+        late = '2023-01-01T23:45:00-02:00'
+        features = []
+        for timestamp in (late, early):
+            feature = deepcopy(self.feature)
+            feature['properties']['first_measure_ISO_8601'] = timestamp
+            feature['properties']['last_measure_ISO_8601'] = timestamp
+            features.append(feature)
+        cells = self.read(features)
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        for ordered in (cells, list(reversed(cells))):
+            with self.subTest(ordered=ordered):
+                result = aggregate_noise(ordered, location, 2)
+                self.assertEqual((result['DoDauTien'], result['DoGanNhat']), (early, late))
+                self.assertEqual((result['TiengOn'], result['SoLanDo']), (60, 4))
+
+    def test_missing_noise_time_range_does_not_remove_cells_or_fill_refresh_time(self):
+        self.feature['properties']['first_measure_ISO_8601'] = None
+        self.feature['properties']['last_measure_ISO_8601'] = 'bad'
+        result = aggregate_noise(self.read([self.feature]),
+                                 {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}, 2)
+        self.assertEqual(result['TiengOn'], 60)
+        self.assertIsNone(result['DoDauTien'])
+        self.assertIsNone(result['DoGanNhat'])
+
     def test_bad_download_keeps_the_previous_cache_and_its_historical_times(self):
         cached = archive_bytes({'type': 'FeatureCollection', 'features': [self.feature]})
         response = MagicMock()
@@ -136,6 +176,87 @@ class NoiseGeoJSONTests(unittest.TestCase):
             self.assertEqual(result['TiengOn'], 60)
             self.assertEqual(result['DoGanNhat'], '2023-01-02T00:00:00Z')
             self.assertFalse(store.path.with_suffix('.tmp').exists())
+
+    def test_corrupt_disk_cache_keeps_loaded_cells_then_recovers_from_valid_zip(self):
+        cached = archive_bytes({'type': 'FeatureCollection', 'features': [self.feature]})
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(cached)
+            with patch('noise_data.time.time', return_value=store.path.stat().st_mtime + 10), \
+                    patch('noise_data.requests.get') as get:
+                expected = store.get(location, 2)
+                cells = store.cells
+                store.path.write_bytes(b'corrupt zip')
+                # Force a reload even on filesystems with coarse mtime resolution.
+                store.loaded_mtime = -1
+                with self.assertLogs('noise_data', level='ERROR'):
+                    self.assertEqual(store.get(location, 2), expected)
+                self.assertIs(store.cells, cells)
+                self.assertEqual(store.loaded_mtime, -1)
+                self.assertEqual(store.path.read_bytes(), b'corrupt zip')
+
+                feature = deepcopy(self.feature)
+                feature['properties']['laeq'] = 80
+                feature['properties']['last_measure_ISO_8601'] = '2023-02-01T00:00:00Z'
+                store.path.write_bytes(archive_bytes({'features': [feature]}))
+                recovered = store.get(location, 2)
+                self.assertEqual(recovered['TiengOn'], 80)
+                self.assertEqual(recovered['DoGanNhat'], '2023-02-01T00:00:00Z')
+                self.assertEqual(store.loaded_mtime, store.path.stat().st_mtime)
+                get.assert_not_called()
+
+    def test_missing_disk_cache_and_failed_download_keep_only_preloaded_cells(self):
+        cached = archive_bytes({'features': [self.feature]})
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(cached)
+            now = store.path.stat().st_mtime + 10
+            with patch('noise_data.time.time', return_value=now):
+                expected = store.get(location, 2)
+                store.path.unlink()
+                with patch('noise_data.requests.get', side_effect=requests.ConnectionError('offline')) as get:
+                    with self.assertLogs('noise_data', level='ERROR'):
+                        self.assertEqual(store.get(location, 2), expected)
+                    self.assertEqual(store.get(location, 2), expected)
+                    get.assert_called_once()
+                self.assertFalse(store.path.exists())
+
+                cold = NoiseData()
+                cold.path = store.path
+                cold.last_attempt = now
+                self.assertIsNone(cold.get(location, 2))
+
+    def test_corrupt_disk_without_loaded_cells_still_means_missing_noise(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(b'corrupt zip')
+            with patch('noise_data.time.time', return_value=store.path.stat().st_mtime + 10), \
+                    patch('noise_data.requests.get') as get, self.assertLogs('noise_data', level='ERROR'):
+                result = store.get({'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}, 2)
+            self.assertIsNone(result)
+            self.assertIsNone(store.cells)
+            get.assert_not_called()
+
+    def test_valid_empty_zip_replaces_preloaded_noise_instead_of_reusing_old_cells(self):
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(archive_bytes({'features': [self.feature]}))
+            with patch('noise_data.time.time', return_value=store.path.stat().st_mtime + 10), \
+                    patch('noise_data.requests.get') as get:
+                self.assertEqual(store.get(location, 2)['TiengOn'], 60)
+                store.path.write_bytes(archive_bytes({'features': []}))
+                store.loaded_mtime = -1
+                self.assertIsNone(store.get(location, 2))
+                self.assertEqual(store.cells, [])
+                self.assertEqual(store.loaded_mtime, store.path.stat().st_mtime)
+                get.assert_not_called()
 
 
 if __name__ == '__main__':
