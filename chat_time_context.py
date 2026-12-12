@@ -4,7 +4,9 @@ import unicodedata
 
 
 _CLOCK = re.compile(
-    r'\b(?:(\d{1,2})\s*(?:h|gi[oờ])(?:\s*(\d{1,2}))?|(\d{1,2}):(\d{2}))\b'
+    r'(?<![\w.,/+−-])(?:[+−-]\s*)?'
+    r'(?:(\d+(?:[.,/]\d+)*)\s*(?:h|gi[oờ])(?:\s*(\d+(?:[.,/]\d+)*))?'
+    r'|(\d+):(\d+(?::\d+)*))\b'
     r'(?:\s+(?:(?:buổi|buoi)\s+)?(sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem)\b)?', re.I)
 
 
@@ -32,8 +34,15 @@ def explicit_clock(text):
     match=_match(text)
     if not match:
         return None
-    hour=int(match[1] if match[1] is not None else match[3])
-    minute=int((match[2] or '0') if match[1] is not None else match[4])
+    hour_text=match[1] if match[1] is not None else match[3]
+    minute_text=(match[2] or '0') if match[1] is not None else match[4]
+    if (not match[0][0].isdecimal()
+            or not hour_text.isdecimal() or not 1<=len(hour_text)<=2
+            or not minute_text.isdecimal() or not 1<=len(minute_text)<=2
+            or (match[3] is not None and len(minute_text)!=2)):
+        return None
+    hour=int(hour_text)
+    minute=int(minute_text)
     if not (0<=hour<24 and 0<=minute<60):
         return None
     period=_plain(match[5]) if match[5] else None

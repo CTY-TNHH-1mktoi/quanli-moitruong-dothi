@@ -3,7 +3,7 @@
 import re
 
 from chat_knowledge import normalized
-from chat_time_context import explicit_clock, without_clock, clock_label
+from chat_time_context import explicit_clock, invalid_clock, without_clock, clock_label
 from chat_scope import (expand_shorthand, future_period, has_day_period, is_environment_question,
                         is_followup_question, is_time_followup, social_intent,
                         strip_time_references, uncertain_reply)
@@ -32,7 +32,7 @@ def single_topic_question(message, topic):
 
 
 def _request(message, history):
-    if not is_time_followup(message):
+    if invalid_clock(message) or not is_time_followup(message):
         return None
     context = message
     for index in range(len(history) - 1, -1, -1):

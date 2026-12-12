@@ -151,8 +151,8 @@ def current_time_reply(message):
 
 def is_time_followup(message):
     """A time-only conversational turn can inherit a topic, never a new subject."""
-    from chat_time_context import explicit_clock,without_clock,relative_duration
-    has_clock=explicit_clock(message) is not None
+    from chat_time_context import explicit_clock,invalid_clock,without_clock,relative_duration
+    has_clock=explicit_clock(message) is not None or invalid_clock(message)
     question = _intent_text(without_clock(message) if has_clock else message)
     relative = relative_duration(message)
     if relative and not has_clock:
