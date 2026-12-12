@@ -3,7 +3,6 @@
 (() => {
   const base = location.protocol === 'file:' ? 'http://127.0.0.1:5000' : '';
   const select = document.getElementById('locationSelect');
-  const search = document.getElementById('locationSearch');
   const retry = document.getElementById('locationRetry');
   const locate = document.getElementById('locateMe');
   const locateLabel = document.getElementById('locateMeLabel');
@@ -13,17 +12,22 @@
   let catalogueLoading = false;
   let locating = false;
   let geolocationVersion = 0;
+  let selectionAvailable = false;
   let selected = {MaDiaDiem: 'hanoi', Ten: 'Hà Nội', ViDo: 21.0285, KinhDo: 105.8542, TenKhuVucTiengOn: 'Cầu Giấy, Hà Nội'};
 
   function syncControls() {
     const busy = catalogueLoading || busyReasons.size > 0;
     select.disabled = busy || !places.length;
     select.setAttribute('aria-busy', String(catalogueLoading));
-    search.disabled = busy;
     retry.disabled = busy;
     locate.disabled = busy || locating || !places.length;
     locate.setAttribute('aria-busy', String(locating));
     locateLabel.textContent = locating ? 'Đang định vị…' : 'Lấy vị trí hiện tại';
+    const available = !select.disabled;
+    if (available !== selectionAvailable) {
+      selectionAvailable = available;
+      document.dispatchEvent(new CustomEvent('locationavailabilitychange'));
+    }
   }
 
   function showGeolocationStatus(message, state) {
@@ -44,6 +48,19 @@
   function validCoordinates(latitude, longitude) {
     return Number.isFinite(latitude) && Math.abs(latitude) <= 90
       && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+  }
+
+  function validCatalogue(result) {
+    if (!result || !Array.isArray(result.DiaDiem) || !result.DiaDiem.length) return false;
+    const identifiers = new Set();
+    return result.DiaDiem.every((place) => {
+      if (!place || !['MaDiaDiem', 'Ten', 'Nhom', 'TenKhuVucTiengOn'].every((key) =>
+        typeof place[key] === 'string' && place[key].trim())
+          || !validCoordinates(place.ViDo, place.KinhDo)
+          || identifiers.has(place.MaDiaDiem)) return false;
+      identifiers.add(place.MaDiaDiem);
+      return true;
+    });
   }
 
   function distanceKm(latitude, longitude, place) {
@@ -167,8 +184,9 @@
     try {
       const response = await fetch(`${base}/api/diadiem`, {signal: controller.signal});
       const result = await response.json();
-      if (!response.ok) throw new Error(result.loi || 'Không tải được danh sách địa điểm.');
-      if (!Array.isArray(result.DiaDiem) || !result.DiaDiem.length) throw new Error('Danh sách địa điểm trống.');
+      if (!response.ok) throw new Error(result?.loi || 'Không tải được danh sách địa điểm.');
+      // Reject the whole response before replacing the shared location or options.
+      if (!validCatalogue(result)) throw new Error('Danh sách địa điểm không hợp lệ.');
       places = result.DiaDiem;
       let saved = null;
       try { saved = localStorage.getItem('environment.location.v1'); } catch (error) { /* Storage can be disabled. */ }
@@ -200,6 +218,7 @@
     get ready() { return ready; },
     get current() { return selected; },
     get places() { return places.slice(); },
+    get canSelect() { return selectionAvailable; },
     select: selectPlace,
     setBusy(reason, value) {
       if (value) busyReasons.add(reason); else busyReasons.delete(reason);
