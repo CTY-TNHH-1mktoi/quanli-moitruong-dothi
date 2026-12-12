@@ -21,6 +21,21 @@ Lần mở đầu chưa nhận được số liệu thì **Cập nhật gần nh
 
 Phản hồi sai cấu trúc khác snapshot hợp lệ nhưng thiếu chỉ số/phân tích: trường hợp đầu giữ bản đã nhận, trường hợp sau thay bằng dữ liệu mới và xóa tư vấn không còn dùng được. Lịch sử hoặc cảnh báo sai cấu trúc chỉ báo lỗi ở phần đó; không bỏ số liệu hiện tại vừa tải thành công. Danh sách cảnh báo lỗi cũng không được coi là danh sách rỗng.
 
+### Số liệu sai kiểu và chỉ số thiếu
+
+Snapshot hiện tại được kiểm tra trước khi thay số liệu, giờ cập nhật và tư vấn. Quy tắc áp dụng cho `US_AQI`, `PM25`, `PM10`, `NhietDo`, `DoAm`, `TiengOn`:
+
+| Giá trị trong `DuLieu` | Cách xử lý |
+|---|---|
+| Số hữu hạn; độ ẩm từ 0 đến 100%, chỉ số khác nhiệt độ không âm | Nhận snapshot; nhiệt độ âm và số 0 vẫn hợp lệ |
+| `null` hoặc không có trường | Chỉ số thiếu, không điền số 0. Nếu thiếu AQI, xóa tư vấn/phân tích cũ |
+| Chuỗi số như `"0"`, chuỗi rỗng, boolean, mảng/object hoặc số tràn thành vô cực | Từ chối toàn bộ snapshot, báo lỗi định dạng và giữ bản đã nhận của cùng địa điểm |
+| PM/AQI/tiếng ồn âm hoặc độ ẩm ngoài 0–100% | Từ chối toàn bộ snapshot; không chỉ bỏ riêng giá trị lỗi rồi giữ các phần khác của phản hồi mới |
+
+Nếu lần tải đầu đã sai, các ô và giờ cập nhật vẫn là `—`; nút cập nhật được mở lại để thử. Một snapshot hợp lệ chỉ có dữ liệu thiếu vẫn thay bản trước, nên không dùng lời tư vấn cũ để diễn giải dữ liệu mới.
+
+Biểu đồ có cách xử lý riêng: khi danh sách lịch sử đúng cấu trúc, chỉ những giá trị PM2.5 là số hữu hạn không âm được dùng làm điểm; số 0 được giữ. Giá trị thiếu, chuỗi số, boolean hoặc số âm bị bỏ qua, không tạo điểm bằng 0. Nếu không còn điểm hợp lệ, biểu đồ báo **Chưa có bản ghi PM2.5.** Việc lọc để hiển thị không sửa hàng SQL đã lưu hoặc xác nhận số liệu nguồn chính xác.
+
 ## Thử cập nhật lại và đổi địa điểm
 
 1. Kiểm tra đúng địa điểm trên danh sách chọn.
@@ -90,3 +105,20 @@ Cả hai tự mở server tĩnh trên cổng trống, giả lập mọi API và 
 | `analysis-refresh-check.json` | `api: "mock"`; `missing_analysis_clears_advice`, `missing_aqi_clears_analysis`, `recovery` đều `true` |
 
 Bài payload thử `null`, sai kiểu object/mảng, phần tử cảnh báo/lịch sử sai và JSON không đọc được; kiểm tra giữ AQI, giờ cập nhật và tư vấn cũ khi snapshot mới bị từ chối. Bài analysis thử nhận AQI mới thiếu phân tích, khôi phục tư vấn khi dữ liệu đủ rồi nhận snapshot thiếu AQI; tư vấn cũ phải được xóa đúng lúc. Cả hai cần mã thoát 0, không phát sinh lỗi JavaScript; chúng không đo tốc độ hay xác nhận nguồn/SQL thật.
+
+### Kiểm tra kiểu và phạm vi của chỉ số
+
+```powershell
+.\.venv\Scripts\python.exe -B tests/browser/check_dashboard_readings.py
+```
+
+[Bài số liệu](../tests/browser/check_dashboard_readings.py) dùng cùng môi trường Edge/server tĩnh và API mock ở trên; không mở SQL, nạp model hoặc gọi nguồn thật. File `.runtime/test-results/dashboard-readings-check.json` có `api: "mock"`, kết quả ở 1280, 390 và 320 px; mỗi kết quả cần `invalid_snapshots_rejected: 48` và các mục sau bằng `true`:
+
+| Mục kết quả | Đã kiểm tra |
+|---|---|
+| `valid_snapshot_preserved` | Snapshot lỗi không thay số liệu, tư vấn và giờ đã nhận; nút cập nhật dùng lại được |
+| `zero_and_negative_temperature` | Nhận AQI/độ ẩm bằng 0, nhiệt độ âm và khôi phục với độ ẩm 100% |
+| `invalid_history_not_zero` | Lịch sử hỗn hợp chỉ còn hai điểm PM2.5 hợp lệ là 0 và 12; giá trị lỗi không tạo điểm 0 |
+| `missing_readings_clear_advice` | Snapshot thiếu chỉ số xóa tư vấn cũ, lịch sử không có điểm hợp lệ hiện trạng thái trống |
+
+Script còn kiểm tra lần tải đầu lỗi, không có lỗi JavaScript và không tràn ngang; chỉ gửi GET đến API mock. Ba ảnh `dashboard-readings-<width>.png` chụp sau khi khôi phục bằng snapshot hợp lệ, không phải ảnh của cả 48 trường hợp lỗi. Mã thoát cần là 0; các giá trị fixture không phải số đo mới.

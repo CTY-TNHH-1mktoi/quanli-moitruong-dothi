@@ -13,6 +13,8 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_dashboard_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
+| `check_dashboard_readings.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
+| `check_dashboard_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; ba cặp múi giờ/kích thước | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_analysis_refresh.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
@@ -58,6 +60,10 @@ Bài này kiểm tra Edge ở 1280/390/320 px, dùng đồng hồ ảo để vư
 
 Với HTTP 200 nhưng JSON hỏng/sai cấu trúc, chạy `python -B tests/browser/check_dashboard_payloads.py`: lỗi không làm kẹt nút cập nhật, không thay snapshot đã nhận và vẫn cho phép thử lại. Chạy `python -B tests/browser/check_analysis_refresh.py` để kiểm tra snapshot hợp lệ mới thiếu phân tích hoặc AQI phải xóa tư vấn/màu đánh giá cũ. Hai bài chạy ở 1280/390/320 px; xem [trường kết quả và cách phân biệt hai tình huống](dashboard-khi-tai-loi.md#phản-hồi-sai-định-dạng-và-tư-vấn-thiếu).
 
+Với chuỗi số, boolean hoặc số ngoài phạm vi, chạy `python -B tests/browser/check_dashboard_readings.py`. Bài thử 48 snapshot lỗi ở mỗi chiều rộng, giữ bản cũ, nhận số 0/nhiệt độ âm và bỏ điểm PM2.5 không hợp lệ. Xem [quy tắc chỉ số và kết quả](dashboard-khi-tai-loi.md#kiểm-tra-kiểu-và-phạm-vi-của-chỉ-số).
+
+Với giờ dashboard/cảnh báo/xu hướng, chạy `python -B tests/browser/check_dashboard_times.py`. Mỗi cặp UTC/1280 px, Los Angeles/390 px và Việt Nam/320 px thử 16 timestamp; xem [cách đọc giờ và phạm vi bài test](dashboard-khi-tai-loi.md#kiểm-tra-giờ-bằng-nodejs-và-edge). Kiểm tra bộ đọc thời gian riêng bằng Node có trong [hướng dẫn offline](kiem-thu-offline.md).
+
 Danh mục địa điểm có thời hạn 15 giây, sau đó có thể thử lại mà không tải lại trang. Chạy `python -B tests/browser/check_catalogue_timeout.py` để kiểm tra timeout, lỗi HTTP, phản hồi cũ và focus sau khi thử lại ở 1280/390/320 px. Đồng hồ ảo chỉ vượt thời hạn phía giao diện, không đo tốc độ API thật.
 
 Xem [hướng dẫn tìm địa điểm và thử lại danh mục](tim-dia-diem.md) để đối chiếu phím thao tác, focus sau khi chọn/thử lại và các trường JSON kết quả của hai bài tìm kiếm/danh mục.
@@ -89,6 +95,8 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Tìm kiếm đầu trang | `header-search-check.json` |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Cấu trúc phản hồi dashboard | `dashboard-payloads-check.json` |
+| Kiểu và phạm vi chỉ số | `dashboard-readings-check.json`, `dashboard-readings-<width>.png` |
+| Giờ dashboard/cảnh báo/xu hướng | `dashboard-times-check.json`; ba cặp múi giờ/kích thước, không có ảnh |
 | Xóa tư vấn cũ khi cập nhật | `analysis-refresh-check.json` |
 | Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
