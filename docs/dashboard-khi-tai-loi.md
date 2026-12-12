@@ -32,6 +32,25 @@ Trình duyệt tự thử cập nhật mỗi 10 phút 5 giây. Bấm cập nhậ
 
 Hết thời gian hoặc hủy ở trình duyệt không xác nhận backend đã dừng thu thập hay ghi SQL. Nếu cần chẩn đoán kết nối, xem [hướng dẫn môi trường](chan-doan-moi-truong.md#khoanh-vùng-lỗi). Không gọi API cập nhật trên database đang sử dụng chỉ để tái hiện lỗi; [API hiện có](api-hien-co.md#địa-điểm-và-dữ-liệu-trả-về) chỉ rõ các route có thể ghi dữ liệu.
 
+## Đọc giờ cập nhật, cảnh báo và xu hướng
+
+Dashboard, chuông cảnh báo, ghi chú NoiseCapture và nhãn biểu đồ hiển thị giờ Việt Nam, kể cả khi trình duyệt dùng múi giờ khác. Chuỗi có `Z` hoặc offset được đổi theo đúng thời điểm; timestamp SQL không có offset được hiểu là giờ Việt Nam. Ví dụ fixture `2025-10-01T17:30:00Z`, `2025-10-02T00:30:00+07:00` và `2025-10-02 00:30:00` đều hiển thị 00:30 ngày 02/10/2025.
+
+Giờ thiếu hoặc không hợp lệ hiển thị `—`; biểu đồ báo **Bản ghi gần nhất chưa có thời gian hợp lệ.** khi bản ghi cuối thiếu giờ đọc được. Không lấy giờ mở trang, tự đổi ngày sai sang tháng kế tiếp hoặc coi số epoch là timestamp hợp lệ. Các chuỗi như `2026-02-29T00:30:00+07:00`, `2025-04-31T00:30:00` và giờ `24:00` đều bị loại. Dashboard cần cả ngày và giờ; ngày đơn `YYYY-MM-DD` không được tự điền thành nửa đêm.
+
+Giờ hiển thị đúng chưa xác nhận nguồn còn mới. **Cập nhật gần nhất** vẫn là giờ snapshot, còn ghi chú tiếng ồn là giờ đo trong nguồn NoiseCapture, có thể thuộc dữ liệu lịch sử. Cách đọc kỳ báo cáo và timestamp gốc trong CSV nằm ở [hướng dẫn báo cáo](lich-su-bao-cao.md#đọc-giờ-báo-cáo-và-đối-chiếu-csv).
+
+### Kiểm tra giờ bằng Node.js và Edge
+
+```powershell
+node tests/test_frontend_time.cjs
+.\.venv\Scripts\python.exe -B tests/browser/check_dashboard_times.py
+```
+
+Bài Node kiểm tra bộ đọc [static/time.js](../static/time.js), không cần Python, trình duyệt hay dịch vụ. Bài Edge cần `requirements-dev.txt` và Microsoft Edge; tự mở server tĩnh ở cổng trống, mock mọi API và chặn HTTPS ngoài. Không dùng `TEST_BASE_URL`, Flask, SQL Server hoặc model.
+
+Mã thoát cần là 0. File `.runtime/test-results/dashboard-times-check.json` có `api: "mock"` và ba kết quả ghép cặp `UTC`/1280 px, `America/Los_Angeles`/390 px, `Asia/Ho_Chi_Minh`/320 px; mỗi kết quả có `cases: 16`, `vietnam_times: true`, `missing_dates_not_invented: true`. Đây là ba cặp kiểm tra, không phải ma trận chín tổ hợp. Bài còn kiểm tra giờ cảnh báo, ghi chú tiếng ồn, nhãn/thuộc tính thời gian và mô tả biểu đồ; không tự chụp ảnh hoặc đánh giá độ mới của nguồn.
+
 ## Kiểm tra bằng API giả lập
 
 Cần Python, các gói trong `requirements-dev.txt` và Microsoft Edge đã cài. Chạy từ thư mục gốc repo bằng interpreter của môi trường đó:
