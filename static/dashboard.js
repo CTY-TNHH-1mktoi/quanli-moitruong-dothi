@@ -120,7 +120,9 @@
     });
   }
 
-  [...links, ...shortcuts].forEach((link) => link.addEventListener('click', (event) => {
+  const navigationLinks = [...links, ...shortcuts, sidebar.querySelector('.sidebar-brand'), document.querySelector('#backToOverview')];
+  navigationLinks.forEach((link) => link.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     showView(link.hash.slice(1), {push: true, focus: true});
   }));
@@ -130,15 +132,6 @@
   document.querySelector('#chatLauncher')?.addEventListener('click', () => {
     if (mobile.matches) setMenu(false);
   });
-  sidebar.querySelector('.sidebar-brand')?.addEventListener('click', (event) => {
-    event.preventDefault();
-    showView('overview', {push: true, focus: true});
-  });
-  document.querySelector('#backToOverview').addEventListener('click', (event) => {
-    event.preventDefault();
-    showView('overview', {push: true, focus: true});
-  });
-
   refresh.addEventListener('click', () => window.loadAll?.());
   const syncLoading = () => { refresh.disabled = main.getAttribute('aria-busy') === 'true'; };
   new MutationObserver(syncLoading).observe(main, { attributes: true, attributeFilter: ['aria-busy'] });
