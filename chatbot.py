@@ -24,7 +24,7 @@ from chat_clarification import (clarification_reply, resolve_topic_choice,
                                 single_topic_question, topic_kinds)
 from location_catalog import (LOCATIONS, get_location, named_location,
                               location_followup, without_locations,location_mentions)
-from chat_time_context import explicit_clock,without_clock,clock_label,invalid_clock
+from chat_time_context import explicit_clock,without_clock,clock_label,invalid_clock,multiple_clocks
 from chat_air_data import local_now
 from model_release import read_release
 from training_state import training_in_progress
@@ -781,6 +781,8 @@ def _reading_followup_question(message, history):
 
 def _dialogue_question(message, history):
     """Resolve short answers using user topics, never old assistant measurements."""
+    if invalid_clock(message):
+        return message  # Preserve the invalid token until the time clarification.
     message = resolve_topic_choice(message, history)
     reading = _reading_followup_question(message, history)
     if reading is not None:
@@ -859,7 +861,14 @@ def _consultation_reply(message, history):
     if (clock and not future_period(message) and _reading_followup_label(message)
             and not re.search(r'\b(hom nay|hien tai|bay gio|luc nay)\b', question)):
         return f'Bạn muốn xem lúc {clock_label(clock)} hôm nay hay ngày nào khác?'
-    if invalid_clock(message) and is_activity_question(message) and re.search(r'\b(muon|du dinh|tu van)\b',question):
+    if (invalid_clock(message) and is_environment_question(without_locations(message), history)
+            and (_requested_fields(message, history) != ()
+                 or is_activity_question(message, history) or is_time_followup(without_locations(message))
+                 or _air_forecast_topic(message, history) is not None
+                 or _weather_forecast_topic(message, history) is not None)):
+        if multiple_clocks(message):
+            return ('Bạn chọn giúp mình một giờ cụ thể hoặc một buổi nhé; '
+                    'mình chưa tra nhiều mốc giờ trong cùng câu hỏi.')
         return 'Bạn cho mình giờ hợp lệ từ 00:00 đến 23:59 nhé.'
     if (_consultation_stage(history)=='ask_time'
             and re.search(r'\b(vi sao|tai sao|ly do|de lam gi|de phuc vu|lien quan gi)\b',question)

@@ -72,13 +72,15 @@ def future_period(message):
     question = _intent_text(message)
     # 'Cây mai' and 'hoa mai' name a plant, not tomorrow.
     question = re.sub(r"\b(?:cay|hoa) mai\b", "", question)
+    from chat_time_context import relative_duration
+    relative = relative_duration(message)
     match = re.search(r"\b" + _FUTURE_TIME + r"\b", question)
     if not match:
         from chat_time_context import explicit_clock
         if explicit_clock(message) and re.search(r'\bhom nay\b',question):
             return 'hôm nay'
         return "sắp tới" if re.search(r"\bdu bao\b", question) else None
-    period = match[0]
+    period = f"{relative[1].strip()} {relative[2]} nua" if relative else match[0]
     if period in {"mai", "ngay mai"}:
         return "ngày mai"
     words = {"ngay": "ngày", "kia": "kia", "sang": "sáng", "trua": "trưa",
@@ -149,11 +151,17 @@ def current_time_reply(message):
 
 def is_time_followup(message):
     """A time-only conversational turn can inherit a topic, never a new subject."""
-    from chat_time_context import explicit_clock,without_clock
-    has_clock=explicit_clock(message) is not None
+    from chat_time_context import explicit_clock,invalid_clock,multiple_clocks,without_clock,relative_duration
+    has_clock=explicit_clock(message) is not None or invalid_clock(message)
     question = _intent_text(without_clock(message) if has_clock else message)
+    relative = relative_duration(message)
+    if relative and not has_clock:
+        question = _intent_text(relative.string[:relative.start()] + 'mot gio nua'
+                                + relative.string[relative.end():])
     if has_clock:
         question=re.sub(r'\b(?:luc|vao|khoang)\b',' ',question)
+        if multiple_clocks(message):
+            question=re.sub(r'\b(?:tu|den|toi|hay|hoac|va)\b',' ',question)
         question=re.sub(r'\b(?:doi sang|chuyen sang|doi lai|xem lai)\b',' ',question)
         question=' '.join(question.split())
         if re.fullmatch(r'(?:(?:thi sao|the nao|ra sao|the|vay|con|nhe|nhi|ban|a|xem|giup minh|giup toi)\s*)*',question):
@@ -168,7 +176,10 @@ def is_time_followup(message):
 
 def strip_time_references(message):
     """Replace the old time when resolving a follow-up instead of joining dates."""
-    question = _intent_text(message)
+    from chat_time_context import relative_duration
+    relative = relative_duration(message)
+    question = _intent_text(relative.string[:relative.start()] + ' '
+                            + relative.string[relative.end():] if relative else message)
     period = r"(?:" + _FUTURE_TIME + r"|hom nay|bay gio|hien tai|luc nay|hien gio)"
     return ' '.join(re.sub(r'\b' + period + r'\b', ' ', question).split())
 

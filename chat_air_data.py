@@ -119,6 +119,9 @@ def forecast_window(message, now=None):
     """Resolve a requested relative date/period in Vietnam local time."""
     now = (now or local_now()).astimezone(VN_TIME)
     question = normalized(message)
+    from chat_time_context import explicit_clock, invalid_clock, relative_duration
+    if invalid_clock(message):
+        return None
     date = now.date()
     if re.search(r"\bngay kia\b", question):
         date += timedelta(days=2)
@@ -133,9 +136,11 @@ def forecast_window(message, now=None):
             date += timedelta(days=1)
         else:
             return None  # An unspecified week/month is not one forecast day.
-    relative = re.search(r"\b(mot|hai|ba|\d+) (gio|phut|ngay) nua\b", question)
+    relative = relative_duration(message)
     if relative:
-        amount = relative[1]
+        amount = relative[1].strip()
+        if not amount.isdigit() and amount not in {"mot", "hai", "ba"}:
+            return None  # Do not turn -2 or 1,5 into a positive integer suffix.
         if amount.isdigit():
             # Bound the significant digits before Python's integer conversion.
             amount = amount.lstrip("0") or "0"
@@ -154,9 +159,6 @@ def forecast_window(message, now=None):
             return _supported_window(start, start + timedelta(hours=1), now)
     start = datetime.combine(date, day_time.min, VN_TIME)
     end = start + timedelta(days=1)
-    from chat_time_context import explicit_clock,invalid_clock
-    if invalid_clock(message):
-        return None
     clock=explicit_clock(message)
     if clock is not None:
         # The provider supplies hourly values, not minute-resolution forecasts.
