@@ -79,12 +79,17 @@ def run():
                         page.locator("#reportCsv").click()
                     csv = Path(download.value.path()).read_text(encoding="utf-8-sig")
                     assert "2026-12-06T02:00:00Z" in csv, "Export must preserve the source timestamp"
-                    saved["ThoiGianTao"] = "not-a-date"
-                    page.reload(wait_until="domcontentloaded")
-                    expect(page.locator("#reportMeta")).to_contain_text("Tạo lúc —")
+                    invalid = ("not-a-date", "2026-02-29T09:30:00", "2026-12-06T24:00:00Z",
+                               "12/06/2026", 1760000000000, True)
+                    for stamp in invalid:
+                        saved["ThoiGianTao"] = stamp
+                        saved["XuHuong"][0]["ThoiGian"] = "2026-02-30"
+                        page.reload(wait_until="domcontentloaded")
+                        expect(page.locator("#reportMeta")).to_contain_text("Tạo lúc —")
+                        expect(page.locator("#reportTrend tr td").first).to_have_text("—")
                     assert not errors, errors
                     results.append({"timezone": zone, "dates": True, "source_csv_unchanged": True,
-                                    "invalid_date_placeholder": True})
+                                    "invalid_date_placeholder": True, "invalid_dates": len(invalid)})
                     context.close()
             finally:
                 browser.close()

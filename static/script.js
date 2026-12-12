@@ -27,6 +27,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isRowList = (value) => Array.isArray(value) && value.every(isObject);
 const invalidData = () => new Error('Máy chủ trả về dữ liệu không đúng định dạng.');
+const isReading = (value, field) => Number.isFinite(value)
+  && (field === 'NhietDo' || value >= 0) && (field !== 'DoAm' || value <= 100);
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -72,30 +74,37 @@ async function getJSON(path, signal) {
 // ---------------------------------------------------------------------------
 // Định dạng
 // ---------------------------------------------------------------------------
-const pad2 = (n) => String(n).padStart(2, '0');
+const vietnamDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
 
 function formatNumber(value, digits) {
   return value === null || value === undefined ? '—' : Number(value).toFixed(digits);
 }
 
 function parseDate(iso) {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d;
+  return window.EnvironmentTime.parse(iso);
+}
+
+function dateParts(iso) {
+  const d = parseDate(iso);
+  return d ? Object.fromEntries(vietnamDate.formatToParts(d).map(({type, value}) => [type, value])) : null;
 }
 
 function formatFull(iso) {          // 17:30, 27/09/2026
-  const d = parseDate(iso);
-  return d ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}, ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}` : '—';
+  const d = dateParts(iso);
+  return d ? `${d.hour}:${d.minute}, ${d.day}/${d.month}/${d.year}` : '—';
 }
 
 function formatShort(iso) {         // 27/09 17:30
-  const d = parseDate(iso);
-  return d ? `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '';
+  const d = dateParts(iso);
+  return d ? `${d.day}/${d.month} ${d.hour}:${d.minute}` : '—';
 }
 
 function formatClock(iso) {         // 17:30
-  const d = parseDate(iso);
-  return d ? `${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '';
+  const d = dateParts(iso);
+  return d ? `${d.hour}:${d.minute}` : '—';
 }
 
 // ---------------------------------------------------------------------------
@@ -125,6 +134,9 @@ function renderCurrent(result) {
       || (result.CanhBao != null && !isRowList(result.CanhBao))
       || (result.PhanTich != null && !isObject(result.PhanTich))) throw invalidData();
   const data = result.DuLieu;
+  // Reject broken readings before replacing any part of the previous snapshot.
+  const fields = ['US_AQI', ...Object.values(METRICS).map((cfg) => cfg.field)];
+  if (fields.some((field) => data[field] != null && !isReading(data[field], field))) throw invalidData();
 
   $('#lastUpdate').textContent = formatFull(result.ThoiGian);
 
@@ -240,9 +252,8 @@ function trendTimestamp(value) {
 function renderTrend(rows) {
   if (!isRowList(rows)) throw invalidData();
   trendPoints = rows
-    .filter((r) => r.PM25 !== null && r.PM25 !== undefined)
-    .map((r) => ({ v: Number(r.PM25), t: r.ThoiGian }))
-    .filter((point) => Number.isFinite(point.v) && point.v >= 0);
+    .filter((r) => isReading(r.PM25, 'PM25'))
+    .map((r) => ({ v: r.PM25, t: r.ThoiGian }));
 
   const n = trendPoints.length;
   const last = n ? trendPoints[n - 1].v : null;
@@ -262,7 +273,7 @@ function renderTrend(rows) {
     const indexes = new Set(Array.from({ length: count }, (_, i) => Math.round((i * (n - 1)) / Math.max(count - 1, 1))));
     [...indexes].forEach((idx) => {
       const stamp = trendPoints[idx].t;
-      const date = trendTimestamp(stamp);
+      const date = dateParts(stamp);
       if (!date) {
         const unknown = el('span', '', '—');
         unknown.setAttribute('aria-label', 'Chưa rõ thời gian');
@@ -274,7 +285,7 @@ function renderTrend(rows) {
       marker.title = formatFull(stamp);
       marker.setAttribute('aria-label', marker.title);
       marker.append(el('span', '', formatClock(stamp)),
-        el('small', '', `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}`));
+        el('small', '', `${date.day}/${date.month}`));
       labels.append(marker);
     });
   }
