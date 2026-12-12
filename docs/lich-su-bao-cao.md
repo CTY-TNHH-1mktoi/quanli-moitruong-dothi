@@ -62,6 +62,8 @@ Giờ trong nội dung và lịch sử báo cáo luôn hiển thị theo Việt 
 
 Chuỗi có `Z` hoặc offset được đổi sang giờ Việt Nam khi hiển thị. Timestamp SQL không có offset được hiểu là giờ Việt Nam; ngày chỉ có dạng `YYYY-MM-DD` giữ đúng ngày đó. Giá trị thiếu hoặc không đọc được thành dấu `—`, không lấy giờ mở trang điền vào.
 
+Ngày đơn chỉ được chấp nhận ở trường biểu diễn nhóm ngày của xu hướng báo cáo; giờ tạo và các mốc có giờ vẫn cần timestamp đầy đủ. Ngày không tồn tại như `2026-02-29`, giờ `24:00`, chuỗi `12/06/2026`, số epoch hoặc boolean không được tự chuyển sang ngày khác. Khi nhóm ngày sai, ô ngày hiển thị `—`; không ảnh hưởng chuỗi thời gian gốc trong CSV.
+
 Ví dụ fixture `2026-12-05T17:00:00Z` hiển thị thành 00:00 ngày 06/12/2026; `2026-12-06T09:30:00` vẫn là 09:30 ngày 06/12/2026. Đây là ví dụ dữ liệu kiểm thử, không phải số đo hiện tại.
 
 CSV lấy chuỗi thời gian từ bản đang mở, không chuyển thành giờ hiển thị: `2026-12-06T02:00:00Z` vẫn nằm nguyên trong file dù giao diện hiển thị 09:00. Đối chiếu cả offset, mã báo cáo và địa điểm trước khi so sánh. Excel có thể tự diễn giải ô ngày giờ; mở file bằng trình soạn thảo văn bản để kiểm tra chuỗi thực sự được xuất. File dùng UTF-8 BOM.
@@ -82,7 +84,7 @@ Mã thoát phải là 0. File `.runtime/test-results/report-times-check.json` l�
 |---|---|
 | `dates` | Kỳ và giờ tạo hiển thị đúng giờ Việt Nam, lịch sử có giờ tạo đúng, nhóm ngày không lệch ngày |
 | `source_csv_unchanged` | CSV giữ nguyên timestamp bản ghi có `Z` trong fixture |
-| `invalid_date_placeholder` | Giờ tạo sai định dạng hiển thị `—` |
+| `invalid_date_placeholder`, `invalid_dates` | `true` và `6`: sáu giá trị giờ tạo không hợp lệ hiển thị `—`; nhóm ngày `2026-02-30` cũng hiển thị `—` |
 
 Bài này kiểm tra ba múi giờ, không chạy ba kích thước màn hình và không tự chụp ảnh. Nó không xác nhận mọi định dạng timestamp, dữ liệu SQL thật hoặc cách Excel nhập ngày giờ. Các mốc trong fixture không đánh giá độ mới của nguồn.
 

@@ -50,6 +50,10 @@ node tests/test_air_overlay.cjs
 
 Bài này đọc `static/air-overlay.js` và dữ liệu ngay trong file test, không gọi mạng hay backend. Kết quả mong đợi là 13 assertion qua; giá trị thiếu vẫn trong suốt, số 0 hợp lệ vẫn được giữ.
 
+Khi sửa cách đọc hoặc hiển thị giờ, chạy thêm `node tests/test_frontend_time.cjs`. Bài này kiểm tra timestamp có/không offset, năm nhuận, ngày/giờ không tồn tại, kiểu dữ liệu sai và ngày đơn khi được cho phép. Nó không cần Python hoặc trình duyệt. Dùng [bài giờ dashboard](dashboard-khi-tai-loi.md#kiểm-tra-giờ-bằng-nodejs-và-edge) và [bài giờ báo cáo/CSV](lich-su-bao-cao.md#kiểm-tra-giờ-bằng-edge) để kiểm tra nơi hiển thị bằng Edge với API mock.
+
+Khi sửa cấu trúc lưới AQI, chạy thêm `node tests/test_air_grid.cjs`: kiểm tra hai trục, bước lưới, kích thước ma trận, số điểm, ô thiếu và số 0. Bài màu/nội suy ở trên không thay thế phần kiểm tra cấu trúc này. Dùng [bài lớp màu với API mock](ban-do-khong-khi.md#kiểm-tra-bằng-dữ-liệu-giả-lập) để xác nhận lưới lỗi giữ lớp cũ, còn lưới rỗng hợp lệ xóa lớp cũ; không cần chạy bài bản đồ có nguồn thật.
+
 ## Kiểm tra thanh vào nhanh bằng Edge
 
 Sau khi cài `requirements-dev.txt` và có Microsoft Edge:
