@@ -30,15 +30,8 @@
 
   const number = (value, digits = 1) => value == null ? '—' : Number(value).toLocaleString('vi-VN', {maximumFractionDigits: digits});
   const date = (value, includeTime = true) => {
-    if (!value) return '—';
-    let source = String(value).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(source)) source += 'T00:00:00+07:00';
-    else if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(source)) {
-      // SQL timestamps without an offset use the monitoring system's Vietnam time.
-      source = source.replace(' ', 'T') + '+07:00';
-    }
-    const parsed = new Date(source);
-    if (!Number.isFinite(parsed.getTime())) return '—';
+    const parsed = window.EnvironmentTime.parse(value, {dateOnly: !includeTime});
+    if (!parsed) return '—';
     const zone = {timeZone: 'Asia/Ho_Chi_Minh'};
     return includeTime
       ? parsed.toLocaleString('vi-VN', {...zone, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'})

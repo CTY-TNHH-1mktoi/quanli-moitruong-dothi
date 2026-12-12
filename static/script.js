@@ -84,13 +84,7 @@ function formatNumber(value, digits) {
 }
 
 function parseDate(iso) {
-  if (typeof iso !== 'string' || !iso.trim()) return null;
-  let source = iso.trim().replace(' ', 'T');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(source)) return null;
-  // SQL timestamps without an offset use the monitoring system's Vietnam time.
-  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(source)) source += '+07:00';
-  const d = new Date(source);
-  return Number.isNaN(d.getTime()) ? null : d;
+  return window.EnvironmentTime.parse(iso);
 }
 
 function dateParts(iso) {

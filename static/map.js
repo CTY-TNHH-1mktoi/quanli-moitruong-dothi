@@ -24,12 +24,8 @@
   let cityLabels;
 
   function sourceTime(value) {
-    if (typeof value !== 'string') return 'chưa rõ thời gian';
-    let iso = value.trim().replace(' ', 'T');
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/i.test(iso)) return 'chưa rõ thời gian';
-    if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(iso)) iso += '+07:00';
-    const parsed = new Date(iso);
-    if (!Number.isFinite(parsed.getTime())) return 'chưa rõ thời gian';
+    const parsed = window.EnvironmentTime.parse(value);
+    if (!parsed) return 'chưa rõ thời gian';
     return parsed.toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh',
       day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
   }

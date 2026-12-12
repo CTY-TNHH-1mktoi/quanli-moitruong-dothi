@@ -113,6 +113,12 @@ def run():
                 assert "Invalid Date" not in status.inner_text()
                 partial = profile(page)
                 assert 0 < partial["painted"] < original["painted"], (partial, original)
+                # An impossible date must not be normalized into a different source day.
+                for stamp in ("2026-02-29T00:00:00Z", "2026-12-06T24:00:00Z"):
+                    payload["ThoiGianNguonDau"] = payload["ThoiGianNguonCuoi"] = stamp
+                    retry.click()
+                    expect(status).to_contain_text("Nguồn lúc chưa rõ thời gian")
+                    assert profile(page) == partial
                 page.screenshot(path=str(OUTPUT / f"air-map-payloads-{width}.png"), full_page=True)
 
                 payload = {**good, "ViDo": [], "KinhDo": [], "AQI": [], "SoDiem": 0}
