@@ -211,7 +211,7 @@
 
   function chooseResult(index) {
     const result = matches[index];
-    if (!result) return;
+    if (!result || result.disabled) return;
     if (result.notifications) {
       search.value = '';
       setNotifications(true);
@@ -240,7 +240,7 @@
     }
     const places = (window.EnvironmentLocation?.places || [])
       .filter((place) => normalize(`${place.Ten} ${place.Nhom || ''}`).includes(term))
-      .map((place) => ({place, name: place.Ten, group: 'Địa điểm'}));
+      .map((place) => ({place, name: place.Ten, group: 'Địa điểm', disabled: !window.EnvironmentLocation.canSelect}));
     matches = [...functions, ...places].slice(0, 8);
     let previousGroup = null;
     matches.forEach((result, index) => {
@@ -258,9 +258,15 @@
       button.className = 'header-search-result';
       button.setAttribute('role', 'option');
       button.setAttribute('aria-selected', 'false');
+      button.setAttribute('aria-disabled', String(Boolean(result.disabled)));
       button.tabIndex = -1;
       button.dataset.searchIndex = String(index);
       button.textContent = result.name;
+      if (result.disabled) {
+        const hint = document.createElement('small');
+        hint.textContent = 'Chờ xử lý xong để đổi địa điểm';
+        button.append(hint);
+      }
       button.addEventListener('pointerdown', (event) => event.preventDefault());
       button.addEventListener('click', () => chooseResult(index));
       results.append(button);
@@ -279,19 +285,24 @@
 
   search.addEventListener('input', renderSearch);
   search.addEventListener('focus', renderSearch);
+  document.addEventListener('locationavailabilitychange', () => {
+    if (document.activeElement === search && !results.hidden) renderSearch();
+  });
   search.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
     if (event.key === 'Escape') { closeSearch(); return; }
     if (event.key === 'Enter' && !results.hidden) {
       event.preventDefault();
-      chooseResult(activeResult < 0 ? 0 : activeResult);
+      chooseResult(activeResult < 0 ? matches.findIndex((result) => !result.disabled) : activeResult);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (results.hidden) renderSearch();
-      if (matches.length) {
-        const index = activeResult < 0 ? (event.key === 'ArrowDown' ? 0 : matches.length - 1)
-          : (activeResult + (event.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
-        highlightResult(index);
+      const selectable = matches.map((result, index) => result.disabled ? -1 : index).filter((index) => index >= 0);
+      if (selectable.length) {
+        const position = selectable.indexOf(activeResult);
+        const next = position < 0 ? (event.key === 'ArrowDown' ? 0 : selectable.length - 1)
+          : (position + (event.key === 'ArrowDown' ? 1 : -1) + selectable.length) % selectable.length;
+        highlightResult(selectable[next]);
       }
     }
   });

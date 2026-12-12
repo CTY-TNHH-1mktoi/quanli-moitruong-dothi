@@ -64,6 +64,8 @@ body.sidebar-open .dashboard-sidebar { transform: translateX(0); visibility: vis
 .search-result-group { padding: 8px 10px 5px; color: #87909f; font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .header-search-result { display: block; width: 100%; padding: 11px 10px; border: 0; border-radius: 6px; background: transparent; color: #374151; text-align: left; font-size: 12px; cursor: pointer; }
 .header-search-result:hover, .header-search-result[aria-selected="true"] { background: #f3f5f8; color: #1f2937; }
+.header-search-result[aria-disabled="true"] { color: #87909f; cursor: wait; }
+.header-search-result small { display: block; margin-top: 4px; font-size: 10px; line-height: 1.5; }
 .search-empty { padding: 16px 10px; color: #7b8493; font-size: 12px; line-height: 1.6; }
 .notification-center { position: relative; }
 .notification-toggle { position: relative; width: 38px; height: 38px; color: #647084; }

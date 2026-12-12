@@ -9,8 +9,8 @@
 | Thao tác | Kết quả |
 |---|---|
 | Gõ tên rồi bấm một kết quả | Chọn địa điểm hoặc mở chức năng tương ứng |
-| Mũi tên xuống/lên | Đổi kết quả đang chọn trong danh sách gợi ý |
-| Enter | Mở kết quả đang chọn; nếu chưa dùng mũi tên thì mở kết quả đầu tiên |
+| Mũi tên xuống/lên | Đổi kết quả đang chọn, bỏ qua địa điểm đang tạm khóa |
+| Enter | Mở kết quả đang chọn; nếu chưa dùng mũi tên thì mở kết quả đầu tiên có thể chọn |
 | Escape | Đóng gợi ý, giữ focus ở ô tìm kiếm, không chuyển mục |
 | Enter khi không có kết quả | Giữ ô tìm kiếm và hiện lời nhắc thử tên khác |
 
@@ -24,11 +24,13 @@ Trình duyệt nhớ địa điểm đã chọn cho lần tải lại nếu cho 
 
 | Trạng thái | Cách xử lý |
 |---|---|
-| Đang tải danh mục | Danh sách và ô tìm kiếm tạm khóa; chờ kết quả hoặc thông báo lỗi |
+| Đang tải danh mục | Danh sách địa điểm tạm khóa; ô tìm kiếm vẫn mở được các mục chức năng |
 | **Tải danh sách địa điểm quá lâu. Hãy thử lại.** | Request danh mục đã vượt 15 giây ở trình duyệt; bấm **Thử lại** cạnh thông báo |
 | **Chưa tải được danh sách địa điểm. Hãy thử lại.** | Có thể do HTTP lỗi, JSON không đọc được hoặc danh sách rỗng; dùng cùng nút **Thử lại** |
 
-Không cần tải lại cả trang để thử lại danh mục. Khi lần đầu thất bại, danh sách địa điểm vẫn khóa; ô tìm kiếm có thể dùng các mục chức năng sau khi phần tải còn lại kết thúc. Tên Hà Nội có sẵn trên giao diện ban đầu không chứng minh danh mục API đã tải thành công.
+Không cần tải lại cả trang để thử lại danh mục. Khi lần đầu thất bại, danh sách địa điểm vẫn khóa; ô tìm kiếm luôn dùng được các mục chức năng. Tên Hà Nội có sẵn trên giao diện ban đầu không chứng minh danh mục API đã tải thành công.
+
+Khi đang đọc hoặc lưu báo cáo, vẫn có thể tìm và mở chức năng khác. Kết quả địa điểm hiện **Chờ xử lý xong để đổi địa điểm** và chưa cho chọn bằng chuột hoặc bàn phím. Khi yêu cầu kết thúc, gợi ý đang mở tự cập nhật để cho chọn lại; không cần gõ lại tên.
 
 Dùng Tab đến **Thử lại**, rồi Enter. Nếu vẫn lỗi, focus trở về nút để thử tiếp; thành công thì chuyển đến nội dung chính. Nếu đã chuyển focus sang chỗ khác trong lúc chờ, kết quả thử lại không kéo focus về. Phản hồi của request đầu đã bị hủy không được thay địa điểm của lần thử lại thành công.
 
@@ -40,15 +42,17 @@ Cần Python đã cài `requirements-dev.txt` và Microsoft Edge. Chạy từ th
 $python = '.\.venv\Scripts\python.exe'
 & $python -B tests/browser/check_header_search.py
 & $python -B tests/browser/check_catalogue_timeout.py
+& $python -B tests/browser/check_search_loading.py
 ```
 
-Hai bài tự mở server tĩnh trên cổng trống, mock mọi API và chặn HTTPS ra ngoài; không dùng `TEST_BASE_URL`, Flask, SQL Server hay model. Chúng chỉ gửi GET đến API mock. Danh mục lấy từ `locations.json`, số AQI và giờ trong fixture không phải số đo mới.
+Ba bài tự mở server tĩnh trên cổng trống, mock mọi API và chặn HTTPS ra ngoài; không dùng `TEST_BASE_URL`, Flask, SQL Server hay model. Chúng chỉ gửi GET đến API mock. Danh mục lấy từ `locations.json`, số AQI và giờ trong fixture không phải số đo mới.
 
 | Tệp trong `.runtime/test-results/` | Kết quả mong đợi ở 1280, 390 và 320 px |
 |---|---|
 | `header-search-check.json` | `api: "mock"`; `keyboard_destination_focus`, `pointer_destination_focus`, `place_focus`, `notifications_focus`, `escape_no_results`, `history_location_preserved` đều `true` |
 | `catalogue-timeout-check.json` | `api: "mock"`, `clock: "virtual"`; `timeout_unblocks_bootstrap`, `retry_keyboard`, `late_response_ignored`, `focus_preserved`, `no_page_errors` đều `true` |
+| `search-loading-check.json` | `api: "mock"`; `pending_catalogue_navigation`, `pending_reports_navigation`, `places_locked_until_ready`, `open_result_updates`, `no_page_errors` đều `true` |
 
-Cả hai phải kết thúc với mã thoát 0, không lỗi JavaScript và không tràn ngang ở ba chiều rộng. Bài tìm kiếm thử chuột, bàn phím, Quay lại và giữ địa điểm sau tải lại. Bài danh mục thử request treo, HTTP 503, thử lại thành công, phản hồi cũ đến muộn và người dùng đã chuyển focus. Đồng hồ ảo vượt mốc 15 giây, không đo độ trễ API thật.
+Cả ba phải kết thúc với mã thoát 0, không lỗi JavaScript và không tràn ngang ở ba chiều rộng. Bài tìm kiếm thử chuột, bàn phím, Quay lại và giữ địa điểm sau tải lại. Bài danh mục thử request treo, HTTP 503, thử lại thành công, phản hồi cũ đến muộn và người dùng đã chuyển focus. Bài tìm kiếm khi đang tải giữ phản hồi danh mục/báo cáo để kiểm tra điều hướng và khóa đổi địa điểm. Đồng hồ ảo vượt mốc 15 giây, không đo độ trễ API thật.
 
 Đối chiếu [mã tìm kiếm](../static/dashboard.js), [mã chọn địa điểm](../static/locations.js), [bài tìm kiếm](../tests/browser/check_header_search.py) và [bài tải danh mục](../tests/browser/check_catalogue_timeout.py) khi sửa. Kết quả mock không xác nhận SQL, quyền schema, định vị thiết bị, độ mới dữ liệu hay trình đọc màn hình. Xem [cách ghi kết quả của lần chạy](kiem-thu-trinh-duyet.md#đọc-và-ghi-kết-quả); không dùng JSON cũ để kết luận lần mới đã qua.

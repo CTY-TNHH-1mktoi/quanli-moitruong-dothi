@@ -3,7 +3,6 @@
 (() => {
   const base = location.protocol === 'file:' ? 'http://127.0.0.1:5000' : '';
   const select = document.getElementById('locationSelect');
-  const search = document.getElementById('locationSearch');
   const retry = document.getElementById('locationRetry');
   const locate = document.getElementById('locateMe');
   const locateLabel = document.getElementById('locateMeLabel');
@@ -13,17 +12,22 @@
   let catalogueLoading = false;
   let locating = false;
   let geolocationVersion = 0;
+  let selectionAvailable = false;
   let selected = {MaDiaDiem: 'hanoi', Ten: 'Hà Nội', ViDo: 21.0285, KinhDo: 105.8542, TenKhuVucTiengOn: 'Cầu Giấy, Hà Nội'};
 
   function syncControls() {
     const busy = catalogueLoading || busyReasons.size > 0;
     select.disabled = busy || !places.length;
     select.setAttribute('aria-busy', String(catalogueLoading));
-    search.disabled = busy;
     retry.disabled = busy;
     locate.disabled = busy || locating || !places.length;
     locate.setAttribute('aria-busy', String(locating));
     locateLabel.textContent = locating ? 'Đang định vị…' : 'Lấy vị trí hiện tại';
+    const available = !select.disabled;
+    if (available !== selectionAvailable) {
+      selectionAvailable = available;
+      document.dispatchEvent(new CustomEvent('locationavailabilitychange'));
+    }
   }
 
   function showGeolocationStatus(message, state) {
@@ -214,6 +218,7 @@
     get ready() { return ready; },
     get current() { return selected; },
     get places() { return places.slice(); },
+    get canSelect() { return selectionAvailable; },
     select: selectPlace,
     setBusy(reason, value) {
       if (value) busyReasons.add(reason); else busyReasons.delete(reason);
