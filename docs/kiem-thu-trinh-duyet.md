@@ -10,13 +10,16 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 |---|---|---|
 | `check_shortcuts.py` | Tự mở server tĩnh ở cổng trống; mock mọi `/api/**`, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_sidebar.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 390/320 px và đổi qua 1280 px | Ảnh/JSON kết quả; chỉ GET, không SQL/model |
+| `check_navigation_tabs.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; Ctrl+bấm mở tab thật | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
+| `check_search_loading.py` | Tự mở server tĩnh ở cổng trống; giữ phản hồi danh mục/báo cáo bằng mock, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_dashboard_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_readings.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; ba cặp múi giờ/kích thước | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_analysis_refresh.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
+| `check_catalogue_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 32 danh mục lỗi mỗi chiều rộng | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
 | `check_report_focus.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON và CSV tải xuống; POST chỉ đến API mock, không lưu SQL/model |
 | `check_report_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả và CSV tải xuống; chỉ GET, không SQL/model |
@@ -49,6 +52,8 @@ Bài shortcuts chờ đủ phản hồi số liệu, lịch sử và cảnh báo
 
 Với menu di động, chạy `python -B tests/browser/check_sidebar.py`. Bài kiểm tra vòng Tab, nền không nhận tương tác, ba cách đóng, giữ địa điểm, Quay lại/Tiến, đổi hash và focus khi đổi kích thước. Hai lượt bắt đầu ở 390/320 px rồi đổi sang 1280 px và quay lại; xem [thao tác và các trường kết quả](dieu-huong-menu.md).
 
+Với mở mục ở tab mới, chạy `python -B tests/browser/check_navigation_tabs.py`. Bài mở bốn tab con bằng Ctrl+bấm ở mỗi chiều rộng 1280/390/320 px, giữ địa điểm và tab gốc, rồi kiểm tra bấm thường chuyển focus. Meta/Shift/Alt chỉ được kiểm tra bằng sự kiện tổng hợp; xem [phạm vi bài tab mới](dieu-huong-menu.md#mở-một-mục-ở-tab-mới).
+
 Với ô tìm kiếm đầu trang, chạy `python -B tests/browser/check_header_search.py`. Bài kiểm tra chọn chức năng/địa điểm bằng bàn phím và chuột, chuyển focus đến nội dung, mở cảnh báo, Escape, không có kết quả và giữ địa điểm sau tải lại ở 1280/390/320 px.
 
 Kiểm tra API số liệu bị treo, thử cập nhật lại và đổi địa điểm khi request cũ chưa xong:
@@ -67,7 +72,7 @@ Với giờ dashboard/cảnh báo/xu hướng, chạy `python -B tests/browser/c
 
 Danh mục địa điểm có thời hạn 15 giây, sau đó có thể thử lại mà không tải lại trang. Chạy `python -B tests/browser/check_catalogue_timeout.py` để kiểm tra timeout, lỗi HTTP, phản hồi cũ và focus sau khi thử lại ở 1280/390/320 px. Đồng hồ ảo chỉ vượt thời hạn phía giao diện, không đo tốc độ API thật.
 
-Xem [hướng dẫn tìm địa điểm và thử lại danh mục](tim-dia-diem.md) để đối chiếu phím thao tác, focus sau khi chọn/thử lại và các trường JSON kết quả của hai bài tìm kiếm/danh mục.
+Với danh mục HTTP 200 nhưng sai cấu trúc, chạy `python -B tests/browser/check_catalogue_payloads.py`; với tìm kiếm lúc danh mục/báo cáo chưa trả về, chạy `python -B tests/browser/check_search_loading.py`. Hai bài kiểm tra trang không mắc kẹt, chức năng vẫn chọn được, địa điểm đang khóa bị bỏ qua bằng bàn phím và thử lại khôi phục danh mục. Xem [hướng dẫn tìm địa điểm và thử lại danh mục](tim-dia-diem.md) để đối chiếu điều kiện nhận dữ liệu, focus và các trường JSON kết quả.
 
 Kiểm tra tải thêm lịch sử báo cáo bằng bàn phím:
 
@@ -95,13 +100,16 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 |---|---|
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
 | Menu di động | `sidebar-check.json`, `sidebar-390.png`, `sidebar-320.png` |
+| Mở mục ở tab mới | `navigation-tabs-check.json`; không có ảnh |
 | Tìm kiếm đầu trang | `header-search-check.json` |
+| Tìm kiếm khi đang tải | `search-loading-check.json`, `search-loading-<width>.png` |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Cấu trúc phản hồi dashboard | `dashboard-payloads-check.json` |
 | Kiểu và phạm vi chỉ số | `dashboard-readings-check.json`, `dashboard-readings-<width>.png` |
 | Giờ dashboard/cảnh báo/xu hướng | `dashboard-times-check.json`; ba cặp múi giờ/kích thước, không có ảnh |
 | Xóa tư vấn cũ khi cập nhật | `analysis-refresh-check.json` |
 | Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
+| Danh mục sai cấu trúc | `catalogue-payloads-check.json`; không có ảnh |
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
 | Focus khi mở/tạo báo cáo | `report-focus-check.json`, `report-focus-<width>.png` |
 | Cấu trúc phản hồi báo cáo | `report-payloads-check.json` |
