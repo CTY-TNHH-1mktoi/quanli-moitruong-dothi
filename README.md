@@ -107,6 +107,7 @@ Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem
 - [Tìm địa điểm và thử lại danh mục](docs/tim-dia-diem.md): chọn bằng bàn phím, giữ địa điểm khi tải lại và xử lý danh mục quá hạn.
 - [Dashboard khi tải lỗi](docs/dashboard-khi-tai-loi.md): thử lại, phân biệt JSON sai với thiếu tư vấn và kiểm tra bằng API giả lập.
 - [Lớp màu bản đồ AQI](docs/ban-do-khong-khi.md): phân biệt lưới lỗi, lớp cũ và vùng thiếu dữ liệu; kiểm tra canvas bằng API giả lập.
+- [Trạng thái Random Forest](docs/phan-loai-random-forest.md): năm đầu vào, lỗi model/thiếu dữ liệu và cách kiểm tra không nạp trọng số.
 - [Lịch sử báo cáo](docs/lich-su-bao-cao.md): tải thêm bằng bàn phím, giờ Việt Nam/CSV và kiểm tra sau lỗi lưu.
 - [Hướng dẫn đóng góp](CONTRIBUTING.md): nhánh thành viên, commit và pull request.
 - [Tài liệu lịch sử](docs/archive/README.md): các lần phục hồi, kiểm thử và kế hoạch cũ.

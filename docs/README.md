@@ -17,6 +17,7 @@
 | [Kiểm tra offline](kiem-thu-offline.md) | Chọn nhóm mock, chạy Edge trên server tĩnh và hiểu giới hạn kết quả |
 | [Kết nối và giao dịch SQL](kiem-thu-ket-noi-sql.md) | Đóng kết nối khi lỗi, thử lại schema và cache sau commit bằng mock |
 | [Dữ liệu nguồn và cache](kiem-thu-du-lieu-nguon.md) | Snapshot SQL hỏng, giờ tương lai, lô AQI lỗi và giữ cache tiếng ồn cũ |
+| [Trạng thái Random Forest](phan-loai-random-forest.md) | Năm đầu vào, nhãn RF độc lập với US AQI và kiểm tra thiếu dữ liệu khi không có model |
 | [Kiểm tra trình duyệt](kiem-thu-trinh-duyet.md) | Chọn script theo server, mạng và nơi ghi dữ liệu; đọc ảnh/JSON kết quả |
 | [Đóng góp mã nguồn](../CONTRIBUTING.md) | Nhánh thành viên, cách kiểm tra và mở PR |
 | [Phân tích và thiết kế hệ thống](system-analysis-design/BAO_CAO_TONG_HOP.md) | Chức năng, kiến trúc, dữ liệu và sơ đồ hệ thống |

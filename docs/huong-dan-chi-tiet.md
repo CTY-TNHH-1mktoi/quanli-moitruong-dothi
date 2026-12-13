@@ -220,6 +220,8 @@ Lớp màu dùng dữ liệu **Open-Meteo / CAMS Global**, không phải AccuWea
 
 ## Giới hạn của mô hình Random Forest
 
+Để đọc ba trạng thái trong `DuDoanRF`, phân biệt nhãn với US AQI và thử nhánh thiếu dữ liệu mà không nạp file, xem [hướng dẫn trạng thái Random Forest](phan-loai-random-forest.md). HTTP 200 của cập nhật hoặc health không xác nhận RF đã chạy được.
+
 `train_environment_rf.py` tạo nhãn không khí từ ngưỡng PM2.5 (`≤12`, `≤35.4`, `≤150`, `>150` µg/m³) và nhãn tiếng ồn từ ngưỡng (`<55`, `<70`, `≥70` dBA). Đây là nhãn minh họa, không phải dữ liệu được chuyên gia gán nhãn. Mô hình học từ dữ liệu cảm biến iSCAPE ở châu Âu, còn ứng dụng dự đoán bằng dữ liệu Open-Meteo và NoiseCapture ở Việt Nam. Các nguồn và vị trí đo khác nhau nên kết quả chỉ mang tính tham khảo; không dùng như AQI chính thức hoặc tư vấn sức khỏe. File metadata đánh giá chưa được cung cấp cùng mô hình gốc.
 
 Để tái huấn luyện, chạy `python train_environment_rf.py`. Script sẽ tải các CSV iSCAPE về `iscape_data/` và ghi đè `environment_rf.joblib`, đồng thời tạo `environment_rf_metadata.json` chứa thông tin tập dữ liệu và báo cáo thử nghiệm. Cần kết nối Internet và nên sao lưu mô hình trước khi chạy.
