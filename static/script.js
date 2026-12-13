@@ -521,18 +521,28 @@ async function loadAll(changed = false) {
     getJSON(window.EnvironmentLocation.query('/api/canhbao?limit=8', identifier), controller.signal),
   ]);
   if (version !== refreshVersion) { clearTimeout(slowTimer); return; }
+  const failedSections = [];
   try {
     if (history.status === 'rejected') throw history.reason;
     renderTrend(history.value);
-  } catch (error) { renderTrendFailed(); }
+  } catch (error) {
+    renderTrendFailed();
+    failedSections.push('lịch sử PM2.5');
+  }
   try {
     if (alerts.status === 'rejected') throw alerts.reason;
     renderAlerts(alerts.value);
-  } catch (error) { renderAlertsFailed(error.message); }
+  } catch (error) {
+    renderAlertsFailed(error.message);
+    failedSections.push('lịch sử cảnh báo');
+  }
 
   clearTimeout(slowTimer);
-  if (currentOk) setStatus('ok', 'Hệ thống hoạt động');
-  else setStatus('error', 'Chưa lấy được dữ liệu mới');
+  if (!currentOk) setStatus('error', 'Chưa lấy được dữ liệu mới');
+  else if (failedSections.length) {
+    setStatus('error', 'Chưa tải đủ dữ liệu');
+    showError(`Đã tải chỉ số hiện tại, nhưng chưa tải được ${failedSections.join(' và ')}. Hãy thử cập nhật lại.`);
+  } else setStatus('ok', 'Hệ thống hoạt động');
   $('#mainContent').setAttribute('aria-busy', 'false');
   loading = false;
 }

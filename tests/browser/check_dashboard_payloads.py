@@ -33,6 +33,8 @@ def run():
                     body = responses[path]
                     if body == "bad-json":
                         route.fulfill(content_type="application/json", body="{")
+                    elif body == "http-error":
+                        route.fulfill(status=503, json={"loi": "Lỗi nguồn giả lập."})
                     else:
                         route.fulfill(content_type="application/json", body=json.dumps(body))
 
@@ -64,23 +66,34 @@ def run():
                         expect(page.locator("#warningHistory")).to_have_attribute("data-alert-status", "error")
                         expect(page.locator("#warningHistory")).to_contain_text("không đúng định dạng")
 
-                # A broken secondary response must not discard a valid current reading.
-                responses = {current_path: {"DuLieu": {"US_AQI": 65}}, history_path: [None], alerts_path: None}
-                refresh.click()
-                expect(main).to_have_attribute("aria-busy", "false")
-                expect(page.locator("#aqiValue")).to_have_text("65")
-                expect(page.locator("#errorBox")).to_be_hidden()
-                expect(page.locator("#warningHistory")).to_have_attribute("data-alert-status", "error")
+                # Secondary failures must be visible even with valid current readings.
+                for history, alerts, failed in (
+                    ([None], [], "lịch sử PM2.5"),
+                    ([], "bad-json", "lịch sử cảnh báo"),
+                    ("http-error", "http-error", "lịch sử PM2.5 và lịch sử cảnh báo"),
+                ):
+                    responses = {current_path: {"DuLieu": {"US_AQI": 65}}, history_path: history, alerts_path: alerts}
+                    refresh.click()
+                    expect(main).to_have_attribute("aria-busy", "false")
+                    expect(page.locator("#aqiValue")).to_have_text("65")
+                    expect(page.locator("#statusText")).to_have_text("Chưa tải đủ dữ liệu")
+                    expect(page.locator("#statusPill")).to_have_class("status-pill error")
+                    expect(page.locator("#errorBox")).to_be_visible()
+                    expect(page.locator("#errorText")).to_have_text(
+                        f"Đã tải chỉ số hiện tại, nhưng chưa tải được {failed}. Hãy thử cập nhật lại.")
+                    expect(refresh).to_be_enabled()
                 responses = {current_path: {"DuLieu": {"US_AQI": 65}}, history_path: [], alerts_path: []}
-                refresh.click()
+                page.locator("#retryBtn").click()
                 expect(main).to_have_attribute("aria-busy", "false")
                 expect(page.locator("#aqiValue")).to_have_text("65")
                 expect(page.locator("#errorBox")).to_be_hidden()
+                expect(page.locator("#statusText")).to_have_text("Hệ thống hoạt động")
                 expect(page.locator("#warningHistory")).to_have_attribute("data-alert-status", "ready")
                 assert not errors, errors
                 assert all(method == "GET" for _, method in calls), calls
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 results.append({"width": width, "invalid_payloads": 5, "refresh_unlocked": True,
+                                "partial_failure_cases": 3, "retry_clears_partial_error": True,
                                 "snapshot_preserved": True, "independent_errors": True,
                                 "recovery": True, "no_page_errors": True})
                 context.close()
