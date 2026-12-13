@@ -20,6 +20,7 @@
   const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
   const isReportId = (value) => Number.isSafeInteger(value) && value > 0;
   const isPeriod = (value) => [1, 7, 30].includes(value);
+  const hasNumbers = (row, fields) => fields.every((field) => row[field] == null || Number.isFinite(row[field]));
 
   function node(tag, text, className) {
     const element = document.createElement(tag);
@@ -102,6 +103,16 @@
     }
     if (expectedId !== undefined && report.MaBaoCao !== expectedId) {
       throw new Error('Mã báo cáo trả về không khớp với báo cáo đã chọn. Hãy tải lại lịch sử.');
+    }
+    if (!hasNumbers(report.TongQuan, ['TyLeBanGhiCoCanhBao'])
+        || !report.ChiSo.every((metric) => isCount(metric.SoBanGhi) && isCount(metric.VuotNguongLuuY)
+          && hasNumbers(metric, ['TrungBinh', 'ThapNhat', 'CaoNhat', 'GanNhat', 'ThayDoi', 'TyLeNguongLuuY']))
+        || !report.XuHuong.every((bucket) => isCount(bucket.SoBanGhi) && isCount(bucket.SoBanGhiPM25)
+          && hasNumbers(bucket, ['TrungBinhPM25', 'CaoNhatPM25']))
+        || !report.CanhBaoTheoLoai.every((item) => isCount(item.SoCanhBao) && isCount(item.SoCanhBaoCao))
+        || !report.Nguon.every((source) => isCount(source.SoBanGhi))
+        || !report.DuLieu.every((row) => hasNumbers(row, ['PM25', 'PM10', 'NhietDo', 'DoAm', 'TiengOn']))) {
+      throw new Error('Báo cáo có số liệu không đúng định dạng. Hãy chọn bản khác hoặc tải lại lịch sử.');
     }
   }
 

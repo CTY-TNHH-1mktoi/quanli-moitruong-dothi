@@ -48,6 +48,14 @@ Ví dụ fixture có hai bản ghi PM2.5 là `-50` và `50`: tổng vẫn là 2,
 
 Quy tắc này không sửa hàng SQL nguồn, giờ hoặc cảnh báo đã lưu, cũng không tính lại báo cáo cũ khi mở. Đọc `GhiChu` và nội dung của đúng bản đang xem; số bản ghi tổng không cho biết từng chỉ số có đủ dữ liệu để tính thống kê hay chưa.
 
+### Số liệu sai kiểu trong phản hồi báo cáo
+
+Trước khi hiển thị hoặc dùng làm nguồn CSV, giao diện kiểm tra kiểu số của thống kê, xu hướng và năm chỉ số trong `DuLieu`. Chuỗi số như `"0"`, chuỗi rỗng, boolean, mảng/object và số không hữu hạn bị từ chối; số bản ghi/cảnh báo phải là số nguyên không âm. Số liệu thiếu (`null` hoặc trường không có) vẫn hiển thị `—`; CSV để trống chỉ số thiếu. Số 0 và số âm hữu hạn được giữ nguyên, không tính lại hay sửa dữ liệu lịch sử.
+
+Khi báo **Báo cáo có số liệu không đúng định dạng**, nội dung và nguồn CSV đang mở vẫn giữ nguyên; kiểm tra mã bản cũ trước khi xuất. Quy tắc áp dụng cả phản hồi mở bản đã lưu và phản hồi tạo mới. Lỗi phản hồi tạo mới không xác nhận thao tác lưu đã bị hủy; tải lại lịch sử để đối chiếu trước khi tạo tiếp.
+
+Chạy `python -B tests/browser/check_report_numbers.py` để kiểm tra bằng Edge ở 1280/390/320 px. Script tự mở server tĩnh ở cổng trống, mock mọi API và chặn HTTPS ngoài; POST chỉ đến mock, không lưu SQL hoặc nạp model. Kết quả `.runtime/test-results/report-numbers-check.json` có `api: "mock"`, `invalid_reports_rejected: 34` ở mỗi chiều rộng; kiểm tra giữ nguyên nội dung/CSV sau lỗi, mở khóa nút, phản hồi lưu lỗi và khôi phục với số 0, nhiệt độ âm, chỉ số thiếu. Ảnh `report-numbers-<width>.png` chụp sau khôi phục. Bài không mở hộp thoại in, Excel hoặc xác nhận SQL/API thật.
+
 ## Đọc giờ báo cáo và đối chiếu CSV
 
 Giờ trong nội dung và lịch sử báo cáo luôn hiển thị theo Việt Nam (`Asia/Ho_Chi_Minh`), kể cả khi máy hoặc trình duyệt ở múi giờ khác. Các trường thời gian có ý nghĩa riêng:
