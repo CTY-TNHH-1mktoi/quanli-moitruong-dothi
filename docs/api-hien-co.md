@@ -24,6 +24,32 @@ Các GET nghiệp vụ nhận `location` ở query string. `POST /api/capnhat` c
 
 GET không đồng nghĩa với không ghi database trong repo này. Khi chỉ kiểm tra mã, dùng Flask test client và mock thay vì gọi các endpoint nghiệp vụ lên ứng dụng đang dùng. Health qua cũng không xác nhận quyền chạy các bước chuẩn bị schema.
 
+## Đọc dữ liệu giám sát đã lưu
+
+`/api/dulieu/moinhat` và `/api/dulieu/lichsu` đọc các hàng `NguonDL`, không gọi nguồn để tạo số đo mới. Phản hồi khác snapshot của `/api/capnhat`:
+
+| Phản hồi | Cấu trúc và cách đọc |
+|---|---|
+| `/api/capnhat` | Object có `DuLieu`, `DuDoanRF`, `PhanTich`, `CanhBao` và `DiaDiem`; có thể dùng lại snapshot hoặc thu thập/lưu mới |
+| `/api/dulieu/moinhat` | Một object chứa các cột SQL như `Manguon`, `ThoiGian`, `PM25`, `TiengOn`, `MaDiaDiem`, `ChiTiet`; chưa có hàng thì `{}` |
+| `/api/dulieu/lichsu` | Mảng các hàng cùng dạng với bản mới nhất; chưa có hàng thì `[]` |
+| `/api/canhbao`, `/api/phantich` | Mảng các cột của bảng cảnh báo/phân tích, lọc địa điểm qua `Manguon`; API không bọc thêm `DiaDiem` hay `DuLieu` |
+
+Các giá trị SQL `DECIMAL` được chuyển thành số JSON, `DATETIME` thành chuỗi ISO không có offset; `NULL` giữ là `null`. Riêng `ChiTiet` vẫn là **chuỗi JSON đã lưu**, không tự giải mã thành object. Hàng cũ có thể thiếu nội dung này. Không đọc `row.DuLieu` từ phản hồi mới nhất hoặc giả định `US_AQI` là cột SQL trực tiếp: snapshot đầy đủ được lưu trong `ChiTiet` khi cập nhật thành công.
+
+“Mới nhất” là mới nhất **trong SQL của địa điểm đó**, không xác nhận nguồn còn mới. Thứ tự được chọn theo `ThoiGian DESC, Manguon DESC`; lịch sử lấy tối đa `limit` hàng mới nhất rồi đảo thành cũ → mới để vẽ biểu đồ. Cảnh báo và phân tích vẫn là mới → cũ, khi trùng giờ lần lượt ưu tiên `Macanhbao` hoặc `Maphantich` lớn hơn. Không đảo các mảng này chỉ vì biểu đồ lịch sử dùng thứ tự khác.
+
+Bốn route đọc trên từ chối `location` rỗng/không tồn tại bằng 400 trước khi chuẩn bị schema hoặc truy vấn; không rơi về Hà Nội. Kết quả `{}`/`[]` với HTTP 200 là chưa có bản ghi phù hợp, khác SQL lỗi 503 và khác kết luận môi trường an toàn. Việc đọc vẫn có thể chuẩn bị schema địa điểm như bảng ở trên.
+
+Kiểm tra quy tắc địa điểm bằng Flask test client, không mở server:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_monitoring_api.py -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_locations.py -v
+```
+
+`test_monitoring_api.py` kiểm tra địa điểm sai bị chặn trước schema/truy vấn. `test_locations.py` kiểm tra tham số địa điểm được truyền vào bốn truy vấn, cùng cache và ngữ cảnh riêng từng nơi. Hai nhóm dùng SQL/API và sinh phản hồi giả lập; chúng không xác nhận schema, nội dung hay thứ tự hàng do SQL Server thật trả về. Thứ tự và cấu trúc ở trên được đối chiếu trực tiếp với route và `rows_to_dicts` trong [app.py](../app.py).
+
 ## Phân trang và kỳ báo cáo
 
 | Endpoint | Tham số | Mặc định | Khoảng nhận sau khi giới hạn |
