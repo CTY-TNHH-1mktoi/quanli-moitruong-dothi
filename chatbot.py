@@ -861,9 +861,9 @@ def _consultation_reply(message, history):
     if (clock and not future_period(message) and _reading_followup_label(message)
             and not re.search(r'\b(hom nay|hien tai|bay gio|luc nay)\b', question)):
         return f'Bạn muốn xem lúc {clock_label(clock)} hôm nay hay ngày nào khác?'
-    if (invalid_clock(message) and is_environment_question(without_locations(message), history)
+    if (invalid_clock(message) and is_environment_question(message, history)
             and (_requested_fields(message, history) != ()
-                 or is_activity_question(message, history) or is_time_followup(without_locations(message))
+                 or is_activity_question(message, history) or is_time_followup(message)
                  or _air_forecast_topic(message, history) is not None
                  or _weather_forecast_topic(message, history) is not None)):
         if multiple_clocks(message):

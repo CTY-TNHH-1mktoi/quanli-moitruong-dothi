@@ -153,7 +153,12 @@ def is_time_followup(message):
     """A time-only conversational turn can inherit a topic, never a new subject."""
     from chat_time_context import explicit_clock,invalid_clock,multiple_clocks,without_clock,relative_duration
     has_clock=explicit_clock(message) is not None or invalid_clock(message)
-    question = _intent_text(without_clock(message) if has_clock else message)
+    if has_clock:
+        from location_catalog import without_locations
+        # Remove the clock before place matching normalizes its punctuation.
+        question = _intent_text(without_locations(without_clock(message)))
+    else:
+        question = _intent_text(message)
     relative = relative_duration(message)
     if relative and not has_clock:
         question = _intent_text(relative.string[:relative.start()] + 'mot gio nua'
