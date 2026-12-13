@@ -284,7 +284,7 @@ Snapshot giữ riêng thời gian từng nguồn với giờ cập nhật dashbo
 
 Thời gian chỉ đi kèm chỉ số có dữ liệu hợp lệ và liên quan câu hỏi. Giữ giờ và offset của nguồn; timestamp thiếu hoặc sai định dạng được bỏ qua, không lấy giờ refresh điền vào. Thêm metadata này không tự làm dữ liệu cũ thành số đo hiện tại.
 
-Kiểm tra phản hồi trực tiếp, JSON, xử lý bận và hủy khi mất kết nối: `.\.venv\Scripts\python.exe -m unittest discover -s tests`.
+Kiểm tra phản hồi JSON/SSE, xử lý bận và hủy khi mất kết nối bằng `test_chat_stream.py` theo [các nhóm offline](kiem-thu-offline.md#chọn-nhóm-theo-phần-sửa). Bài này dùng hàm sinh hoặc model/tokenizer giả, không đánh giá câu trả lời của trọng số thật.
 
 Cách chạy dựa trên tài liệu Qwen về [llama.cpp và chuyển đổi GGUF](https://qwen.readthedocs.io/en/v2.5/run_locally/llama.cpp.html), [Transformers](https://qwen.readthedocs.io/en/v2.5/inference/chat.html), và [binary chính thức llama.cpp b11471](https://github.com/ggml-org/llama.cpp/releases/tag/b11471).
 
@@ -302,10 +302,10 @@ Nếu chỉ kiểm tra mã trong môi trường riêng hoặc sparse checkout, d
 
 Trong lúc train nền, chatbot vẫn dùng bản GGUF đang được áp dụng khi đủ RAM (tối thiểu 3 GiB để nạp, 2 GiB khi đã nạp), với tối đa 2 luồng CPU. Các câu có kiến thức và số liệu đã kiểm tra được trả lời trực tiếp. Đặt `CHATBOT_CHAT_DURING_TRAINING=0` để chỉ phục vụ các câu này khi train; mô hình Transformers không được nạp thêm cùng lượt train. Thay đổi này không tự thay trọng số đang dùng bằng adapter thử nghiệm.
 
-Chạy kiểm thử Python và kiểm tra phép nội suy/thang màu JavaScript:
+Chạy nhóm JSON/SSE bằng mock và kiểm tra phép nội suy/thang màu JavaScript:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_stream.py -v
 node tests/test_air_overlay.cjs
 ```
 
@@ -318,6 +318,8 @@ Có thể chạy riêng phần health và thời gian nguồn:
 ```
 
 Các bài này dùng kết nối SQL hoặc nguồn dự báo giả lập theo tình huống cần kiểm tra; test dự báo cố định giờ để không phụ thuộc ngày chạy. Chúng chưa kiểm tra SQL Server thật hoặc chất lượng câu trả lời từ model thật.
+
+Không bỏ bộ lọc `-p` chỉ để chạy nhiều bài hơn: thư mục `tests/` còn có bài đọc model, sinh câu trả lời và chuẩn bị dữ liệu huấn luyện. Xem [yêu cầu từng nhóm và cách dùng interpreter ngoài checkout](kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục) trước khi mở rộng phạm vi.
 
 Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu cố định nằm trong `tests/fixtures/`. Cần Microsoft Edge và thư viện tùy chọn:
 

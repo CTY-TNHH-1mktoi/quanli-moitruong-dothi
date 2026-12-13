@@ -4,6 +4,29 @@
 
 Các nhóm dưới đây kiểm tra những phần đã có mà không cần Flask chạy ở cổng 5000, SQL Server, API môi trường hay trọng số Xanh Non. Chúng vẫn cần thư viện Python trong `requirements.txt`; bài stream dùng tensor PyTorch với model giả, không nạp trọng số. Chạy từ thư mục gốc repo, bằng Python của môi trường đã cài thư viện.
 
+## Chuẩn bị đúng môi trường và thư mục
+
+| Nhóm kiểm tra | Yêu cầu để chạy |
+|---|---|
+| Python/Flask với SQL và nguồn giả | Python đã cài `requirements.txt`; không cần SQL Server hoạt động hoặc file trọng số |
+| JavaScript thuần (`test_air_overlay.cjs`, `test_air_grid.cjs`, `test_frontend_time.cjs`) | Node.js; không cần môi trường Python hoặc Microsoft Edge |
+| Giao diện trên server tĩnh với API mock | Python có `requirements-dev.txt` và Microsoft Edge; chọn script trong [bảng trình duyệt](kiem-thu-trinh-duyet.md#server-mạng-và-lưu-trữ) |
+
+`requirements-dev.txt` chỉ bổ sung Playwright, không cài các thư viện ứng dụng. Nếu chạy cả unittest và trình duyệt, cài cả hai file vào cùng interpreter. Các file `requirements-train.txt` và `requirements-convert.txt` dành cho tác vụ khác; không cần chúng để chạy các nhóm trên. Không phải mọi script trình duyệt đều dùng server tĩnh: bài góp ý/tích lũy còn import Flask và ghi SQLite tạm.
+
+Ví dụ tạo môi trường mới để kiểm tra cả backend và giao diện:
+
+```powershell
+python -m venv .venv
+$python = '.\.venv\Scripts\python.exe'
+& $python -m pip install -r requirements.txt -r requirements-dev.txt
+& $python -m pip check
+```
+
+Nếu đã có môi trường ngoài checkout, chỉ đổi `$python` thành đường dẫn đầy đủ đến `python.exe` đó; vẫn đứng tại **gốc checkout đang kiểm tra**. Không chuyển sang repo chứa môi trường Python để chạy test, vì unittest discovery và các đường dẫn `tests/` sẽ đọc mã của thư mục hiện tại. Dùng `& $python --version` để xác nhận interpreter; không cần activate hoặc tạo lại môi trường đã có.
+
+Chọn từng file bằng `-p` như bên dưới. `unittest discover -s tests` không có bộ lọc còn tìm các bài model, chuẩn bị dữ liệu và huấn luyện; một số bài đọc trọng số hoặc sinh phản hồi thật. Không dùng lệnh toàn bộ đó làm kiểm tra mặc định cho sparse checkout. `CHATBOT_PRELOAD=0` chỉ hoãn nạp model khi chạy ứng dụng, không biến các bài tích hợp thành mock.
+
 ## Chọn nhóm theo phần sửa
 
 | File test | Nội dung kiểm tra | Phần được giả lập |

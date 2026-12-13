@@ -93,6 +93,8 @@ node tests/test_air_overlay.cjs
 
 Các bài Python trên dùng SQL giả lập. Xem [chọn nhóm kiểm tra offline](docs/kiem-thu-offline.md) để kiểm tra bản đồ, giờ nguồn và JSON/SSE của chat khi không có SQL/model. Cách chạy kiểm thử tích hợp có trong [hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md#kiểm-thử).
 
+Nếu Python nằm ngoài checkout hoặc chỉ kiểm tra JavaScript/giao diện, xem [yêu cầu từng nhóm và thư mục chạy](docs/kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục). Giữ bộ lọc `-p` khi chạy unittest; cả thư mục `tests/` còn có các bài đọc trọng số và huấn luyện.
+
 Khi sửa truy vấn hoặc lưu dữ liệu, dùng [kiểm tra kết nối và giao dịch SQL](docs/kiem-thu-ket-noi-sql.md) để kiểm tra đóng kết nối khi lỗi và cache sau commit. Health qua không xác nhận quyền schema hoặc khả năng lưu dữ liệu nghiệp vụ.
 
 Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem [cách kiểm tra dữ liệu nguồn và cache](docs/kiem-thu-du-lieu-nguon.md). Hướng dẫn chỉ rõ phần được giả lập và phân biệt dữ liệu thiếu với lỗi trả 502/503.
