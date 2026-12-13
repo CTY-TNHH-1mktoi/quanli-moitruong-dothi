@@ -119,8 +119,8 @@ def forecast_window(message, now=None):
     """Resolve a requested relative date/period in Vietnam local time."""
     now = (now or local_now()).astimezone(VN_TIME)
     question = normalized(message)
-    from chat_time_context import explicit_clock, invalid_clock, relative_duration
-    if invalid_clock(message):
+    from chat_time_context import explicit_clock, invalid_clock, relative_duration, multiple_relative_durations
+    if invalid_clock(message) or multiple_relative_durations(message):
         return None
     date = now.date()
     if re.search(r"\bngay kia\b", question):

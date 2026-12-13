@@ -18,9 +18,19 @@ def _plain(text):
 
 def relative_duration(text):
     """Keep the whole numeric token before normalization removes its punctuation."""
-    return re.search(
+    matches = relative_durations(text)
+    return matches[0] if matches else None
+
+
+def relative_durations(text):
+    """Retain every relative amount, rather than silently choosing the first."""
+    return list(re.finditer(
         r'(?<![\w.,/+−-])([+−-]?\s*\d+(?:\s*[.,/]\s*\d+)*|mot|hai|ba)'
-        r'\s+(gio|phut|ngay)\s+nua\b', _plain(text))
+        r'\s+(gio|phut|ngay)\s+nua\b', _plain(text)))
+
+
+def multiple_relative_durations(text):
+    return len(relative_durations(text)) > 1
 
 
 def _matches(text):

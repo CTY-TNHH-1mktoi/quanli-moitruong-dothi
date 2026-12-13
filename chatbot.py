@@ -24,7 +24,8 @@ from chat_clarification import (clarification_reply, resolve_topic_choice,
                                 single_topic_question, topic_kinds)
 from location_catalog import (LOCATIONS, get_location, named_location,
                               location_followup, without_locations,location_mentions)
-from chat_time_context import explicit_clock,without_clock,clock_label,invalid_clock,multiple_clocks
+from chat_time_context import (explicit_clock,without_clock,clock_label,invalid_clock,multiple_clocks,
+                               multiple_relative_durations)
 from chat_air_data import local_now
 from model_release import read_release
 from training_state import training_in_progress
@@ -715,7 +716,7 @@ _FOLLOWUP_READINGS = (
 
 def _reading_followup_label(message):
     """Only a short request for readings can reuse an earlier place and time."""
-    if invalid_clock(message):
+    if invalid_clock(message) or multiple_relative_durations(message):
         return None
     text = without_clock(message) if explicit_clock(message) else message
     text = strip_time_references(without_locations(text))
@@ -781,8 +782,8 @@ def _reading_followup_question(message, history):
 
 def _dialogue_question(message, history):
     """Resolve short answers using user topics, never old assistant measurements."""
-    if invalid_clock(message):
-        return message  # Preserve the invalid token until the time clarification.
+    if invalid_clock(message) or multiple_relative_durations(message):
+        return message  # Preserve the complete time request until clarification.
     message = resolve_topic_choice(message, history)
     reading = _reading_followup_question(message, history)
     if reading is not None:
@@ -857,6 +858,9 @@ def _dialogue_question(message, history):
 def _consultation_reply(message, history):
     """Ask one useful question when a consultation has not specified its time."""
     question = _plain_question(message).strip(" .?!")
+    if multiple_relative_durations(message) and is_environment_question(message, history):
+        return ('Bạn chọn giúp mình một thời điểm nhé; '
+                'mình chưa tra nhiều khoảng thời gian tương đối trong cùng câu hỏi.')
     clock = explicit_clock(message)
     if (clock and not future_period(message) and _reading_followup_label(message)
             and not re.search(r'\b(hom nay|hien tai|bay gio|luc nay)\b', question)):

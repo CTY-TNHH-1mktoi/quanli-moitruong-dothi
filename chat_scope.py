@@ -151,21 +151,28 @@ def current_time_reply(message):
 
 def is_time_followup(message):
     """A time-only conversational turn can inherit a topic, never a new subject."""
-    from chat_time_context import explicit_clock,invalid_clock,multiple_clocks,without_clock,relative_duration
+    from chat_time_context import explicit_clock,invalid_clock,multiple_clocks,without_clock,relative_durations
     has_clock=explicit_clock(message) is not None or invalid_clock(message)
-    if has_clock:
+    relatives = relative_durations(message)
+    several_durations = len(relatives) > 1
+    if has_clock or several_durations:
         from location_catalog import without_locations
         # Remove the clock before place matching normalizes its punctuation.
-        question = _intent_text(without_locations(without_clock(message)))
+        text = message
+        if several_durations:
+            text = relatives[0].string
+            for match in reversed(relatives):
+                text = text[:match.start()] + ' ' + text[match.end():]
+        question = _intent_text(without_locations(without_clock(text)))
     else:
         question = _intent_text(message)
-    relative = relative_duration(message)
-    if relative and not has_clock:
+    relative = relatives[0] if relatives else None
+    if relative and not has_clock and not several_durations:
         question = _intent_text(relative.string[:relative.start()] + 'mot gio nua'
                                 + relative.string[relative.end():])
-    if has_clock:
+    if has_clock or several_durations:
         question=re.sub(r'\b(?:luc|vao|khoang)\b',' ',question)
-        if multiple_clocks(message):
+        if multiple_clocks(message) or several_durations:
             question=re.sub(r'\b(?:tu|den|toi|hay|hoac|va)\b',' ',question)
         question=re.sub(r'\b(?:doi sang|chuyen sang|doi lai|xem lai)\b',' ',question)
         question=' '.join(question.split())
