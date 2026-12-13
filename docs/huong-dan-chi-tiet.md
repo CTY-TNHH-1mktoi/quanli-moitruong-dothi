@@ -121,6 +121,7 @@ Mở trình duyệt tại **http://localhost:5000**
 
 Lần đầu tiên backend phải tải file dữ liệu tiếng ồn `Vietnam.zip` nên có thể chậm hơn bình thường.
 Sau đó file được giữ ở `.runtime/noise-vietnam.zip`, dùng chung cho các địa điểm và làm mới sau 24 giờ; khi tải lại thất bại, ứng dụng tiếp tục dùng file đã có.
+Xem [cách đọc tiếng ồn và cache NoiseCapture](tieng-on-noisecapture.md) để phân biệt tuổi file với giờ đo, ô ngoài phạm vi và dữ liệu rỗng hợp lệ. Việc làm mới được thử khi có yêu cầu, không có worker tự tải mỗi ngày.
 Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án ở lần dự đoán đầu tiên; chỉ dùng file mô hình từ nguồn tin cậy.
 
 ## Kiểm tra Flask và SQL
