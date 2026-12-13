@@ -25,12 +25,19 @@ Với câu hỏi có giờ cụ thể, chat chỉ tra một mốc giờ mỗi l�
 |---|---|
 | `AQI -2 giờ nữa?`, `Nhiệt độ 1,5 giờ nữa?` | Hỏi lại thời điểm trong phạm vi hỗ trợ; không đổi thành 2 hoặc 5 giờ tới |
 | `AQI mai lúc 7h300?`, `Nhiệt độ mai lúc 7:3?` | Yêu cầu giờ hợp lệ từ 00:00 đến 23:59; không bỏ giờ lỗi để trả cả ngày |
+| `AQI mai lúc 7h30:20?`, `Nhiệt độ mai lúc 07:30.5?` | Hỏi lại giờ; không cắt phần giây hoặc phần lẻ để lấy 07:30 |
+| `AQI mai lúc 7h-30?`, `Độ ẩm mai lúc 7h 1 / 2?` | Hỏi lại giờ; không đổi phút có dấu hoặc phân số thành 00 hay 01 phút |
 | `AQI mai từ 7h đến 9h?`, `Nhiệt độ mai 7h-9h?` | Yêu cầu chọn một giờ hoặc một buổi; chưa tra khoảng có nhiều mốc giờ, không lấy riêng mốc đầu |
-| `AQI mai lúc 7h30?` | Dùng mẫu theo giờ 07:00; không mô tả nguồn có độ phân giải từng phút |
+| `AQI 2 giờ nữa hay 4 giờ nữa?`, `Nhiệt độ 1 ngày nữa và 2 ngày nữa?` | Yêu cầu chọn một thời điểm; chưa lấy riêng khoảng tương đối đầu tiên |
+| `AQI mai lúc 7h30?`, `AQI mai lúc 07 : 30?` | Dùng mẫu theo giờ 07:00; không mô tả nguồn có độ phân giải từng phút |
 
 Thời gian tương đối nhận số nguyên từ 0 đến 1.000 hoặc chữ “một”, “hai”, “ba”, đồng thời phải nằm trong cửa sổ năm ngày nêu trên. Số có dấu, phần thập phân hoặc phân số như `1 / 2 giờ nữa` được hỏi lại. Dấu và dấu phân cách không bị xóa trước bước kiểm tra, kể cả khi người dùng chỉ nói “Còn 1,5 giờ nữa?” hoặc đổi chỉ số.
 
+Nếu một câu có nhiều cụm “giờ nữa”, “phút nữa” hoặc “ngày nữa”, bot yêu cầu chọn một thời điểm trước khi chọn nguồn. Quy tắc cũng áp dụng khi hai cụm trùng nhau, khi một cụm sai dạng, khi hỏi cả thời tiết và AQI, hoặc khi nối tiếp “Còn Hà Nội 2 giờ nữa hay 4 giờ nữa?”. Bot chưa tự cộng, so sánh hay chọn một trong các khoảng này. Một cụm hợp lệ như “hai giờ nữa” vẫn được tính từ giờ Việt Nam lúc hỏi.
+
 Câu nối tiếp có giờ lỗi hoặc nhiều mốc giờ không được lấy giờ đã chốt trước đó để thay vào. Điều này cũng áp dụng sau câu hỏi có cả thời tiết và AQI, hoặc khi đổi địa điểm. Bot hỏi lại thời gian trước khi chọn nguồn; không đọc SQL, gọi API dự báo hay dùng số trong câu trả lời cũ để trả lời các trường hợp này. Các bài JSON/SSE bên dưới kiểm tra cùng kết quả qua cả hai cách nhận phản hồi.
+
+Với câu đổi địa điểm có phút sai dạng, phần giờ được tách trước bước chuẩn hóa tên nơi. Ví dụ sau “AQI Đà Nẵng mai lúc 19h bao nhiêu?”, câu “Còn Hà Nội mai lúc 7h30:20?” phải nhận yêu cầu nhập giờ hợp lệ, không rơi sang model hoặc dùng 19h cũ. Các bài kiểm tra chặn SQL, HTTP và model để phát hiện việc chọn nhầm luồng này.
 
 ## Dữ liệu hiện tại thiếu từng chỉ số
 
@@ -67,7 +74,9 @@ Khi hỏi thời tiết hiện tại tại địa điểm đang chọn, nếu ch
 | `test_chat_relative_time_limits.py` | Chuỗi số thời gian quá dài, số 0 đứng trước, hỏi lại thời điểm qua JSON/SSE mà không gọi nguồn |
 | `test_chat_relative_time_tokens.py` | Giữ dấu/phần lẻ/phân số của thời gian tương đối; hỏi lại qua JSON/SSE và câu nối tiếp trước khi gọi nguồn |
 | `test_chat_malformed_clocks.py` | Giờ/phút quá dài, sai định dạng hoặc có phần lẻ; giữ lỗi qua câu nối tiếp, hỏi giờ hợp lệ qua JSON/SSE |
+| `test_chat_clock_minutes.py` | Giữ trọn phút có dấu/phân số/phần giây; không lấy tiền tố hợp lệ; giờ có khoảng trắng, câu đổi nơi và JSON/SSE |
 | `test_chat_multiple_clocks.py` | Khoảng giờ, nhiều lựa chọn hoặc mốc lặp; hỏi lại trước khi chọn giờ đầu, kể cả khi đổi chỉ số/địa điểm và qua JSON/SSE |
+| `test_chat_multiple_relative_times.py` | Nhiều khoảng giờ/phút/ngày tương đối, mốc lặp hoặc sai dạng; giữ yêu cầu qua ngữ cảnh và hỏi lại trước SQL/nguồn/model qua JSON/SSE |
 | `test_chat_clock_period.py` | Giờ sáng/chiều/tối/đêm, phân biệt “tôi”, dạng có dấu/không dấu và JSON/SSE chọn mẫu 19:00 |
 | `test_chat_place_time_followup.py` | Đổi nơi kèm ngày/buổi/giờ, giữ giờ khi chỉ đổi ngày, bỏ giờ cũ khi đổi buổi và không kế thừa chủ đề mới |
 | `test_chat_timestamp_limits.py` | Timestamp tràn ngày khi đổi offset, phần giây quá dài, payload không bị sửa và JSON/SSE báo thiếu dự báo |
@@ -90,6 +99,8 @@ Khi sửa bộ đọc thời gian, chạy thêm hai nhóm sau: mẫu `test_chat_
 ```powershell
 python -B -m unittest discover -s tests -p 'test_chat_*clocks.py' -v
 python -B -m unittest discover -s tests -p 'test_chat_relative_time*.py' -v
+python -B -m unittest discover -s tests -p test_chat_clock_minutes.py -v
+python -B -m unittest discover -s tests -p test_chat_multiple_relative_times.py -v
 ```
 
 Các trường hợp kiểm thử dùng dữ liệu giả lập, SQL/API mock và kiểm tra JSON/SSE qua Flask test client; không chứng minh chất lượng câu trả lời sinh bằng model thật, khả năng truy cập API ngoài hay kết nối SQL Server thật. Không cần khởi động ứng dụng, worker thu thập hoặc trainer để chạy các trường hợp này.
