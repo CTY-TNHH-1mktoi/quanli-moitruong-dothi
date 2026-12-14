@@ -126,15 +126,39 @@ Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án 
 
 ## Kiểm tra Flask và SQL
 
-Kiểm tra backend bằng:
+Trên môi trường ứng dụng đã được khởi động, kiểm tra backend bằng:
 
 ```powershell
-curl.exe -i http://127.0.0.1:5000/api/health
+curl.exe -i --connect-timeout 2 --max-time 15 http://127.0.0.1:5000/api/health
 ```
 
-HTTP 200 với `{"Flask":"ok","Database":"ok"}` nghĩa là Flask nhận được yêu cầu và SQL trả đúng kết quả `SELECT 1`. Lỗi kết nối, query, đóng kết nối hoặc kết quả bất thường trả HTTP 503 với `Database` là `unavailable`.
+Lệnh hiện cả HTTP status và JSON. Không dùng riêng mã thoát của `curl.exe` để kết luận health qua: khi không có `--fail`, nhận được HTTP 503 vẫn có thể kết thúc với mã 0.
 
-Endpoint chỉ đọc, không tạo snapshot hay sửa schema, không gọi Open-Meteo/NoiseCapture. Nó cũng không kiểm tra mô hình chatbot hoặc dữ liệu nghiệp vụ. Kết quả test bằng SQL mock không thay cho việc thử kết nối SQL Server thật trên máy triển khai.
+| Kết quả | Cách hiểu và kiểm tra tiếp |
+|---|---|
+| HTTP 200, `{"Flask":"ok","Database":"ok"}` | Flask xử lý được request, SQL trả đúng `SELECT 1` và kết nối đóng thành công |
+| HTTP 503, `{"Flask":"ok","Database":"unavailable"}` | Route vẫn trả lời; kết nối, truy vấn, đóng kết nối gặp lỗi ODBC hoặc kết quả `SELECT 1` thiếu/khác 1. Kiểm tra instance, database, driver và cách xác thực |
+| Không nhận được HTTP, kết nối bị từ chối hoặc `curl` hết thời gian | Client chưa xác nhận được kết quả health; không suy ra đó là phản hồi 503 của SQL |
+
+Thông báo 503 cố định, không chứa server, mật khẩu hay chi tiết exception. `Flask: ok` trong phản hồi 503 không xác nhận các route nghiệp vụ hoạt động. Endpoint chỉ đọc `SELECT 1`, không tạo snapshot, chuẩn bị schema hoặc gọi Open-Meteo/NoiseCapture. Health qua chưa kiểm tra quyền tạo bảng, quyền ghi dữ liệu, độ mới của nguồn hoặc model RF/chatbot.
+
+### HEAD, POST và thời hạn
+
+`HEAD /api/health` chạy cùng kiểm tra SQL rồi bỏ body. Ví dụ `curl.exe -I --max-time 15 http://127.0.0.1:5000/api/health` chỉ lấy header/status; không thể đọc JSON từ HEAD và không coi HEAD là phép kiểm tra không truy vấn database. `POST /api/health` trả 405 trước khi mở kết nối SQL.
+
+`DB_CONNECT_TIMEOUT` mặc định 5 giây, được dùng riêng cho đăng nhập SQL và query health. Đây không phải tổng thời hạn của cả HTTP request. Biến được đọc lúc import; chuỗi không phải số nguyên như `abc` hoặc `2.5` làm import lỗi, còn `0` hoặc số âm được nâng lên 1 giây. Đổi biến trong cửa sổ khác không cập nhật cấu hình của tiến trình đang chạy.
+
+`--connect-timeout 2` giới hạn bước kết nối từ curl đến Flask; `--max-time 15` giới hạn toàn bộ lượt chờ của client. Các giá trị này không đổi timeout ODBC. Client ngừng chờ không chứng minh query phía server đã bị hủy; không cần gọi API cập nhật số đo để chẩn đoán health.
+
+### Kiểm tra hợp đồng health bằng mock
+
+Chạy từ gốc repo với Python đã cài `requirements.txt`, không cần khởi động Flask hoặc SQL Server:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_health.py -v
+```
+
+[Tám test health](../tests/test_health.py) kiểm tra 200/503, kết quả truy vấn bất thường, lỗi kết nối/query/đóng kết nối, timeout được truyền vào ODBC, HEAD không có body và POST bị chặn trước kết nối. Cần `Ran 8 tests`, `OK`, không lỗi/skip. Kết nối/cursor đều là giả lập; bài không chờ timeout SQL thật hoặc chạy curl, không xác nhận driver, quyền hay khả năng kết nối database triển khai. Nếu Python ở ngoài checkout, xem [cách chọn interpreter](kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục).
 
 ## Cấu hình
 

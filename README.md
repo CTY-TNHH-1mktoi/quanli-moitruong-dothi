@@ -66,6 +66,8 @@ curl.exe -i http://127.0.0.1:5000/api/health
 
 HTTP 200 cho biết Flask và truy vấn kiểm tra SQL hoạt động; HTTP 503 cho biết SQL chưa sẵn sàng. Endpoint này không kiểm tra mô hình chatbot hoặc nguồn dữ liệu bên ngoài.
 
+Xem [cách đọc health, HEAD và timeout](docs/huong-dan-chi-tiet.md#kiểm-tra-flask-và-sql) để phân biệt lỗi HTTP với lỗi kết nối từ client. Mã thoát 0 của curl chưa đủ xác nhận HTTP 200; HEAD vẫn chạy kiểm tra SQL.
+
 Các biến môi trường cho SQL, nguồn dữ liệu và chatbot nằm trong [bảng cấu hình](docs/huong-dan-chi-tiet.md#cấu-hình).
 
 ## Cấu trúc chính

@@ -64,7 +64,7 @@ Danh sách trên gồm hai lựa chọn GGUF để chẩn đoán, không yêu c�
 | Có `pyodbc` nhưng thiếu tên driver | Cài driver hệ điều hành riêng; đối chiếu tên chính xác với `DB_DRIVER` |
 | `ValueError` ngay khi import | Kiểm tra biến số như `DB_CONNECT_TIMEOUT`, `NOISE_RADIUS_KM`, các giới hạn token; giá trị không chuyển được sang số làm import thất bại |
 | Lỗi `CHATBOT_PROMPT_PROFILE` | Chỉ nhận `legacy`, `grounded-v15` hoặc `grounded-v16` |
-| `/api/health` trả 503 | Kiểm tra server/instance, database, cách xác thực và quyền SQL; endpoint không công khai chi tiết kết nối |
+| `/api/health` trả 503 | Kiểm tra server/instance, database, driver và cách xác thực; endpoint không công khai chi tiết kết nối. Xem [status, HEAD và timeout của health](huong-dan-chi-tiet.md#kiểm-tra-flask-và-sql) |
 | Health qua nhưng chat lỗi | Kiểm tra riêng file model, backend và runtime; health không nạp chatbot |
 | Đã đổi biến nhưng ứng dụng vẫn dùng giá trị cũ | Module đọc cấu hình khi import; tiến trình đang chạy giữ cấu hình cũ |
 
