@@ -14,6 +14,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_skip_link.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; Tab/Enter, tải lại và Quay lại/Tiến ở 1280/390/320 px | `skip-link-check.json`; chỉ GET đến API mock, không SQL/model |
 | `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_search_loading.py` | Tự mở server tĩnh ở cổng trống; giữ phản hồi danh mục/báo cáo bằng mock, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
+| `check_search_selection.py` | Tự mở server tĩnh ở cổng trống; giữ phản hồi danh mục/báo cáo bằng mock; kiểm tra lựa chọn bàn phím ở 1280/390/320 px, chặn HTTPS ngoài | `search-selection-check.json`; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_dashboard_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_readings.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |

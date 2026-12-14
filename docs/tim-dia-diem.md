@@ -32,6 +32,8 @@ Không cần tải lại cả trang để thử lại danh mục. Khi lần đ�
 
 Khi đang đọc hoặc lưu báo cáo, vẫn có thể tìm và mở chức năng khác. Kết quả địa điểm hiện **Chờ xử lý xong để đổi địa điểm** và chưa cho chọn bằng chuột hoặc bàn phím. Khi yêu cầu kết thúc, gợi ý đang mở tự cập nhật để cho chọn lại; không cần gõ lại tên.
 
+Kết quả đã chọn bằng mũi tên được giữ khi danh mục hoặc báo cáo tải xong, nếu mục đó vẫn chọn được. Enter mở đúng mục đang tô sáng. Đổi nội dung tìm kiếm hoặc địa điểm đang chọn bị khóa sẽ xóa lựa chọn cũ.
+
 Dùng Tab đến **Thử lại**, rồi Enter. Nếu vẫn lỗi, focus trở về nút để thử tiếp; thành công thì chuyển đến nội dung chính. Nếu đã chuyển focus sang chỗ khác trong lúc chờ, kết quả thử lại không kéo focus về. Phản hồi của request đầu đã bị hủy không được thay địa điểm của lần thử lại thành công.
 
 ### HTTP 200 nhưng danh mục không hợp lệ
@@ -64,5 +66,7 @@ Bốn bài tự mở server tĩnh trên cổng trống, mock mọi API và chặ
 | `catalogue-payloads-check.json` | `api: "mock"`, `invalid_catalogues: 32`; `bootstrap_and_function_search`, `retry_and_place_search`, `selection_persisted`, `no_page_errors` đều `true` |
 
 Cả bốn phải kết thúc với mã thoát 0, không lỗi JavaScript và không tràn ngang ở ba chiều rộng. Bài tìm kiếm thử chuột, bàn phím, Quay lại và giữ địa điểm sau tải lại. Bài timeout danh mục thử request treo, HTTP 503, thử lại thành công, phản hồi cũ đến muộn và người dùng đã chuyển focus. Bài tìm kiếm khi đang tải giữ phản hồi danh mục/báo cáo để kiểm tra điều hướng và khóa đổi địa điểm; có ảnh `search-loading-<width>.png` lúc địa điểm còn khóa. Bài payload thử 32 danh mục lỗi ở mỗi chiều rộng rồi khôi phục, tìm/chọn địa điểm và tải lại trang; không tự chụp ảnh. Đồng hồ ảo của bài timeout vượt mốc 15 giây, không đo độ trễ API thật.
+
+Bài bổ sung `python -B tests/browser/check_search_selection.py` giữ hai phản hồi danh mục/báo cáo để kiểm tra lựa chọn bàn phím không bị mất khi kết quả cập nhật. Bài cũng kiểm tra Enter mở đúng mục, đổi truy vấn xóa lựa chọn và không giữ địa điểm vừa bị khóa. Cùng môi trường Edge/server tĩnh, API mock và ba chiều rộng ở trên; kết quả nằm trong `.runtime/test-results/search-selection-check.json`.
 
 Đối chiếu [mã tìm kiếm](../static/dashboard.js), [mã chọn địa điểm](../static/locations.js), [bài tìm kiếm](../tests/browser/check_header_search.py) và [bài tải danh mục](../tests/browser/check_catalogue_timeout.py) khi sửa. Kết quả mock không xác nhận SQL, quyền schema, định vị thiết bị, độ mới dữ liệu hay trình đọc màn hình. Xem [cách ghi kết quả của lần chạy](kiem-thu-trinh-duyet.md#đọc-và-ghi-kết-quả); không dùng JSON cũ để kết luận lần mới đã qua.

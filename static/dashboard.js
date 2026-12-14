@@ -224,7 +224,8 @@
     else main.focus({preventScroll: true});
   }
 
-  function renderSearch() {
+  function renderSearch({preserveActive = false} = {}) {
+    const previous = preserveActive ? matches[activeResult] : null;
     const term = normalize(search.value.trim());
     results.replaceChildren();
     matches = [];
@@ -280,12 +281,18 @@
     }
     results.hidden = false;
     search.setAttribute('aria-expanded', 'true');
+    if (previous) {
+      const index = matches.findIndex((result) => !result.disabled && (previous.place
+        ? result.place?.MaDiaDiem === previous.place.MaDiaDiem
+        : previous.link ? result.link === previous.link : result.notifications));
+      if (index >= 0) highlightResult(index);
+    }
   }
 
   search.addEventListener('input', renderSearch);
   search.addEventListener('focus', renderSearch);
   document.addEventListener('locationavailabilitychange', () => {
-    if (document.activeElement === search && !results.hidden) renderSearch();
+    if (document.activeElement === search && !results.hidden) renderSearch({preserveActive: true});
   });
   search.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
@@ -319,7 +326,7 @@
   window.EnvironmentLocation.ready.then(() => {
     syncAlerts();
     syncViewLocation();
-    if (document.activeElement === search) renderSearch();
+    if (document.activeElement === search) renderSearch({preserveActive: true});
   });
   showView(location.hash.slice(1));
   if (location.hash === '#alerts') setNotifications(true);
