@@ -109,6 +109,7 @@ Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem
 - [Lớp màu bản đồ AQI](docs/ban-do-khong-khi.md): phân biệt lưới lỗi, lớp cũ và vùng thiếu dữ liệu; kiểm tra canvas bằng API giả lập.
 - [Trạng thái Random Forest](docs/phan-loai-random-forest.md): năm đầu vào, lỗi model/thiếu dữ liệu và cách kiểm tra không nạp trọng số.
 - [Tiếng ồn NoiseCapture](docs/tieng-on-noisecapture.md): phạm vi ô, giờ đo lịch sử, tổng hợp năng lượng và cách dùng cache khi tải lỗi.
+- [Xu hướng PM2.5](docs/xu-huong-pm25.md): khoảng cách giữa bản ghi, nhãn tăng/giảm và kiểm tra giờ lịch sử bằng API giả lập.
 - [Lịch sử báo cáo](docs/lich-su-bao-cao.md): tải thêm bằng bàn phím, giờ Việt Nam/CSV và kiểm tra sau lỗi lưu.
 - [Hướng dẫn đóng góp](CONTRIBUTING.md): nhánh thành viên, commit và pull request.
 - [Tài liệu lịch sử](docs/archive/README.md): các lần phục hồi, kiểm thử và kế hoạch cũ.
