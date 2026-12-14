@@ -254,6 +254,13 @@ class ReportRepository:
                     saved_location = report["DiaDiem"]
                     if not isinstance(saved_location, dict) or saved_location.get("MaDiaDiem") != location_id:
                         raise ValueError("Report location does not match its SQL row")
+                if "DuLieu" in report:
+                    rows = report["DuLieu"]
+                    if not isinstance(rows, list) or any(
+                            not isinstance(item, dict)
+                            or ("MaDiaDiem" in item and item["MaDiaDiem"] != location_id)
+                            for item in rows):
+                        raise ValueError("Report measurements do not match its SQL location")
             except (ValueError, TypeError, RecursionError) as exc:
                 raise InvalidReportSnapshot() from exc
             return {"DiaDiem": location, **report, "MaBaoCao": report_id}

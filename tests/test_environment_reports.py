@@ -210,6 +210,48 @@ class StoredReportTests(unittest.TestCase):
                     response = self.client.get("/api/baocao/17")
                 self.assertEqual(response.status_code, 503)
 
+    def test_saved_measurements_cannot_belong_to_another_location(self):
+        for identifier in ("tphcm", "", None, True, [], {}):
+            with self.subTest(identifier=identifier):
+                saved = {"DiaDiem": {"MaDiaDiem": "hanoi"}, "DuLieu": [
+                    {"Manguon": 1, "MaDiaDiem": "hanoi"},
+                    {"Manguon": 2, "MaDiaDiem": identifier, "PM25": 123}]}
+                self.cursor.fetchone.return_value = (json.dumps(saved),)
+                self.conn.reset_mock()
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("123", response.get_data(as_text=True))
+                self.conn.close.assert_called_once_with()
+                self.conn.commit.assert_not_called()
+
+    def test_legacy_snapshot_still_checks_any_explicit_measurement_location(self):
+        self.cursor.fetchone.return_value = ('{"DuLieu": [{"MaDiaDiem": "tphcm"}]}',)
+        with self.assertLogs(level="ERROR"):
+            response = self.client.get("/api/baocao/17")
+        self.assertEqual(response.status_code, 503)
+
+    def test_malformed_saved_measurement_lists_are_not_returned(self):
+        for rows in (None, {}, "private", [None], [[]], ["private"], [12]):
+            with self.subTest(rows=rows):
+                self.cursor.fetchone.return_value = (json.dumps({"DuLieu": rows}),)
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private", response.get_data(as_text=True))
+
+    def test_matching_and_legacy_measurements_keep_their_saved_values(self):
+        for rows in ([], [{"MaDiaDiem": "tphcm", "PM25": 0,
+                           "ThoiGian": "2023-01-02T09:00:00"}],
+                     [{"PM25": None, "ThoiGian": "2023-01-02T09:00:00"}]):
+            with self.subTest(rows=rows):
+                saved = {"DuLieu": rows, "ThoiGianTao": "2023-01-02T10:00:00"}
+                self.cursor.fetchone.return_value = (json.dumps(saved),)
+                response = self.client.get("/api/baocao/17?location=tphcm")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.get_json()["DuLieu"], rows)
+                self.assertEqual(response.get_json()["ThoiGianTao"], saved["ThoiGianTao"])
+
     def test_valid_snapshot_preserves_saved_values_and_times(self):
         saved = {"DiaDiem": {"MaDiaDiem": "hanoi", "Ten": "Tên khi lưu"},
                  "ThoiGianTao": "2023-01-02T09:00:00", "ChiSo": [{"GanNhat": None}]}
