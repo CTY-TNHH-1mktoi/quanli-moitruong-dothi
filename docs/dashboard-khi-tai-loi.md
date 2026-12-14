@@ -13,6 +13,7 @@ Hướng dẫn này áp dụng cho số liệu, tư vấn, biểu đồ PM2.5 v�
 | **Chưa lấy được dữ liệu mới** | Lần lấy số liệu hiện tại thất bại. Nếu đã nhận số liệu cho cùng địa điểm, giá trị và giờ cập nhật cũ vẫn được giữ; chúng chưa phải kết quả của lần thử vừa rồi. |
 | **Chưa tải đủ dữ liệu** | Chỉ số hiện tại đã tải thành công, nhưng lịch sử PM2.5 hoặc cảnh báo lỗi. Thông báo nêu phần chưa tải được; bấm **Thử lại** hoặc **Cập nhật dữ liệu** để tải lại. Chỉ số và giờ cập nhật vừa nhận vẫn được giữ. |
 | **Máy chủ trả về dữ liệu không đúng định dạng.** | Phản hồi có thể là HTTP 200 nhưng JSON hỏng hoặc sai cấu trúc. Nếu số liệu hiện tại bị lỗi, giao diện giữ snapshot đã nhận của cùng địa điểm và mở khóa nút sau lượt tải để thử lại. |
+| **Số liệu trả về không thuộc địa điểm đang chọn. Hãy thử cập nhật lại.** | Mã địa điểm đi kèm số liệu không khớp danh sách chọn. Giao diện từ chối snapshot trước khi thay số liệu/giờ cập nhật; không hiển thị số của nơi khác dưới tên nơi đang xem. |
 | Có AQI mới nhưng **Chưa có phân tích**, **Chưa có tư vấn** | Snapshot mới có AQI nhưng thiếu phân tích. Số AQI mới vẫn hiển thị; tư vấn và màu mức đánh giá cũ được xóa. |
 | AQI là `—`, **Chưa có dữ liệu**, **Chưa có tư vấn** | Snapshot mới không có AQI. Giao diện không dùng phân tích đi kèm để giữ tư vấn hoặc màu đánh giá của lượt trước. |
 | **Không tải được lịch sử** | Biểu đồ PM2.5 không có lịch sử để vẽ. Phần số liệu hiện tại vẫn có thể tải thành công. |
@@ -36,6 +37,10 @@ Snapshot hiện tại được kiểm tra trước khi thay số liệu, giờ c
 Nếu lần tải đầu đã sai, các ô và giờ cập nhật vẫn là `—`; nút cập nhật được mở lại để thử. Một snapshot hợp lệ chỉ có dữ liệu thiếu vẫn thay bản trước, nên không dùng lời tư vấn cũ để diễn giải dữ liệu mới.
 
 Biểu đồ có cách xử lý riêng: khi danh sách lịch sử đúng cấu trúc, chỉ những giá trị PM2.5 là số hữu hạn không âm được dùng làm điểm; số 0 được giữ. Giá trị thiếu, chuỗi số, boolean hoặc số âm bị bỏ qua, không tạo điểm bằng 0. Nếu không còn điểm hợp lệ, biểu đồ báo **Chưa có bản ghi PM2.5.** Việc lọc để hiển thị không sửa hàng SQL đã lưu hoặc xác nhận số liệu nguồn chính xác.
+
+Khi phản hồi có `DiaDiem`, snapshot cần object với `MaDiaDiem` dạng chuỗi khớp nơi đang chọn. Hàng lịch sử có `MaDiaDiem` cũng được đối chiếu trước khi vẽ; chỉ một hàng sai nơi sẽ làm cả lịch sử báo lỗi, còn chỉ số hiện tại hợp lệ vẫn được giữ. Phản hồi không kèm mã địa điểm vẫn được đọc theo request đã gửi; giao diện không thể tự xác minh nguồn thuộc nơi nào trong trường hợp này.
+
+Bài `python -B tests/browser/check_dashboard_locations.py` dùng Edge, server tĩnh và API mock ở 1280/390/320 px. Bài thử năm metadata địa điểm sai/hỏng, giữ snapshot cũ, lịch sử trộn nơi, xóa số liệu khi đổi địa điểm và thử lại thành công. Kết quả nằm trong `.runtime/test-results/dashboard-locations-check.json`; không mở SQL/model hoặc gọi nguồn thật.
 
 ## Thử cập nhật lại và đổi địa điểm
 
