@@ -174,6 +174,8 @@ Ví dụ (PowerShell): `$env:DB_SERVER = ".\SQLEXPRESS"; python app.py`
 | Lịch sử báo cáo | `GET /api/baocao?limit=10&offset=0` |
 | Mở báo cáo đã lưu | `GET /api/baocao/<id>` |
 
+Cách đọc [biểu đồ PM2.5](xu-huong-pm25.md) và [lịch sử cảnh báo](canh-bao.md) giải thích phạm vi bản ghi, nhãn tăng/giảm và số trên chuông. Các phần này dùng dữ liệu đã lưu; cần xem giờ của từng bản ghi trước khi coi đó là tình trạng hiện tại.
+
 Ngoài ra backend còn có `GET /api/dulieu/moinhat` và `GET /api/phantich` (giao diện hiện chưa dùng).
 
 [Tra cứu API hiện có](api-hien-co.md) ghi rõ kiểu phản hồi, giới hạn phân trang, kỳ báo cáo và những GET có thể chuẩn bị schema hoặc lưu dữ liệu.

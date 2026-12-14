@@ -20,6 +20,7 @@
 | [Trạng thái Random Forest](phan-loai-random-forest.md) | Năm đầu vào, nhãn RF độc lập với US AQI và kiểm tra thiếu dữ liệu khi không có model |
 | [Tiếng ồn NoiseCapture](tieng-on-noisecapture.md) | Lọc ô theo địa điểm, metadata lịch sử, tổng hợp năng lượng và cache khi tải lỗi |
 | [Xu hướng PM2.5](xu-huong-pm25.md) | Điểm lịch sử, khoảng cách bản ghi, nhãn tăng/giảm và kiểm tra giờ bằng mock |
+| [Cảnh báo và lịch sử](canh-bao.md) | Số trên chuông, phạm vi bản lưu, ngưỡng vận hành và fixture không ghi SQL |
 | [Kiểm tra trình duyệt](kiem-thu-trinh-duyet.md) | Chọn script theo server, mạng và nơi ghi dữ liệu; đọc ảnh/JSON kết quả |
 | [Đóng góp mã nguồn](../CONTRIBUTING.md) | Nhánh thành viên, cách kiểm tra và mở PR |
 | [Phân tích và thiết kế hệ thống](system-analysis-design/BAO_CAO_TONG_HOP.md) | Chức năng, kiến trúc, dữ liệu và sơ đồ hệ thống |
