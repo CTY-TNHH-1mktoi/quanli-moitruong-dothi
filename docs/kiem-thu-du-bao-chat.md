@@ -31,6 +31,7 @@ Với câu hỏi có giờ cụ thể, chat chỉ tra một mốc giờ mỗi l�
 | `AQI 2 giờ nữa hay 4 giờ nữa?`, `Nhiệt độ 1 ngày nữa và 2 ngày nữa?` | Yêu cầu chọn một thời điểm; chưa lấy riêng khoảng tương đối đầu tiên |
 | `AQI hôm nay và mai?`, `Nhiệt độ từ mai đến ngày kia?` | Yêu cầu chọn một ngày; chưa trả nhiều ngày hoặc tự chọn một ngày trong câu |
 | `AQI sáng và chiều mai?`, `Nhiệt độ sáng mai hay chiều?` | Yêu cầu chọn một buổi; không lấy riêng buổi đứng sát ngày |
+| `AQI mai hay 2 giờ nữa?`, `Nhiệt độ 2 giờ nữa lúc 19h?` | Yêu cầu chốt một thời điểm; chưa tự chọn hoặc ghép khoảng tương đối với ngày/giờ cố định |
 | `AQI mai lúc 7h30?`, `AQI mai lúc 07 : 30?` | Dùng mẫu theo giờ 07:00; không mô tả nguồn có độ phân giải từng phút |
 
 Thời gian tương đối nhận số nguyên từ 0 đến 1.000 hoặc chữ “một”, “hai”, “ba”, đồng thời phải nằm trong cửa sổ năm ngày nêu trên. Số có dấu, phần thập phân hoặc phân số như `1 / 2 giờ nữa` được hỏi lại. Dấu và dấu phân cách không bị xóa trước bước kiểm tra, kể cả khi người dùng chỉ nói “Còn 1,5 giờ nữa?” hoặc đổi chỉ số.
@@ -40,6 +41,10 @@ Nếu một câu có nhiều cụm “giờ nữa”, “phút nữa” hoặc �
 Các câu chứa nhiều cụm ngày như “hôm nay và mai”, “mai hay ngày kia” hoặc “mai hoặc cuối tuần” cũng được hỏi lại trước khi chọn dữ liệu. Câu nối tiếp giữ nguyên các lựa chọn, không ghép thêm ngày hay giờ cũ; áp dụng cả khi đổi địa điểm/chỉ số hoặc trước đó hỏi cả thời tiết và AQI. Cụm ngày lặp vẫn cần chốt lại; “cây mai”, “hoa mai” không tính là ngày mai.
 
 Với nhiều tên buổi như “sáng và chiều mai” hoặc “từ sáng đến tối mai”, bot hỏi chọn một buổi trước khi lấy dự báo. “Tôi”, “đổi sang”, “ánh sáng” và “cuối tuần tới” không được đếm thành tên buổi. Một buổi hợp lệ vẫn chọn khoảng giờ đã nêu; một giờ cụ thể kèm tên buổi như “7 giờ sáng” vẫn chọn mẫu 07:00.
+
+Một khoảng tương đối xuất hiện cùng ngày, buổi hoặc giờ cố định cũng cần chốt lại, kể cả khi hai cách nói có thể trùng thời điểm. Bot chưa tự suy ra chúng tương đương. Nếu chưa chốt mà chỉ đổi sang “Còn độ ẩm?”, các lựa chọn thời gian vẫn được giữ và bot hỏi lại; sau khi nêu đầy đủ một ngày/buổi hợp lệ, bot dùng chỉ số và địa điểm đã chọn.
+
+Một thời gian tương đối mới ở lượt sau thay ngày/giờ cũ: sau “AQI Đà Nẵng mai lúc 19h”, câu “Còn 2 giờ nữa?” tính từ giờ Việt Nam lúc hỏi, không mang theo ngày mai hay 19h. Quy tắc cũng áp dụng khi đổi chỉ số, đổi nơi hoặc đang chọn giữa thời tiết và không khí. Chọn lại “Chiều mai” sau câu có nhiều buổi bỏ toàn bộ buổi và giờ chưa chốt trước đó.
 
 Câu nối tiếp có giờ lỗi hoặc nhiều mốc giờ không được lấy giờ đã chốt trước đó để thay vào. Điều này cũng áp dụng sau câu hỏi có cả thời tiết và AQI, hoặc khi đổi địa điểm. Bot hỏi lại thời gian trước khi chọn nguồn; không đọc SQL, gọi API dự báo hay dùng số trong câu trả lời cũ để trả lời các trường hợp này. Các bài JSON/SSE bên dưới kiểm tra cùng kết quả qua cả hai cách nhận phản hồi.
 
@@ -85,6 +90,7 @@ Khi hỏi thời tiết hiện tại tại địa điểm đang chọn, nếu ch
 | `test_chat_multiple_relative_times.py` | Nhiều khoảng giờ/phút/ngày tương đối, mốc lặp hoặc sai dạng; giữ yêu cầu qua ngữ cảnh và hỏi lại trước SQL/nguồn/model qua JSON/SSE |
 | `test_chat_multiple_dates.py` | Nhiều ngày, khoảng ngày, câu nối tiếp đổi nơi/chỉ số và JSON/SSE hỏi chọn ngày trước nguồn; giữ một ngày hợp lệ và không nhầm cây/hoa mai |
 | `test_chat_multiple_day_periods.py` | Nhiều buổi cùng ngày, hỏi lại qua JSON/SSE và câu nối tiếp; không nhầm đại từ, hướng chuyển đổi hay ánh sáng với tên buổi |
+| `test_chat_mixed_time_references.py` | Khoảng tương đối đi kèm ngày/buổi/giờ cố định; thay thời gian cũ, giữ lựa chọn khi đổi chỉ số và dùng đúng nơi sau khi chốt; JSON/SSE trước nguồn |
 | `test_chat_clock_period.py` | Giờ sáng/chiều/tối/đêm, phân biệt “tôi”, dạng có dấu/không dấu và JSON/SSE chọn mẫu 19:00 |
 | `test_chat_place_time_followup.py` | Đổi nơi kèm ngày/buổi/giờ, giữ giờ khi chỉ đổi ngày, bỏ giờ cũ khi đổi buổi và không kế thừa chủ đề mới |
 | `test_chat_timestamp_limits.py` | Timestamp tràn ngày khi đổi offset, phần giây quá dài, payload không bị sửa và JSON/SSE báo thiếu dự báo |
@@ -109,6 +115,9 @@ python -B -m unittest discover -s tests -p 'test_chat_*clocks.py' -v
 python -B -m unittest discover -s tests -p 'test_chat_relative_time*.py' -v
 python -B -m unittest discover -s tests -p test_chat_clock_minutes.py -v
 python -B -m unittest discover -s tests -p test_chat_multiple_relative_times.py -v
+python -B -m unittest discover -s tests -p test_chat_multiple_dates.py -v
+python -B -m unittest discover -s tests -p test_chat_multiple_day_periods.py -v
+python -B -m unittest discover -s tests -p test_chat_mixed_time_references.py -v
 ```
 
 Các trường hợp kiểm thử dùng dữ liệu giả lập, SQL/API mock và kiểm tra JSON/SSE qua Flask test client; không chứng minh chất lượng câu trả lời sinh bằng model thật, khả năng truy cập API ngoài hay kết nối SQL Server thật. Không cần khởi động ứng dụng, worker thu thập hoặc trainer để chạy các trường hợp này.

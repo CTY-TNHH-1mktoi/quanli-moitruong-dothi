@@ -170,7 +170,7 @@ def is_time_followup(message):
         question = _intent_text(relative.string[:relative.start()] + 'mot gio nua'
                                 + relative.string[relative.end():])
     if has_clock or needs_choice:
-        question=re.sub(r'\b(?:luc|vao|khoang)\b',' ',question)
+        question=re.sub(r'\b(?:luc|vao|khoang|buoi)\b',' ',question)
         if multiple_clocks(message) or needs_choice:
             question=re.sub(r'\b(?:tu|den|toi|hay|hoac|va)\b',' ',question)
         question=re.sub(r'\b(?:doi sang|chuyen sang|doi lai|xem lai)\b',' ',question)

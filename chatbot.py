@@ -25,7 +25,7 @@ from chat_clarification import (clarification_reply, resolve_topic_choice,
 from location_catalog import (LOCATIONS, get_location, named_location,
                               location_followup, without_locations,location_mentions)
 from chat_time_context import (explicit_clock,without_clock,clock_label,invalid_clock,multiple_clocks,
-                               time_choice_kind)
+                               time_choice_kind, relative_duration, without_time_choices, time_choice_references)
 from chat_air_data import local_now
 from model_release import read_release
 from training_state import training_in_progress
@@ -763,12 +763,20 @@ def _reading_followup_question(message, history):
         place = named_location(message) or named_location(previous)
         question = _plain_question(message)
         now_requested = bool(re.search(r'\b(bay gio|hien tai|luc nay)\b', question))
+        unresolved_time = time_choice_kind(previous) is not None
+        has_new_time = bool(future_period(message)
+                            or re.search(r'\bhom nay\b', question) or now_requested)
+        if unresolved_time and not has_new_time:
+            return (label + (' tại ' + place['Ten'] if place else '')
+                    + ' ' + time_choice_references(previous)
+                    + (' lúc ' + clock_label(explicit_clock(message)) if explicit_clock(message) else ''))
         period = None if now_requested else future_period(message)
         if not period and not now_requested:
             period = ('hôm nay' if re.search(r'\bhom nay\b', question)
-                      else future_period(previous))
+                      else None if unresolved_time else future_period(previous))
         clock = None if now_requested else (explicit_clock(message) or
-                                            (None if has_day_period(message) else explicit_clock(previous)))
+                                            (None if unresolved_time or has_day_period(message) or relative_duration(message)
+                                             else explicit_clock(previous)))
         resolved = label + (' tại ' + place['Ten'] if place else '')
         if period:
             resolved += ' ' + period
@@ -799,12 +807,18 @@ def _dialogue_question(message, history):
             previous=_dialogue_question(history[index]['content'],history[:index])
             if ((topic_kinds(previous) or is_activity_question(previous))
                     and (_requested_fields(previous,history[:index])!=() or future_period(previous))):
-                clock=explicit_clock(previous)
-                text=without_locations(without_clock(previous) if clock else previous)
+                unresolved_time = time_choice_kind(previous) is not None
+                clock = None if unresolved_time else explicit_clock(previous)
+                text=without_locations(without_time_choices(previous) if unresolved_time
+                                       else without_clock(previous) if clock else previous)
                 time_text=without_locations(message)
                 now_requested=current_time_reply(time_text)
                 period=future_period(message)
                 has_time=bool(period or now_requested or new_clock)
+                if (unresolved_time and not period and not now_requested
+                        and not re.search(r'\bhom nay\b', _plain_question(message))):
+                    return (without_locations(previous) + ' tại ' + place['Ten']
+                            + (' lúc ' + clock_label(new_clock) if new_clock else ''))
                 if has_time and (not new_clock or period
                                  or re.search(r'\bhom nay\b',_plain_question(message))):
                     text=strip_time_references(text)
@@ -812,7 +826,7 @@ def _dialogue_question(message, history):
                 if has_time:
                     resolved+=' '+time_text
                 part_of_day=has_day_period(message)
-                if clock and not new_clock and not now_requested and not part_of_day:
+                if clock and not new_clock and not now_requested and not part_of_day and not relative_duration(message):
                     resolved+=' lúc '+clock_label(clock)
                 return resolved
             break
@@ -839,15 +853,18 @@ def _dialogue_question(message, history):
             if brief:
                 return previous + " Trả lời ngắn gọn."
             # Both forecast readers and the API's data selection use this same question.
-            old_clock=explicit_clock(previous)
+            unresolved_time = time_choice_kind(previous) is not None
+            old_clock = None if unresolved_time else explicit_clock(previous)
             new_clock=explicit_clock(message)
-            text=without_clock(previous) if old_clock else previous
             now_requested=bool(re.search(r'\b(bay gio|hien tai|luc nay)\b',question))
             clock_only=bool(new_clock and not future_period(message)
                             and not re.search(r'\bhom nay\b',question))
+            text = (without_time_choices(previous) if unresolved_time and not clock_only
+                    else without_clock(previous) if old_clock else previous)
             if not clock_only:
                 text=strip_time_references(text)
-            if old_clock and not new_clock and not now_requested and not has_day_period(message):
+            if (old_clock and not new_clock and not now_requested and not has_day_period(message)
+                    and not relative_duration(message)):
                 text+=' lúc '+clock_label(old_clock)
             timeframe = message if time_followup else ("Hôm nay" if "hom nay" in question else "Bây giờ")
             return text + " " + timeframe
@@ -866,6 +883,9 @@ def _consultation_reply(message, history):
         if choice == 'period':
             return ('Bạn chọn giúp mình một buổi nhé; '
                     'mình chưa tra nhiều buổi trong cùng câu hỏi.')
+        if choice == 'mixed':
+            return ('Bạn chọn giúp mình một thời điểm nhé; '
+                    'câu hỏi đang có cả khoảng thời gian tương đối và ngày, buổi hoặc giờ cụ thể.')
         return ('Bạn chọn giúp mình một thời điểm nhé; '
                 'mình chưa tra nhiều khoảng thời gian tương đối trong cùng câu hỏi.')
     clock = explicit_clock(message)

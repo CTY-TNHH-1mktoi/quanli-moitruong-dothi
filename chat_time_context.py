@@ -41,7 +41,7 @@ _NAMED_DATE = re.compile(
 
 def _date_text(text):
     # Plant names do not refer to tomorrow.
-    return re.sub(r'\b(?:cay|hoa) mai\b', ' ', _plain(text))
+    return re.sub(r'\b(?:cay|hoa) mai\b', lambda match: ' ' * len(match[0]), _plain(text))
 
 
 def _day_periods(text):
@@ -77,12 +77,17 @@ def _clockless_text(text):
 
 def time_choice_kind(text):
     """Identify requests that need one time choice before resolving context."""
-    if multiple_relative_durations(text):
+    relatives = relative_durations(text)
+    if len(relatives) > 1:
         return 'relative'
-    if len(_NAMED_DATE.findall(_date_text(text))) > 1:
+    dates = _NAMED_DATE.findall(_date_text(text))
+    if len(dates) > 1:
         return 'date'
-    if len(_day_periods(_clockless_text(text))) > 1:
+    periods = _day_periods(_clockless_text(text))
+    if len(periods) > 1:
         return 'period'
+    if relatives and (dates or periods or _matches(text)):
+        return 'mixed'
     return None
 
 
@@ -95,6 +100,20 @@ def without_time_choices(text):
     for match in reversed(relative_durations(question)):
         question = question[:match.start()] + ' ' + question[match.end():]
     return _NAMED_DATE.sub(' ', question)
+
+
+def time_choice_references(text):
+    """Keep unresolved time fragments when a follow-up changes only the reading."""
+    raw = unicodedata.normalize('NFC', text.casefold())
+    matches = (list(_NAMED_DATE.finditer(_date_text(raw))) + relative_durations(raw)
+               + _matches(raw) + _day_periods(raw))
+    spans = []
+    for first, last in sorted((match.start(), match.end()) for match in matches):
+        if spans and first <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(last, spans[-1][1]))
+        else:
+            spans.append((first, last))
+    return ' hay '.join(raw[first:last] for first, last in spans)
 
 
 def _matches(text):
