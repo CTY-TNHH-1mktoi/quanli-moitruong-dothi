@@ -33,6 +33,34 @@ def multiple_relative_durations(text):
     return len(relative_durations(text)) > 1
 
 
+_NAMED_DATE = re.compile(
+    r'\b(?:ngay kia|(?:ngay )?mai|hom nay|hom qua|'
+    r'(?:sang|trua|chieu|toi|dem) nay|cuoi tuan(?: nay| toi)?|'
+    r'(?:ngay|tuan|thang|nam) (?:sau|toi))\b')
+
+
+def _date_text(text):
+    # Plant names do not refer to tomorrow.
+    return re.sub(r'\b(?:cay|hoa) mai\b', ' ', _plain(text))
+
+
+def time_choice_kind(text):
+    """Identify requests that need one time choice before resolving context."""
+    if multiple_relative_durations(text):
+        return 'relative'
+    if len(_NAMED_DATE.findall(_date_text(text))) > 1:
+        return 'date'
+    return None
+
+
+def without_time_choices(text):
+    """Remove recognized time choices to check the remaining follow-up words."""
+    question = _plain(without_clock(text))
+    for match in reversed(relative_durations(question)):
+        question = question[:match.start()] + ' ' + question[match.end():]
+    return _NAMED_DATE.sub(' ', question)
+
+
 def _matches(text):
     # Keep Vietnamese accents until the period is identified: tôi is not tối.
     raw=unicodedata.normalize('NFC',text.casefold())

@@ -151,28 +151,27 @@ def current_time_reply(message):
 
 def is_time_followup(message):
     """A time-only conversational turn can inherit a topic, never a new subject."""
-    from chat_time_context import explicit_clock,invalid_clock,multiple_clocks,without_clock,relative_durations
+    from chat_time_context import (explicit_clock, invalid_clock, multiple_clocks, without_clock,
+                                   relative_durations, time_choice_kind, without_time_choices)
     has_clock=explicit_clock(message) is not None or invalid_clock(message)
     relatives = relative_durations(message)
-    several_durations = len(relatives) > 1
-    if has_clock or several_durations:
+    needs_choice = time_choice_kind(message) is not None
+    if has_clock or needs_choice:
         from location_catalog import without_locations
         # Remove the clock before place matching normalizes its punctuation.
         text = message
-        if several_durations:
-            text = relatives[0].string
-            for match in reversed(relatives):
-                text = text[:match.start()] + ' ' + text[match.end():]
+        if needs_choice:
+            text = without_time_choices(message)
         question = _intent_text(without_locations(without_clock(text)))
     else:
         question = _intent_text(message)
     relative = relatives[0] if relatives else None
-    if relative and not has_clock and not several_durations:
+    if relative and not has_clock and not needs_choice:
         question = _intent_text(relative.string[:relative.start()] + 'mot gio nua'
                                 + relative.string[relative.end():])
-    if has_clock or several_durations:
+    if has_clock or needs_choice:
         question=re.sub(r'\b(?:luc|vao|khoang)\b',' ',question)
-        if multiple_clocks(message) or several_durations:
+        if multiple_clocks(message) or needs_choice:
             question=re.sub(r'\b(?:tu|den|toi|hay|hoac|va)\b',' ',question)
         question=re.sub(r'\b(?:doi sang|chuyen sang|doi lai|xem lai)\b',' ',question)
         question=' '.join(question.split())

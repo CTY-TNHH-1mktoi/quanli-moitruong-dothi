@@ -25,7 +25,7 @@ from chat_clarification import (clarification_reply, resolve_topic_choice,
 from location_catalog import (LOCATIONS, get_location, named_location,
                               location_followup, without_locations,location_mentions)
 from chat_time_context import (explicit_clock,without_clock,clock_label,invalid_clock,multiple_clocks,
-                               multiple_relative_durations)
+                               time_choice_kind)
 from chat_air_data import local_now
 from model_release import read_release
 from training_state import training_in_progress
@@ -716,7 +716,7 @@ _FOLLOWUP_READINGS = (
 
 def _reading_followup_label(message):
     """Only a short request for readings can reuse an earlier place and time."""
-    if invalid_clock(message) or multiple_relative_durations(message):
+    if invalid_clock(message) or time_choice_kind(message):
         return None
     text = without_clock(message) if explicit_clock(message) else message
     text = strip_time_references(without_locations(text))
@@ -782,7 +782,7 @@ def _reading_followup_question(message, history):
 
 def _dialogue_question(message, history):
     """Resolve short answers using user topics, never old assistant measurements."""
-    if invalid_clock(message) or multiple_relative_durations(message):
+    if invalid_clock(message) or time_choice_kind(message):
         return message  # Preserve the complete time request until clarification.
     message = resolve_topic_choice(message, history)
     reading = _reading_followup_question(message, history)
@@ -858,7 +858,11 @@ def _dialogue_question(message, history):
 def _consultation_reply(message, history):
     """Ask one useful question when a consultation has not specified its time."""
     question = _plain_question(message).strip(" .?!")
-    if multiple_relative_durations(message) and is_environment_question(message, history):
+    choice = time_choice_kind(message)
+    if choice and is_environment_question(message, history):
+        if choice == 'date':
+            return ('Bạn chọn giúp mình một ngày nhé; '
+                    'mình chưa tra nhiều ngày trong cùng câu hỏi.')
         return ('Bạn chọn giúp mình một thời điểm nhé; '
                 'mình chưa tra nhiều khoảng thời gian tương đối trong cùng câu hỏi.')
     clock = explicit_clock(message)
