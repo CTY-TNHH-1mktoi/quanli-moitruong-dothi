@@ -20,6 +20,8 @@ NoiseCapture chọn `DoDauTien`/`DoGanNhat` theo thời điểm thực sau khi �
 
 Một danh sách `features: []` hợp lệ vẫn là nguồn không có ô đo; khác ZIP thiếu file vùng hoặc sai cấu trúc. Không có ô NoiseCapture phù hợp với địa điểm/bán kính thì tiếng ồn là thiếu, không lấy số của nơi khác hoặc điền 0.
 
+Phép tổng hợp tiếng ồn chuẩn hóa trọng số trước khi cộng năng lượng, tránh tạo `Infinity` khi số lượt đo lớn nhưng từng trọng số vẫn hữu hạn. Đây vẫn là trung bình theo năng lượng dBA; tỷ lệ trọng số, số ô và giờ đo lịch sử được giữ. Test dùng trọng số rất lớn để tái hiện tràn số, không mô tả số lượt đo thực tế của nguồn.
+
 Khi đọc lại ZIP lỗi, log ghi lỗi và `loaded_mtime` không được cập nhật thành công; lần sau vẫn có thể đọc file đã sửa. Các ô giữ trong bộ nhớ chỉ tồn tại trong tiến trình hiện tại, không được ghi đè vào ZIP hỏng. Chưa từng đọc được ô nào thì tiếp tục trả thiếu. Một ZIP mới hợp lệ nhưng không có ô đo vẫn thay thế dữ liệu cũ bằng danh sách rỗng.
 
 ## Phân biệt thiếu dữ liệu với lỗi nguồn
