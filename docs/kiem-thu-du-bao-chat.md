@@ -30,6 +30,7 @@ Với câu hỏi có giờ cụ thể, chat chỉ tra một mốc giờ mỗi l�
 | `AQI mai từ 7h đến 9h?`, `Nhiệt độ mai 7h-9h?` | Yêu cầu chọn một giờ hoặc một buổi; chưa tra khoảng có nhiều mốc giờ, không lấy riêng mốc đầu |
 | `AQI 2 giờ nữa hay 4 giờ nữa?`, `Nhiệt độ 1 ngày nữa và 2 ngày nữa?` | Yêu cầu chọn một thời điểm; chưa lấy riêng khoảng tương đối đầu tiên |
 | `AQI hôm nay và mai?`, `Nhiệt độ từ mai đến ngày kia?` | Yêu cầu chọn một ngày; chưa trả nhiều ngày hoặc tự chọn một ngày trong câu |
+| `AQI sáng và chiều mai?`, `Nhiệt độ sáng mai hay chiều?` | Yêu cầu chọn một buổi; không lấy riêng buổi đứng sát ngày |
 | `AQI mai lúc 7h30?`, `AQI mai lúc 07 : 30?` | Dùng mẫu theo giờ 07:00; không mô tả nguồn có độ phân giải từng phút |
 
 Thời gian tương đối nhận số nguyên từ 0 đến 1.000 hoặc chữ “một”, “hai”, “ba”, đồng thời phải nằm trong cửa sổ năm ngày nêu trên. Số có dấu, phần thập phân hoặc phân số như `1 / 2 giờ nữa` được hỏi lại. Dấu và dấu phân cách không bị xóa trước bước kiểm tra, kể cả khi người dùng chỉ nói “Còn 1,5 giờ nữa?” hoặc đổi chỉ số.
@@ -37,6 +38,8 @@ Thời gian tương đối nhận số nguyên từ 0 đến 1.000 hoặc chữ 
 Nếu một câu có nhiều cụm “giờ nữa”, “phút nữa” hoặc “ngày nữa”, bot yêu cầu chọn một thời điểm trước khi chọn nguồn. Quy tắc cũng áp dụng khi hai cụm trùng nhau, khi một cụm sai dạng, khi hỏi cả thời tiết và AQI, hoặc khi nối tiếp “Còn Hà Nội 2 giờ nữa hay 4 giờ nữa?”. Bot chưa tự cộng, so sánh hay chọn một trong các khoảng này. Một cụm hợp lệ như “hai giờ nữa” vẫn được tính từ giờ Việt Nam lúc hỏi.
 
 Các câu chứa nhiều cụm ngày như “hôm nay và mai”, “mai hay ngày kia” hoặc “mai hoặc cuối tuần” cũng được hỏi lại trước khi chọn dữ liệu. Câu nối tiếp giữ nguyên các lựa chọn, không ghép thêm ngày hay giờ cũ; áp dụng cả khi đổi địa điểm/chỉ số hoặc trước đó hỏi cả thời tiết và AQI. Cụm ngày lặp vẫn cần chốt lại; “cây mai”, “hoa mai” không tính là ngày mai.
+
+Với nhiều tên buổi như “sáng và chiều mai” hoặc “từ sáng đến tối mai”, bot hỏi chọn một buổi trước khi lấy dự báo. “Tôi”, “đổi sang”, “ánh sáng” và “cuối tuần tới” không được đếm thành tên buổi. Một buổi hợp lệ vẫn chọn khoảng giờ đã nêu; một giờ cụ thể kèm tên buổi như “7 giờ sáng” vẫn chọn mẫu 07:00.
 
 Câu nối tiếp có giờ lỗi hoặc nhiều mốc giờ không được lấy giờ đã chốt trước đó để thay vào. Điều này cũng áp dụng sau câu hỏi có cả thời tiết và AQI, hoặc khi đổi địa điểm. Bot hỏi lại thời gian trước khi chọn nguồn; không đọc SQL, gọi API dự báo hay dùng số trong câu trả lời cũ để trả lời các trường hợp này. Các bài JSON/SSE bên dưới kiểm tra cùng kết quả qua cả hai cách nhận phản hồi.
 
@@ -81,6 +84,7 @@ Khi hỏi thời tiết hiện tại tại địa điểm đang chọn, nếu ch
 | `test_chat_multiple_clocks.py` | Khoảng giờ, nhiều lựa chọn hoặc mốc lặp; hỏi lại trước khi chọn giờ đầu, kể cả khi đổi chỉ số/địa điểm và qua JSON/SSE |
 | `test_chat_multiple_relative_times.py` | Nhiều khoảng giờ/phút/ngày tương đối, mốc lặp hoặc sai dạng; giữ yêu cầu qua ngữ cảnh và hỏi lại trước SQL/nguồn/model qua JSON/SSE |
 | `test_chat_multiple_dates.py` | Nhiều ngày, khoảng ngày, câu nối tiếp đổi nơi/chỉ số và JSON/SSE hỏi chọn ngày trước nguồn; giữ một ngày hợp lệ và không nhầm cây/hoa mai |
+| `test_chat_multiple_day_periods.py` | Nhiều buổi cùng ngày, hỏi lại qua JSON/SSE và câu nối tiếp; không nhầm đại từ, hướng chuyển đổi hay ánh sáng với tên buổi |
 | `test_chat_clock_period.py` | Giờ sáng/chiều/tối/đêm, phân biệt “tôi”, dạng có dấu/không dấu và JSON/SSE chọn mẫu 19:00 |
 | `test_chat_place_time_followup.py` | Đổi nơi kèm ngày/buổi/giờ, giữ giờ khi chỉ đổi ngày, bỏ giờ cũ khi đổi buổi và không kế thừa chủ đề mới |
 | `test_chat_timestamp_limits.py` | Timestamp tràn ngày khi đổi offset, phần giây quá dài, payload không bị sửa và JSON/SSE báo thiếu dự báo |

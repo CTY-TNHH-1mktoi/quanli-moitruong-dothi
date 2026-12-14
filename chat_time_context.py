@@ -44,18 +44,54 @@ def _date_text(text):
     return re.sub(r'\b(?:cay|hoa) mai\b', ' ', _plain(text))
 
 
+def _day_periods(text):
+    # Keep accents so the pronoun "tôi" is not the period "tối".
+    raw = unicodedata.normalize('NFC', text.casefold())
+    periods = []
+    for match in re.finditer(r'\b(?:sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem)\b', raw):
+        before, after = _plain(raw[:match.start()]), _plain(raw[match.end():])
+        word = _plain(match[0])
+        if word == 'sang' and re.search(r'\b(?:doi|chuyen|anh)\s*$', before):
+            continue
+        if ((word == 'sang' and re.match(r'\s+(?:tao|kien|trong)\b', after))
+                or (word == 'toi' and re.match(r'\s+uu\b', after))
+                or (word == 'chieu' and re.match(r'\s+(?:cao|dai|rong|sau|huong)\b', after))):
+            continue
+        if match[0] == 'toi':
+            if (re.search(r'\b(?:ngay|tuan|thang|nam|sap)\s*$', before)
+                    or re.match(r'\s+(?:xem|hoi|muon|can|dinh)\b', after)):
+                continue  # "cuoi tuan toi" changes the date, not the period.
+            if not (re.search(r'\b(?:buoi|ban|tu|den|va|hay|hoac)\s*$', before)
+                    or re.match(r'\s+(?:mai|nay|ngay kia)\b', after)):
+                continue  # Unaccented "toi xem ..." is a pronoun.
+        periods.append(match)
+    return periods
+
+
+def _clockless_text(text):
+    raw = unicodedata.normalize('NFC', text.casefold())
+    for match in reversed(_matches(raw)):
+        raw = raw[:match.start()] + ' ' + raw[match.end():]
+    return raw
+
+
 def time_choice_kind(text):
     """Identify requests that need one time choice before resolving context."""
     if multiple_relative_durations(text):
         return 'relative'
     if len(_NAMED_DATE.findall(_date_text(text))) > 1:
         return 'date'
+    if len(_day_periods(_clockless_text(text))) > 1:
+        return 'period'
     return None
 
 
 def without_time_choices(text):
     """Remove recognized time choices to check the remaining follow-up words."""
-    question = _plain(without_clock(text))
+    question = _clockless_text(text)
+    for match in reversed(_day_periods(question)):
+        question = question[:match.start()] + ' ' + question[match.end():]
+    question = _plain(question)
     for match in reversed(relative_durations(question)):
         question = question[:match.start()] + ' ' + question[match.end():]
     return _NAMED_DATE.sub(' ', question)

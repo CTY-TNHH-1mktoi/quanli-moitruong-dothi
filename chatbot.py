@@ -863,6 +863,9 @@ def _consultation_reply(message, history):
         if choice == 'date':
             return ('Bạn chọn giúp mình một ngày nhé; '
                     'mình chưa tra nhiều ngày trong cùng câu hỏi.')
+        if choice == 'period':
+            return ('Bạn chọn giúp mình một buổi nhé; '
+                    'mình chưa tra nhiều buổi trong cùng câu hỏi.')
         return ('Bạn chọn giúp mình một thời điểm nhé; '
                 'mình chưa tra nhiều khoảng thời gian tương đối trong cùng câu hỏi.')
     clock = explicit_clock(message)
