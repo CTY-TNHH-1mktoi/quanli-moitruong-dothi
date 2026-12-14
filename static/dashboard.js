@@ -126,6 +126,12 @@
     event.preventDefault();
     showView(link.hash.slice(1), {push: true, focus: true});
   }));
+  document.querySelector('.skip-link').addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    main.focus({preventScroll: true});
+    window.scrollTo({top: 0, left: 0, behavior: 'instant'});
+  });
   sidebar.querySelector('[data-open-chat]')?.addEventListener('click', () => {
     if (mobile.matches) setMenu(false);
   });

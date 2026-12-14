@@ -4,6 +4,8 @@
 
 Nút **Mở menu điều hướng** ở đầu trang mở danh sách Tổng quan, Chỉ số môi trường, Bản đồ chất lượng không khí, Xu hướng dữ liệu, Phân tích & tư vấn và Báo cáo môi trường. Chọn mục vẫn giữ địa điểm đang xem; chọn mục chỉ đổi phần hiển thị, không phải thao tác đổi địa điểm.
 
+Nhấn Tab khi vừa mở trang để đến liên kết **Đến nội dung chính**, rồi Enter để bỏ qua đầu trang. Focus chuyển vào nội dung của mục đang xem; URL và lịch sử trình duyệt được giữ, nên tải lại vẫn mở đúng mục. Bài `python -B tests/browser/check_skip_link.py` kiểm tra thao tác này, tải lại và Quay lại/Tiến ở 1280/390/320 px bằng API mock, không dùng SQL hoặc model. Kết quả nằm trong `.runtime/test-results/skip-link-check.json`.
+
 ## Menu trên màn hình nhỏ
 
 Với chiều rộng tối đa 991 px, menu mở như một hộp thoại. Trong lúc mở, bàn phím ở trong menu; đầu trang, nội dung chính và các phần nền tạm không nhận tương tác. Đóng menu sẽ khôi phục trạng thái tương tác trước đó.
