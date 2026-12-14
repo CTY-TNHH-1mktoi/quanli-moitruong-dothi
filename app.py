@@ -336,7 +336,7 @@ def capnhat():
         except (KeyError, TypeError, OverflowError):
             pass
         # Reuse a complete saved snapshot after a restart, only for this place.
-        rows = query("""SELECT TOP 1 ChiTiet, ThoiGian FROM NguonDL
+        rows = query("""SELECT TOP 1 Manguon, ChiTiet, ThoiGian FROM NguonDL
                         WHERE MaDiaDiem = ? AND ChiTiet IS NOT NULL
                         ORDER BY ThoiGian DESC, Manguon DESC""", (identifier,))
         if rows:
@@ -346,6 +346,7 @@ def capnhat():
             except (ValueError, TypeError, OverflowError, OSError, RecursionError):
                 saved = None
             if (valid_monitoring_snapshot(saved, identifier)
+                    and saved["Manguon"] == rows[0].get("Manguon")
                     and 0 <= time.time() - timestamp < API_REFRESH_SECONDS):
                 environment_cache[identifier] = {"time": timestamp, "result": saved}
                 return jsonify(saved)
@@ -356,7 +357,9 @@ def valid_monitoring_snapshot(snapshot, identifier):
     """A cached response must belong to this place and remain valid JSON."""
     if (not isinstance(snapshot, dict) or not isinstance(snapshot.get("DiaDiem"), dict)
             or snapshot["DiaDiem"].get("MaDiaDiem") != identifier
-            or not isinstance(snapshot.get("DuLieu"), dict)):
+            or not isinstance(snapshot.get("DuLieu"), dict)
+            or type(snapshot.get("Manguon")) is not int
+            or not 1 <= snapshot["Manguon"] <= 2_147_483_647):
         return False
     for field in ("PM25", "PM10", "CO", "NO2", "SO2", "O3", "US_AQI", "NhietDo", "DoAm", "TiengOn"):
         value = snapshot["DuLieu"].get(field)

@@ -14,6 +14,8 @@ Hướng dẫn này dành cho phần lấy số đo, khôi phục snapshot và b
 
 Snapshot được dùng lại giữ số đo và giờ nguồn đã lưu. Tuổi cache tính theo giờ snapshot/lấy mẫu, không chứng minh thời gian đo của nguồn là hiện tại. Với NoiseCapture, ngày tải ZIP cũng không đổi `DoDauTien`/`DoGanNhat` của dữ liệu lịch sử.
 
+Snapshot cập nhật còn cần `Manguon` là số nguyên dương trong phạm vi SQL INT (`1–2147483647`). Khi đọc từ SQL, mã trong JSON phải khớp `Manguon` của hàng chứa nó; mã lệch hoặc sai kiểu khiến snapshot bị bỏ và cập nhật lại. Không lấy thời gian mới của hàng SQL để coi nội dung sao chép từ bản ghi khác là hợp lệ.
+
 NoiseCapture chọn `DoDauTien`/`DoGanNhat` theo thời điểm thực sau khi đối chiếu offset, giữ chuỗi giờ gốc trong kết quả. Giờ đo sai, chỉ có ngày hoặc thiếu offset được coi là chưa rõ thời gian; ô đo và giá trị tiếng ồn hợp lệ vẫn được giữ. Không tự đoán múi giờ hoặc lấy giờ tải ZIP điền vào.
 
 Một danh sách `features: []` hợp lệ vẫn là nguồn không có ô đo; khác ZIP thiếu file vùng hoặc sai cấu trúc. Không có ô NoiseCapture phù hợp với địa điểm/bán kính thì tiếng ồn là thiếu, không lấy số của nơi khác hoặc điền 0.

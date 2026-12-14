@@ -35,7 +35,8 @@ class MonitoringSnapshotTests(unittest.TestCase):
                                  "TiengOn_ChiTiet": {"DoGanNhat": "2023-01-02T00:00:00Z"}}}
 
     def set_row(self, content, timestamp=None):
-        self.query.return_value = [{"ChiTiet": content, "ThoiGian": timestamp or self.now.isoformat()}]
+        self.query.return_value = [{"Manguon": 17, "ChiTiet": content,
+                                    "ThoiGian": timestamp or self.now.isoformat()}]
 
     def refresh(self):
         return self.client.get("/api/capnhat?location=tphcm")
@@ -58,6 +59,34 @@ class MonitoringSnapshotTests(unittest.TestCase):
         self.query.assert_called_once()
         self.update.assert_not_called()
         self.assertEqual(self.cache["tphcm"], {"time": self.epoch, "result": self.saved})
+
+    def test_snapshot_must_belong_to_the_sql_measurement_that_stores_it(self):
+        self.set_row(json.dumps({**self.saved, "Manguon": 18}))
+        self.assert_refreshes()
+
+    def test_invalid_measurement_ids_are_not_reused_from_sql_or_memory(self):
+        for identifier in (None, True, False, 0, -1, 17.0, "17", [], {}, 2147483648):
+            for memory in (False, True):
+                with self.subTest(identifier=identifier, memory=memory):
+                    self.update.reset_mock()
+                    saved = {**self.saved, "Manguon": identifier}
+                    if memory:
+                        self.cache["tphcm"] = {"time": self.epoch, "result": saved}
+                        self.query.reset_mock()
+                        self.set_row(json.dumps(self.saved))
+                        self.assertEqual(self.refresh().get_json(), self.saved)
+                        self.query.assert_called_once()
+                        self.update.assert_not_called()
+                    else:
+                        self.set_row(json.dumps(saved))
+                        self.assert_refreshes()
+
+    def test_largest_sql_int_measurement_id_remains_reusable(self):
+        saved = {**self.saved, "Manguon": 2147483647}
+        self.set_row(json.dumps(saved))
+        self.query.return_value[0]["Manguon"] = saved["Manguon"]
+        self.assertEqual(self.refresh().get_json(), saved)
+        self.update.assert_not_called()
 
     def test_broken_json_or_wrong_top_level_types_are_not_cached(self):
         for content in (None, "{", "null", "[]", '"text"', "12", "true"):
