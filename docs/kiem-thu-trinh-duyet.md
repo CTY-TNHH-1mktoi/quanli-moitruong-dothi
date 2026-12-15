@@ -20,6 +20,7 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_dashboard_readings.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_locations.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; kiểm tra metadata địa điểm và lịch sử trộn nơi ở 1280/390/320 px | `dashboard-locations-check.json`; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; ba cặp múi giờ/kích thước | JSON kết quả; chỉ GET đến API mock, không SQL/model |
+| `check_trend_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; sáu trường hợp ở 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_analysis_refresh.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_catalogue_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 32 danh mục lỗi mỗi chiều rộng | JSON kết quả; chỉ GET đến API mock, không SQL/model |
@@ -73,6 +74,8 @@ Với chuỗi số, boolean hoặc số ngoài phạm vi, chạy `python -B test
 
 Với giờ dashboard/cảnh báo/xu hướng, chạy `python -B tests/browser/check_dashboard_times.py`. Mỗi cặp UTC/1280 px, Los Angeles/390 px và Việt Nam/320 px thử 16 timestamp; xem [cách đọc giờ và phạm vi bài test](dashboard-khi-tai-loi.md#kiểm-tra-giờ-bằng-nodejs-và-edge). Kiểm tra bộ đọc thời gian riêng bằng Node có trong [hướng dẫn offline](kiem-thu-offline.md).
 
+Với biểu đồ lịch sử PM2.5, chạy `python -B tests/browser/check_trend_times.py`. Bài thử ngày lịch sử, số 0, lịch sử rỗng, giờ thiếu/sai và lỗi 503 ở 1280/390/320 px; xem [cách đọc điểm, nhãn và kết quả](xu-huong-pm25.md). Đây là 18 trường hợp API mock, không kiểm tra nhãn tăng/giảm hoặc dữ liệu SQL thật.
+
 Danh mục địa điểm có thời hạn 15 giây, sau đó có thể thử lại mà không tải lại trang. Chạy `python -B tests/browser/check_catalogue_timeout.py` để kiểm tra timeout, lỗi HTTP, phản hồi cũ và focus sau khi thử lại ở 1280/390/320 px. Đồng hồ ảo chỉ vượt thời hạn phía giao diện, không đo tốc độ API thật.
 
 Với danh mục HTTP 200 nhưng sai cấu trúc, chạy `python -B tests/browser/check_catalogue_payloads.py`; với tìm kiếm lúc danh mục/báo cáo chưa trả về, chạy `python -B tests/browser/check_search_loading.py`. Hai bài kiểm tra trang không mắc kẹt, chức năng vẫn chọn được, địa điểm đang khóa bị bỏ qua bằng bàn phím và thử lại khôi phục danh mục. Xem [hướng dẫn tìm địa điểm và thử lại danh mục](tim-dia-diem.md) để đối chiếu điều kiện nhận dữ liệu, focus và các trường JSON kết quả.
@@ -91,7 +94,7 @@ Chạy `python -B tests/browser/check_report_payloads.py` để kiểm tra phả
 
 Với giờ báo cáo và CSV, chạy `python -B tests/browser/check_report_times.py`. Bài dùng ba múi giờ UTC, Los Angeles và Việt Nam để kiểm tra kỳ/giờ tạo, nhóm ngày, dấu `—` khi giờ tạo sai và timestamp CSV giữ nguyên. Không chạy ma trận 1280/390/320 px; xem [cách đọc giờ và kết quả kiểm tra](lich-su-bao-cao.md#đọc-giờ-báo-cáo-và-đối-chiếu-csv).
 
-Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
+Nếu kiểm tra định vị bằng `check_geolocation.py`, dùng [lệnh chạy trên server tĩnh ở cổng trống](dinh-vi-gan-nhat.md#kiểm-tra-trên-server-tĩnh-riêng), hoặc chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trước khi chạy script. Bản thân script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
 
 Để chỉ kiểm tra lớp màu AQI bằng mock, chạy `python -B tests/browser/check_air_map_payloads.py`. Bài thử 42 lưới sai cấu trúc ở mỗi chiều rộng, JSON hỏng/sai địa điểm, giữ lớp cũ, khôi phục, ô thiếu/số 0 và lưới rỗng. Xem [trạng thái bản đồ và cách đọc kết quả](ban-do-khong-khi.md); bài này tự mở server tĩnh, chặn nền bản đồ thật và không dùng `TEST_BASE_URL`.
 
@@ -110,6 +113,7 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Cấu trúc phản hồi dashboard | `dashboard-payloads-check.json` |
 | Kiểu và phạm vi chỉ số | `dashboard-readings-check.json`, `dashboard-readings-<width>.png` |
 | Giờ dashboard/cảnh báo/xu hướng | `dashboard-times-check.json`; ba cặp múi giờ/kích thước, không có ảnh |
+| Giờ biểu đồ lịch sử PM2.5 | `trend-times-check.json`, `trend-times-<width>.png`; ảnh chỉ cho trường hợp lịch sử |
 | Xóa tư vấn cũ khi cập nhật | `analysis-refresh-check.json` |
 | Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
 | Danh mục sai cấu trúc | `catalogue-payloads-check.json`; không có ảnh |

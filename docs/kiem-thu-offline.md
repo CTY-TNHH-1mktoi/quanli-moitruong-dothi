@@ -4,6 +4,29 @@
 
 Các nhóm dưới đây kiểm tra những phần đã có mà không cần Flask chạy ở cổng 5000, SQL Server, API môi trường hay trọng số Xanh Non. Chúng vẫn cần thư viện Python trong `requirements.txt`; bài stream dùng tensor PyTorch với model giả, không nạp trọng số. Chạy từ thư mục gốc repo, bằng Python của môi trường đã cài thư viện.
 
+## Chuẩn bị đúng môi trường và thư mục
+
+| Nhóm kiểm tra | Yêu cầu để chạy |
+|---|---|
+| Python/Flask với SQL và nguồn giả | Python đã cài `requirements.txt`; không cần SQL Server hoạt động hoặc file trọng số |
+| JavaScript thuần (`test_air_overlay.cjs`, `test_air_grid.cjs`, `test_frontend_time.cjs`) | Node.js; không cần môi trường Python hoặc Microsoft Edge |
+| Giao diện trên server tĩnh với API mock | Python có `requirements-dev.txt` và Microsoft Edge; chọn script trong [bảng trình duyệt](kiem-thu-trinh-duyet.md#server-mạng-và-lưu-trữ) |
+
+`requirements-dev.txt` chỉ bổ sung Playwright, không cài các thư viện ứng dụng. Nếu chạy cả unittest và trình duyệt, cài cả hai file vào cùng interpreter. Các file `requirements-train.txt` và `requirements-convert.txt` dành cho tác vụ khác; không cần chúng để chạy các nhóm trên. Không phải mọi script trình duyệt đều dùng server tĩnh: bài góp ý/tích lũy còn import Flask và ghi SQLite tạm.
+
+Ví dụ tạo môi trường mới để kiểm tra cả backend và giao diện:
+
+```powershell
+python -m venv .venv
+$python = '.\.venv\Scripts\python.exe'
+& $python -m pip install -r requirements.txt -r requirements-dev.txt
+& $python -m pip check
+```
+
+Nếu đã có môi trường ngoài checkout, chỉ đổi `$python` thành đường dẫn đầy đủ đến `python.exe` đó; vẫn đứng tại **gốc checkout đang kiểm tra**. Không chuyển sang repo chứa môi trường Python để chạy test, vì unittest discovery và các đường dẫn `tests/` sẽ đọc mã của thư mục hiện tại. Dùng `& $python --version` để xác nhận interpreter; không cần activate hoặc tạo lại môi trường đã có.
+
+Chọn từng file bằng `-p` như bên dưới. `unittest discover -s tests` không có bộ lọc còn tìm các bài model, chuẩn bị dữ liệu và huấn luyện; chẳng hạn `test_cpu_nf4_training.py` dựng model nhỏ, đọc/ghi trọng số tạm và cập nhật adapter bằng bước học thật. Không dùng lệnh toàn bộ đó làm kiểm tra mặc định cho sparse checkout. `CHATBOT_PRELOAD=0` chỉ hoãn nạp model khi chạy ứng dụng, không biến các bài tích hợp thành mock.
+
 ## Chọn nhóm theo phần sửa
 
 | File test | Nội dung kiểm tra | Phần được giả lập |
@@ -11,6 +34,7 @@ Các nhóm dưới đây kiểm tra những phần đã có mà không cần Fla
 | `test_health.py` | HTTP 200/503, kết quả `SELECT 1`, timeout, đóng kết nối, HEAD và từ chối POST | Kết nối và kết quả SQL |
 | `test_database_connections.py` | Đóng kết nối khi truy vấn/thoát giao dịch lỗi, thử lại schema và chỉ đưa kết quả đã commit vào cache | Kết nối, cursor, commit và lỗi SQL; nguồn/RF giả lập khi lưu số đo |
 | `test_locations.py` | Lọc theo địa điểm, cache riêng, cập nhật đồng thời, báo cáo và ngữ cảnh chat không lẫn nơi khác | Schema, truy vấn, cập nhật số đo và sinh phản hồi |
+| `test_monitoring_api.py` | Bốn API đọc số liệu/cảnh báo/phân tích từ chối địa điểm rỗng hoặc không tồn tại trước schema/truy vấn | Schema và truy vấn SQL |
 | `test_environment_reports.py` | Thống kê bản ghi, dữ liệu thiếu, tiếng ồn, kỳ hợp lệ, lưu/mở báo cáo và lỗi SQL/JSON đã lưu | Repository/kết nối SQL giả; dữ liệu phân tích cố định |
 | `test_environment_source.py` | Số/giờ nguồn hợp lệ, dữ liệu thiếu, JSON sai và chặn lưu lô nguồn lỗi | HTTP thời tiết/không khí, NoiseCapture, SQL và dự đoán RF |
 | `test_monitoring_snapshots.py` | Khôi phục snapshot đúng nơi, JSON hỏng/quá sâu, số không hữu hạn, hết hạn/giờ tương lai và lỗi SQL | Hàng SQL, đồng hồ, cache và hàm cập nhật |
@@ -37,6 +61,8 @@ $python = '.\.venv\Scripts\python.exe'
 ```
 
 Mỗi lệnh cần kết thúc với `OK` và mã thoát 0. Ghi riêng số test bị skip, lỗi và thiếu thư viện; không tính skip là đã kiểm tra chức năng. Không cần chạy `app.py`, `run_project.cmd`, migration SQL hay script huấn luyện trước các nhóm này. Các timestamp trong fixture là dữ liệu kiểm thử cố định, không phải số đo mới.
+
+Khi dùng API đọc giám sát, đối chiếu [hàng SQL đã lưu với snapshot cập nhật](api-hien-co.md#đọc-dữ-liệu-giám-sát-đã-lưu): `ChiTiet` của hàng mới nhất còn là chuỗi, lịch sử dùng thứ tự cũ → mới, còn cảnh báo/phân tích là mới → cũ. Chạy thêm `-p test_monitoring_api.py` khi sửa bước kiểm tra địa điểm; bài này không thử thứ tự trên SQL Server thật.
 
 Để kiểm tra phần lấy số đo và khôi phục cache, dùng [bốn nhóm dữ liệu nguồn](kiem-thu-du-lieu-nguon.md#chạy-đúng-nhóm-kiểm-tra). Hướng dẫn đối chiếu điều kiện dùng lại snapshot, cache ô bản đồ và file NoiseCapture; tách lỗi nguồn khỏi lỗi SQL và dữ liệu thiếu.
 

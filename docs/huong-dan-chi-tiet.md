@@ -121,19 +121,44 @@ Mở trình duyệt tại **http://localhost:5000**
 
 Lần đầu tiên backend phải tải file dữ liệu tiếng ồn `Vietnam.zip` nên có thể chậm hơn bình thường.
 Sau đó file được giữ ở `.runtime/noise-vietnam.zip`, dùng chung cho các địa điểm và làm mới sau 24 giờ; khi tải lại thất bại, ứng dụng tiếp tục dùng file đã có.
+Xem [cách đọc tiếng ồn và cache NoiseCapture](tieng-on-noisecapture.md) để phân biệt tuổi file với giờ đo, ô ngoài phạm vi và dữ liệu rỗng hợp lệ. Việc làm mới được thử khi có yêu cầu, không có worker tự tải mỗi ngày.
 Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án ở lần dự đoán đầu tiên; chỉ dùng file mô hình từ nguồn tin cậy.
 
 ## Kiểm tra Flask và SQL
 
-Kiểm tra backend bằng:
+Trên môi trường ứng dụng đã được khởi động, kiểm tra backend bằng:
 
 ```powershell
-curl.exe -i http://127.0.0.1:5000/api/health
+curl.exe -i --connect-timeout 2 --max-time 15 http://127.0.0.1:5000/api/health
 ```
 
-HTTP 200 với `{"Flask":"ok","Database":"ok"}` nghĩa là Flask nhận được yêu cầu và SQL trả đúng kết quả `SELECT 1`. Lỗi kết nối, query, đóng kết nối hoặc kết quả bất thường trả HTTP 503 với `Database` là `unavailable`.
+Lệnh hiện cả HTTP status và JSON. Không dùng riêng mã thoát của `curl.exe` để kết luận health qua: khi không có `--fail`, nhận được HTTP 503 vẫn có thể kết thúc với mã 0.
 
-Endpoint chỉ đọc, không tạo snapshot hay sửa schema, không gọi Open-Meteo/NoiseCapture. Nó cũng không kiểm tra mô hình chatbot hoặc dữ liệu nghiệp vụ. Kết quả test bằng SQL mock không thay cho việc thử kết nối SQL Server thật trên máy triển khai.
+| Kết quả | Cách hiểu và kiểm tra tiếp |
+|---|---|
+| HTTP 200, `{"Flask":"ok","Database":"ok"}` | Flask xử lý được request, SQL trả đúng `SELECT 1` và kết nối đóng thành công |
+| HTTP 503, `{"Flask":"ok","Database":"unavailable"}` | Route vẫn trả lời; kết nối, truy vấn, đóng kết nối gặp lỗi ODBC hoặc kết quả `SELECT 1` thiếu/khác 1. Kiểm tra instance, database, driver và cách xác thực |
+| Không nhận được HTTP, kết nối bị từ chối hoặc `curl` hết thời gian | Client chưa xác nhận được kết quả health; không suy ra đó là phản hồi 503 của SQL |
+
+Thông báo 503 cố định, không chứa server, mật khẩu hay chi tiết exception. `Flask: ok` trong phản hồi 503 không xác nhận các route nghiệp vụ hoạt động. Endpoint chỉ đọc `SELECT 1`, không tạo snapshot, chuẩn bị schema hoặc gọi Open-Meteo/NoiseCapture. Health qua chưa kiểm tra quyền tạo bảng, quyền ghi dữ liệu, độ mới của nguồn hoặc model RF/chatbot.
+
+### HEAD, POST và thời hạn
+
+`HEAD /api/health` chạy cùng kiểm tra SQL rồi bỏ body. Ví dụ `curl.exe -I --max-time 15 http://127.0.0.1:5000/api/health` chỉ lấy header/status; không thể đọc JSON từ HEAD và không coi HEAD là phép kiểm tra không truy vấn database. `POST /api/health` trả 405 trước khi mở kết nối SQL.
+
+`DB_CONNECT_TIMEOUT` mặc định 5 giây, được dùng riêng cho đăng nhập SQL và query health. Đây không phải tổng thời hạn của cả HTTP request. Biến được đọc lúc import; chuỗi không phải số nguyên như `abc` hoặc `2.5` làm import lỗi, còn `0` hoặc số âm được nâng lên 1 giây. Đổi biến trong cửa sổ khác không cập nhật cấu hình của tiến trình đang chạy.
+
+`--connect-timeout 2` giới hạn bước kết nối từ curl đến Flask; `--max-time 15` giới hạn toàn bộ lượt chờ của client. Các giá trị này không đổi timeout ODBC. Client ngừng chờ không chứng minh query phía server đã bị hủy; không cần gọi API cập nhật số đo để chẩn đoán health.
+
+### Kiểm tra hợp đồng health bằng mock
+
+Chạy từ gốc repo với Python đã cài `requirements.txt`, không cần khởi động Flask hoặc SQL Server:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_health.py -v
+```
+
+[Tám test health](../tests/test_health.py) kiểm tra 200/503, kết quả truy vấn bất thường, lỗi kết nối/query/đóng kết nối, timeout được truyền vào ODBC, HEAD không có body và POST bị chặn trước kết nối. Cần `Ran 8 tests`, `OK`, không lỗi/skip. Kết nối/cursor đều là giả lập; bài không chờ timeout SQL thật hoặc chạy curl, không xác nhận driver, quyền hay khả năng kết nối database triển khai. Nếu Python ở ngoài checkout, xem [cách chọn interpreter](kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục).
 
 ## Cấu hình
 
@@ -172,6 +197,8 @@ Ví dụ (PowerShell): `$env:DB_SERVER = ".\SQLEXPRESS"; python app.py`
 | Tạo và lưu báo cáo | `POST /api/baocao` |
 | Lịch sử báo cáo | `GET /api/baocao?limit=10&offset=0` |
 | Mở báo cáo đã lưu | `GET /api/baocao/<id>` |
+
+Cách đọc [biểu đồ PM2.5](xu-huong-pm25.md) và [lịch sử cảnh báo](canh-bao.md) giải thích phạm vi bản ghi, nhãn tăng/giảm và số trên chuông. Các phần này dùng dữ liệu đã lưu; cần xem giờ của từng bản ghi trước khi coi đó là tình trạng hiện tại.
 
 Ngoài ra backend còn có `GET /api/dulieu/moinhat` và `GET /api/phantich` (giao diện hiện chưa dùng).
 
@@ -219,6 +246,8 @@ Lớp màu dùng dữ liệu **Open-Meteo / CAMS Global**, không phải AccuWea
 `air_map_schema.sql` tự tạo `dbo.MauBanDoKhongKhi` để lưu mã/tọa độ điểm mẫu, AQI, PM2.5, thời gian nguồn, thời gian lấy và JSON nguồn đầy đủ. Điểm mẫu được dùng lại trong cùng giờ Việt Nam, kể cả sau khởi động lại; giờ mới lấy mẫu mới. Các mẫu này lưu riêng với dữ liệu giám sát `NguonDL` và báo cáo. Nếu nguồn hoặc SQL lỗi, giao diện hiển thị lỗi và nút thử lại; không tô màu giả cho vùng thiếu.
 
 ## Giới hạn của mô hình Random Forest
+
+Để đọc ba trạng thái trong `DuDoanRF`, phân biệt nhãn với US AQI và thử nhánh thiếu dữ liệu mà không nạp file, xem [hướng dẫn trạng thái Random Forest](phan-loai-random-forest.md). HTTP 200 của cập nhật hoặc health không xác nhận RF đã chạy được.
 
 `train_environment_rf.py` tạo nhãn không khí từ ngưỡng PM2.5 (`≤12`, `≤35.4`, `≤150`, `>150` µg/m³) và nhãn tiếng ồn từ ngưỡng (`<55`, `<70`, `≥70` dBA). Đây là nhãn minh họa, không phải dữ liệu được chuyên gia gán nhãn. Mô hình học từ dữ liệu cảm biến iSCAPE ở châu Âu, còn ứng dụng dự đoán bằng dữ liệu Open-Meteo và NoiseCapture ở Việt Nam. Các nguồn và vị trí đo khác nhau nên kết quả chỉ mang tính tham khảo; không dùng như AQI chính thức hoặc tư vấn sức khỏe. File metadata đánh giá chưa được cung cấp cùng mô hình gốc.
 
@@ -284,7 +313,7 @@ Snapshot giữ riêng thời gian từng nguồn với giờ cập nhật dashbo
 
 Thời gian chỉ đi kèm chỉ số có dữ liệu hợp lệ và liên quan câu hỏi. Giữ giờ và offset của nguồn; timestamp thiếu hoặc sai định dạng được bỏ qua, không lấy giờ refresh điền vào. Thêm metadata này không tự làm dữ liệu cũ thành số đo hiện tại.
 
-Kiểm tra phản hồi trực tiếp, JSON, xử lý bận và hủy khi mất kết nối: `.\.venv\Scripts\python.exe -m unittest discover -s tests`.
+Kiểm tra phản hồi JSON/SSE, xử lý bận và hủy khi mất kết nối bằng `test_chat_stream.py` theo [các nhóm offline](kiem-thu-offline.md#chọn-nhóm-theo-phần-sửa). Bài này dùng hàm sinh hoặc model/tokenizer giả, không đánh giá câu trả lời của trọng số thật.
 
 Cách chạy dựa trên tài liệu Qwen về [llama.cpp và chuyển đổi GGUF](https://qwen.readthedocs.io/en/v2.5/run_locally/llama.cpp.html), [Transformers](https://qwen.readthedocs.io/en/v2.5/inference/chat.html), và [binary chính thức llama.cpp b11471](https://github.com/ggml-org/llama.cpp/releases/tag/b11471).
 
@@ -302,10 +331,10 @@ Nếu chỉ kiểm tra mã trong môi trường riêng hoặc sparse checkout, d
 
 Trong lúc train nền, chatbot vẫn dùng bản GGUF đang được áp dụng khi đủ RAM (tối thiểu 3 GiB để nạp, 2 GiB khi đã nạp), với tối đa 2 luồng CPU. Các câu có kiến thức và số liệu đã kiểm tra được trả lời trực tiếp. Đặt `CHATBOT_CHAT_DURING_TRAINING=0` để chỉ phục vụ các câu này khi train; mô hình Transformers không được nạp thêm cùng lượt train. Thay đổi này không tự thay trọng số đang dùng bằng adapter thử nghiệm.
 
-Chạy kiểm thử Python và kiểm tra phép nội suy/thang màu JavaScript:
+Chạy nhóm JSON/SSE bằng mock và kiểm tra phép nội suy/thang màu JavaScript:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_chat_stream.py -v
 node tests/test_air_overlay.cjs
 ```
 
@@ -318,6 +347,8 @@ Có thể chạy riêng phần health và thời gian nguồn:
 ```
 
 Các bài này dùng kết nối SQL hoặc nguồn dự báo giả lập theo tình huống cần kiểm tra; test dự báo cố định giờ để không phụ thuộc ngày chạy. Chúng chưa kiểm tra SQL Server thật hoặc chất lượng câu trả lời từ model thật.
+
+Không bỏ bộ lọc `-p` chỉ để chạy nhiều bài hơn: thư mục `tests/` còn có bài đọc model, sinh câu trả lời và chuẩn bị dữ liệu huấn luyện. Xem [yêu cầu từng nhóm và cách dùng interpreter ngoài checkout](kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục) trước khi mở rộng phạm vi.
 
 Các kịch bản trình duyệt nằm trong `tests/browser/`, dữ liệu mẫu cố định nằm trong `tests/fixtures/`. Cần Microsoft Edge và thư viện tùy chọn:
 

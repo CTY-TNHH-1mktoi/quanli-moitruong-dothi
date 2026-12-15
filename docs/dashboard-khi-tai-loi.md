@@ -8,6 +8,24 @@ Bài `python -B tests/browser/check_alert_keyboard.py` kiểm tra cuộn Home/En
 
 Hướng dẫn này áp dụng cho số liệu, tư vấn, biểu đồ PM2.5 và chuông cảnh báo. Xem địa điểm đang chọn và **Cập nhật gần nhất** trước khi đọc các giá trị còn trên màn hình.
 
+## Chu kỳ cập nhật và dữ liệu cache
+
+Dashboard tải khi mở trang, khi đổi địa điểm và khi bấm **Cập nhật dữ liệu**. Tab còn đặt lịch gọi lại mỗi **10 phút 5 giây** từ lúc script chạy; bấm cập nhật thủ công không đặt lại lịch này. Đây là lịch gọi của giao diện, không phải worker thu thập chạy khi đã đóng trang, cũng không bảo đảm nguồn có số đo mới ở mỗi lượt.
+
+| Bước trong một lượt tải | Dữ liệu được dùng |
+|---|---|
+| Gọi `GET /api/capnhat?location=...` trước | Backend có thể dùng snapshot hợp lệ của đúng địa điểm còn dưới 600 giây, từ bộ nhớ hoặc bản lưu SQL; khi không dùng được cache mới lấy nguồn và lưu số đo |
+| Sau đó đọc lịch sử và cảnh báo song song | Lấy tối đa 12 bản ghi lịch sử và 8 cảnh báo đã lưu của địa điểm đó, kể cả khi bước số liệu hiện tại vừa lỗi |
+| Hoàn tất các phần | Mở khóa nút cập nhật; lỗi lịch sử/cảnh báo được báo riêng |
+
+Vì vậy bấm cập nhật nhiều lần trong 10 phút có thể nhận cùng `Manguon`, giờ cập nhật và số liệu; nút không gửi cờ ép bỏ cache. Cache theo địa điểm và khóa cập nhật của backend giúp các yêu cầu đồng thời trong cùng tiến trình không lưu lặp một snapshot mới. Đây không phải bảo đảm khóa chung cho nhiều tiến trình triển khai.
+
+Khi một lượt đang tải, yêu cầu cập nhật thông thường tiếp theo được bỏ qua, không xếp hàng. Đổi địa điểm thì hủy yêu cầu phía trình duyệt, xóa số liệu nơi cũ và bắt đầu lượt cho nơi mới; phản hồi cũ không được ghi đè nơi mới. Hủy ở client không xác nhận backend đã dừng lấy nguồn hoặc lưu dữ liệu.
+
+**Cập nhật gần nhất** là giờ của snapshot nhận được, khác giờ nguồn không khí, thời tiết và tiếng ồn. Lịch gọi 10 phút 5 giây không làm mới giờ đo NoiseCapture. Xem [dữ liệu nguồn và cache](kiem-thu-du-lieu-nguon.md) khi cần đối chiếu điều kiện dùng lại snapshot; không gọi API cập nhật lên database đang dùng chỉ để thử cache.
+
+Để kiểm tra bằng mock, chạy `-p test_locations.py` theo [hướng dẫn offline](kiem-thu-offline.md#chọn-nhóm-theo-phần-sửa): hai bài cache riêng/đồng thời thay nguồn và thao tác lưu bằng hàm giả. [Bài timeout dashboard](#kiểm-tra-bằng-api-giả-lập) kiểm tra giữ bản cũ và hủy khi đổi nơi bằng đồng hồ ảo. Các bài này không đo lịch tự cập nhật 10 phút 5 giây hoặc việc hủy query thật; chu kỳ và thứ tự gọi ở trên được đối chiếu từ [static/script.js](../static/script.js) và [app.py](../app.py).
+
 ## Đọc trạng thái
 
 | Trên giao diện | Ý nghĩa và cách xử lý |

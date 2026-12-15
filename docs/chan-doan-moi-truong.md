@@ -10,11 +10,13 @@ Chạy từ thư mục gốc repo. Các lệnh dưới đây chỉ đọc thông
 |---|---|
 | Đọc, sửa tài liệu | Mã nguồn; không cần trọng số hoặc dịch vụ |
 | Chạy unittest bằng mock | Python và `requirements.txt`; chọn nhóm trong [hướng dẫn offline](kiem-thu-offline.md) |
-| Kiểm tra JavaScript | Node.js cho `tests/test_air_overlay.cjs` |
+| Kiểm tra JavaScript | Node.js cho màu AQI, cấu trúc lưới và giờ hiển thị (`tests/test_*.cjs`) |
 | Kiểm tra giao diện bằng mock | Thêm `requirements-dev.txt` và Microsoft Edge |
 | Chạy đầy đủ ứng dụng | SQL Server, driver ODBC, schema, model/RF, runtime phù hợp và Internet |
 
 Repo đã được kiểm tra với Python 3.13. Không suy ra các phiên bản Python khác đều tương thích chỉ từ việc tạo được `.venv`. Dùng cùng một interpreter cho cài gói, kiểm tra và chạy; không cần activate môi trường nếu gọi thẳng đường dẫn Python.
+
+Với môi trường Python đặt ngoài checkout, vẫn chạy lệnh tại gốc repo cần kiểm tra. Xem [cách chuẩn bị nhóm offline](kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục) để phân biệt thư viện ứng dụng với Playwright và tránh chạy nhầm toàn bộ các bài cần model.
 
 ```powershell
 $python = '.\.venv\Scripts\python.exe'
@@ -62,7 +64,7 @@ Danh sách trên gồm hai lựa chọn GGUF để chẩn đoán, không yêu c�
 | Có `pyodbc` nhưng thiếu tên driver | Cài driver hệ điều hành riêng; đối chiếu tên chính xác với `DB_DRIVER` |
 | `ValueError` ngay khi import | Kiểm tra biến số như `DB_CONNECT_TIMEOUT`, `NOISE_RADIUS_KM`, các giới hạn token; giá trị không chuyển được sang số làm import thất bại |
 | Lỗi `CHATBOT_PROMPT_PROFILE` | Chỉ nhận `legacy`, `grounded-v15` hoặc `grounded-v16` |
-| `/api/health` trả 503 | Kiểm tra server/instance, database, cách xác thực và quyền SQL; endpoint không công khai chi tiết kết nối |
+| `/api/health` trả 503 | Kiểm tra server/instance, database, driver và cách xác thực; endpoint không công khai chi tiết kết nối. Xem [status, HEAD và timeout của health](huong-dan-chi-tiet.md#kiểm-tra-flask-và-sql) |
 | Health qua nhưng chat lỗi | Kiểm tra riêng file model, backend và runtime; health không nạp chatbot |
 | Đã đổi biến nhưng ứng dụng vẫn dùng giá trị cũ | Module đọc cấu hình khi import; tiến trình đang chạy giữ cấu hình cũ |
 

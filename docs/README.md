@@ -11,12 +11,19 @@
 | [API hiện có](api-hien-co.md) | Tham số, phân trang, mã lỗi và những route có thể ghi SQL |
 | [Menu điều hướng](dieu-huong-menu.md) | Vòng Tab, đóng menu, Quay lại/Tiến và focus khi đổi kích thước màn hình |
 | [Tìm địa điểm và thử lại danh mục](tim-dia-diem.md) | Tìm không dấu, chọn bằng bàn phím và khôi phục sau lỗi tải danh mục |
+| [Định vị gần nhất](dinh-vi-gan-nhat.md) | Quyền vị trí, khoảng cách tham chiếu, chọn thủ công và bài Edge trên server tĩnh riêng |
 | [Dashboard khi tải lỗi](dashboard-khi-tai-loi.md) | Giữ số liệu cũ, lỗi riêng từng phần, thử lại và hủy khi đổi địa điểm |
 | [Lớp màu bản đồ AQI](ban-do-khong-khi.md) | Lưới lỗi, lớp cũ, ô thiếu/giá trị 0 và kiểm tra canvas bằng API mock |
 | [Lịch sử báo cáo](lich-su-bao-cao.md) | Phân trang, focus bàn phím, giờ Việt Nam/CSV và kiểm tra tình trạng lưu sau lỗi |
+| [Thống kê báo cáo](thong-ke-bao-cao.md) | Kỳ lùi, trung bình theo bản ghi, hai mẫu số cảnh báo và giới hạn mức ưu tiên |
+| [Xuất CSV và in báo cáo](xuat-bao-cao.md) | 17 cột CSV, dữ liệu thiếu, nháy kép/công thức và phạm vi bản đang mở |
 | [Kiểm tra offline](kiem-thu-offline.md) | Chọn nhóm mock, chạy Edge trên server tĩnh và hiểu giới hạn kết quả |
 | [Kết nối và giao dịch SQL](kiem-thu-ket-noi-sql.md) | Đóng kết nối khi lỗi, thử lại schema và cache sau commit bằng mock |
 | [Dữ liệu nguồn và cache](kiem-thu-du-lieu-nguon.md) | Snapshot SQL hỏng, giờ tương lai, lô AQI lỗi và giữ cache tiếng ồn cũ |
+| [Trạng thái Random Forest](phan-loai-random-forest.md) | Năm đầu vào, nhãn RF độc lập với US AQI và kiểm tra thiếu dữ liệu khi không có model |
+| [Tiếng ồn NoiseCapture](tieng-on-noisecapture.md) | Lọc ô theo địa điểm, metadata lịch sử, tổng hợp năng lượng và cache khi tải lỗi |
+| [Xu hướng PM2.5](xu-huong-pm25.md) | Điểm lịch sử, khoảng cách bản ghi, nhãn tăng/giảm và kiểm tra giờ bằng mock |
+| [Cảnh báo và lịch sử](canh-bao.md) | Số trên chuông, phạm vi bản lưu, ngưỡng vận hành và fixture không ghi SQL |
 | [Kiểm tra trình duyệt](kiem-thu-trinh-duyet.md) | Chọn script theo server, mạng và nơi ghi dữ liệu; đọc ảnh/JSON kết quả |
 | [Đóng góp mã nguồn](../CONTRIBUTING.md) | Nhánh thành viên, cách kiểm tra và mở PR |
 | [Phân tích và thiết kế hệ thống](system-analysis-design/BAO_CAO_TONG_HOP.md) | Chức năng, kiến trúc, dữ liệu và sơ đồ hệ thống |

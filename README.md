@@ -66,6 +66,8 @@ curl.exe -i http://127.0.0.1:5000/api/health
 
 HTTP 200 cho biết Flask và truy vấn kiểm tra SQL hoạt động; HTTP 503 cho biết SQL chưa sẵn sàng. Endpoint này không kiểm tra mô hình chatbot hoặc nguồn dữ liệu bên ngoài.
 
+Xem [cách đọc health, HEAD và timeout](docs/huong-dan-chi-tiet.md#kiểm-tra-flask-và-sql) để phân biệt lỗi HTTP với lỗi kết nối từ client. Mã thoát 0 của curl chưa đủ xác nhận HTTP 200; HEAD vẫn chạy kiểm tra SQL.
+
 Các biến môi trường cho SQL, nguồn dữ liệu và chatbot nằm trong [bảng cấu hình](docs/huong-dan-chi-tiet.md#cấu-hình).
 
 ## Cấu trúc chính
@@ -93,6 +95,8 @@ node tests/test_air_overlay.cjs
 
 Các bài Python trên dùng SQL giả lập. Xem [chọn nhóm kiểm tra offline](docs/kiem-thu-offline.md) để kiểm tra bản đồ, giờ nguồn và JSON/SSE của chat khi không có SQL/model. Cách chạy kiểm thử tích hợp có trong [hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md#kiểm-thử).
 
+Nếu Python nằm ngoài checkout hoặc chỉ kiểm tra JavaScript/giao diện, xem [yêu cầu từng nhóm và thư mục chạy](docs/kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục). Giữ bộ lọc `-p` khi chạy unittest; cả thư mục `tests/` còn có các bài đọc trọng số và huấn luyện.
+
 Khi sửa truy vấn hoặc lưu dữ liệu, dùng [kiểm tra kết nối và giao dịch SQL](docs/kiem-thu-ket-noi-sql.md) để kiểm tra đóng kết nối khi lỗi và cache sau commit. Health qua không xác nhận quyền schema hoặc khả năng lưu dữ liệu nghiệp vụ.
 
 Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem [cách kiểm tra dữ liệu nguồn và cache](docs/kiem-thu-du-lieu-nguon.md). Hướng dẫn chỉ rõ phần được giả lập và phân biệt dữ liệu thiếu với lỗi trả 502/503.
@@ -104,8 +108,14 @@ Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem
 - [Menu điều hướng](docs/dieu-huong-menu.md): bàn phím trên di động, Quay lại/Tiến và kiểm tra focus bằng API giả lập.
 - [Tìm địa điểm và thử lại danh mục](docs/tim-dia-diem.md): chọn bằng bàn phím, giữ địa điểm khi tải lại và xử lý danh mục quá hạn.
 - [Dashboard khi tải lỗi](docs/dashboard-khi-tai-loi.md): thử lại, phân biệt JSON sai với thiếu tư vấn và kiểm tra bằng API giả lập.
+- [Chu kỳ cập nhật dashboard](docs/dashboard-khi-tai-loi.md#chu-kỳ-cập-nhật-và-dữ-liệu-cache): lịch 10 phút 5 giây, cache 10 phút và ý nghĩa của nút cập nhật.
 - [Lớp màu bản đồ AQI](docs/ban-do-khong-khi.md): phân biệt lưới lỗi, lớp cũ và vùng thiếu dữ liệu; kiểm tra canvas bằng API giả lập.
+- [Trạng thái Random Forest](docs/phan-loai-random-forest.md): năm đầu vào, lỗi model/thiếu dữ liệu và cách kiểm tra không nạp trọng số.
+- [Tiếng ồn NoiseCapture](docs/tieng-on-noisecapture.md): phạm vi ô, giờ đo lịch sử, tổng hợp năng lượng và cách dùng cache khi tải lỗi.
+- [Xu hướng PM2.5](docs/xu-huong-pm25.md): khoảng cách giữa bản ghi, nhãn tăng/giảm và kiểm tra giờ lịch sử bằng API giả lập.
+- [Cảnh báo và lịch sử](docs/canh-bao.md): ý nghĩa số trên chuông, ngưỡng đang dùng và cách kiểm tra với dữ liệu giả định.
 - [Lịch sử báo cáo](docs/lich-su-bao-cao.md): tải thêm bằng bàn phím, giờ Việt Nam/CSV và kiểm tra sau lỗi lưu.
+- [Xuất CSV và in báo cáo](docs/xuat-bao-cao.md): nội dung 17 cột, định dạng file và cách xác định bản đang xuất.
 - [Hướng dẫn đóng góp](CONTRIBUTING.md): nhánh thành viên, commit và pull request.
 - [Tài liệu lịch sử](docs/archive/README.md): các lần phục hồi, kiểm thử và kế hoạch cũ.
 

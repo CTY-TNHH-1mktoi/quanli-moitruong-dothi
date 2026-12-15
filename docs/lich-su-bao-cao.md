@@ -4,6 +4,8 @@
 
 Chọn đúng địa điểm rồi vào **Báo cáo**. Lịch sử liệt kê các bản đã lưu của địa điểm đó, mới nhất trước; lần mở đầu tải tối đa 10 bản và tự mở bản gần nhất nếu chưa có báo cáo đang xem. Tải lịch sử hoặc bấm **Mở** không tạo báo cáo mới. Cách tạo báo cáo và ý nghĩa thống kê nằm trong [hướng dẫn chi tiết](huong-dan-chi-tiet.md#báo-cáo-phục-vụ-quy-hoạch-và-xử-lý-sự-cố).
 
+Xem [cách đọc thống kê báo cáo](thong-ke-bao-cao.md) để phân biệt kỳ lùi với ngày lịch, trung bình theo bản ghi với theo thời gian, tỷ lệ đạt ngưỡng với tỷ lệ bản ghi có cảnh báo.
+
 ## Tải thêm bằng chuột hoặc bàn phím
 
 Nếu có báo cáo mới được lưu trong lúc tải thêm, trang tiếp theo có thể chứa mã đã hiện. Giao diện chỉ nối các mã chưa có và thông báo số bản mới thực sự thêm vào; vị trí trang tiếp vẫn tính theo toàn bộ phản hồi để không lặp mãi một trang. Trang chỉ có mã cũ vẫn cho tải tiếp nếu chưa hết. Tải lại lịch sử để xem các bản mới nhất ở đầu danh sách. Phản hồi chứa hai dòng cùng mã bị báo lỗi, giữ danh sách và vị trí để thử lại.
@@ -28,6 +30,8 @@ Khi trang kế tiếp lỗi, có hai cách tiếp tục:
 - Chọn **Tải lại lịch sử** để tải lại từ 10 bản đầu tiên. Thao tác này thay danh sách bằng trang đầu, không nối tiếp vị trí vừa lỗi; báo cáo đang mở vẫn giữ nếu đã có.
 
 Số bản đang hiển thị trong lịch sử không phải số bản ghi môi trường của báo cáo. Đọc mã báo cáo, địa điểm và kỳ ngay trên nội dung đang mở để biết bản nào được dùng khi xuất file. **Tải dữ liệu CSV** chỉ xuất bản đang mở và bị khóa khi bản đó không có bản ghi; **In / Lưu PDF** mở hộp thoại in của trình duyệt, không xuất cả danh sách lịch sử.
+
+Xem [định dạng CSV và phạm vi bản in](xuat-bao-cao.md) để đối chiếu 17 cột, ô rỗng/số 0, tên nguồn có nháy kép hoặc xuống dòng và nội dung được xuất sau khi đổi kỳ.
 
 ## Khi chưa xác nhận được báo cáo đã lưu
 
