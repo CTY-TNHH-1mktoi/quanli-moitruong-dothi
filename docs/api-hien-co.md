@@ -74,6 +74,10 @@ Thống kê báo cáo mới coi PM2.5/PM10 âm và độ ẩm ngoài 0–100% l�
 
 Danh sách báo cáo không đọc JSON nội dung. `GET /api/baocao/<id>` có thể trả 503 dù bản đó vẫn xuất hiện trong danh sách: trường `loi` là `Không đọc được nội dung báo cáo đã lưu. Hãy thử lại sau.` khi JSON hỏng, không phải object, chứa số không hữu hạn hoặc có `DiaDiem` không hợp lệ/khác địa điểm SQL. API không tính lại hay ghi đè bản lưu. Xem [cách phân biệt lỗi và kiểm tra bản đang mở](lich-su-bao-cao.md#có-báo-cáo-trong-lịch-sử-nhưng-không-mở-được).
 
+Nếu có `DuLieu`, nội dung phải là mảng các object; `MaDiaDiem` được lưu trong từng bản ghi phải khớp địa điểm của hàng báo cáo SQL. Lớp `DiaDiem` ngoài cùng đúng không đủ để chấp nhận bản ghi bên trong thuộc nơi khác. Nội dung sai trả cùng lỗi 503, không lọc bớt rồi tính lại báo cáo. Báo cáo cũ chưa có `DuLieu` hoặc bản ghi chưa có trường `MaDiaDiem` vẫn đọc được; số đo và giờ lịch sử được giữ nguyên.
+
+Nếu có `CanhBao`, nội dung cũng phải là mảng các object. Khi báo cáo có `DuLieu`, `Manguon` của mỗi cảnh báo phải là số nguyên thuộc phạm vi SQL INT dương và có trong các bản ghi của báo cáo; boolean, chuỗi hay số thực không thay cho mã nguyên. Cảnh báo không khớp khiến toàn bộ bản lưu trả 503, không bị lọc bỏ để sửa lại thống kê. Bản cũ chưa có `DuLieu` vẫn đọc được danh sách cảnh báo nhưng không có dữ liệu để đối chiếu liên kết này; nội dung và giờ cảnh báo không được tính lại.
+
 ## Phạm vi bản đồ và lỗi
 
 Không truyền giới hạn thì bản đồ lấy vùng quanh tọa độ tham chiếu của địa điểm. Nếu truyền một trong `south`, `west`, `north`, `east`, phải truyền đủ cả bốn. Giá trị cần hữu hạn, đúng thứ tự nam < bắc, tây < đông và trong giới hạn tọa độ địa lý. Lưới được cắt theo vùng phục vụ và giới hạn tối đa 196 điểm; vùng ngoài phạm vi trả lưới rỗng thay vì tự lấy cả nước.

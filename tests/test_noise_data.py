@@ -3,6 +3,7 @@
 from copy import deepcopy
 import io
 import json
+import math
 from pathlib import Path
 import tempfile
 import unittest
@@ -134,6 +135,43 @@ class NoiseGeoJSONTests(unittest.TestCase):
         self.assertEqual(result['TiengOn'], 60)
         self.assertIsNone(result['DoDauTien'])
         self.assertIsNone(result['DoGanNhat'])
+
+    def test_large_finite_counts_do_not_overflow_noise_energy_or_total(self):
+        for weight in (1e300, 1e308):
+            with self.subTest(weight=weight):
+                features = []
+                for value in (200, 180):
+                    feature = deepcopy(self.feature)
+                    feature['properties'].update(laeq=value, measure_count=weight)
+                    features.append(feature)
+                result = aggregate_noise(self.read(features),
+                                         {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}, 2)
+                self.assertEqual(result['TiengOn'], round(200 + 10 * math.log10((1 + .01) / 2), 2))
+                self.assertEqual(result['SoLanDo'], 2 * int(weight))
+                self.assertEqual(result['SoO'], 2)
+                self.assertEqual(result['DoDauTien'], '2023-01-01T00:00:00Z')
+                self.assertEqual(result['DoGanNhat'], '2023-01-02T00:00:00Z')
+                json.dumps(result, allow_nan=False)
+
+    def test_rescaling_weights_preserves_the_same_energy_average(self):
+        for scale in (1e-300, 1, 1e300):
+            with self.subTest(scale=scale):
+                features = []
+                for value, weight in ((60, 1), (80, 3)):
+                    feature = deepcopy(self.feature)
+                    feature['properties'].update(laeq=value, measure_count=weight * scale)
+                    features.append(feature)
+                result = aggregate_noise(self.read(features),
+                                         {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}, 2)
+                expected = round(10 * math.log10((10**6 + 3 * 10**8) / 4), 2)
+                self.assertEqual(result['TiengOn'], expected)
+
+    def test_fractional_weights_are_summed_before_converting_the_measurement_count(self):
+        feature = deepcopy(self.feature)
+        feature['properties']['measure_count'] = 1.5
+        result = aggregate_noise(self.read([feature, feature]),
+                                 {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}, 2)
+        self.assertEqual((result['TiengOn'], result['SoLanDo']), (60, 3))
 
     def test_bad_download_keeps_the_previous_cache_and_its_historical_times(self):
         cached = archive_bytes({'type': 'FeatureCollection', 'features': [self.feature]})

@@ -3,6 +3,7 @@
 from contextlib import ExitStack
 from copy import deepcopy
 import json
+import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -149,6 +150,17 @@ class EnvironmentSourceTests(unittest.TestCase):
                         response = requests.ConnectionError("private URL")
                     responses = [response] if source == "weather" else [self.response(self.weather), response]
                     self.assert_upstream_rejected(responses)
+
+    def test_excessively_nested_provider_json_returns_502_before_writes(self):
+        depth = max(5000, sys.getrecursionlimit() * 2)
+        for source in ("weather", "air"):
+            with self.subTest(source=source):
+                response = requests.Response()
+                response.status_code = 200
+                response._content = b'[' * depth + b'"private"' + b']' * depth
+                responses = ([response] if source == "weather" else
+                             [self.response(self.weather), response])
+                self.assert_upstream_rejected(responses)
 
     def test_negative_aqi_pollutants_and_humidity_are_rejected(self):
         for source, original in (("weather", self.weather), ("air", self.air)):

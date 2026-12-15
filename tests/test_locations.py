@@ -37,27 +37,40 @@ class LocationIsolationTests(unittest.TestCase):
             generate.assert_not_called()
 
     def test_switching_places_uses_separate_caches(self):
-        cache = {identifier: {"time": time.time(), "result": {"DiaDiem": get_location(identifier), "Manguon": value, "DuLieu": {}}}
+        now = datetime(2026, 12, 15, 10)
+        cache = {identifier: {"time": now.timestamp(), "result": {
+                     "DiaDiem": get_location(identifier), "Manguon": value,
+                     "ThoiGian": now.isoformat(), "DuLieu": {}}}
                  for identifier, value in [("hanoi", 1), ("tphcm", 2)]}
-        with patch.object(backend, "environment_cache", cache), patch.object(backend, "query") as query:
-            self.assertEqual(self.client.get("/api/capnhat?location=tphcm").get_json()["Manguon"], 2)
-            self.assertEqual(self.client.get("/api/capnhat").get_json()["Manguon"], 1)
+        with patch.object(backend, "environment_cache", cache), \
+                patch.object(backend.time, "time", return_value=now.timestamp()), \
+                patch.object(backend, "query", side_effect=AssertionError("No SQL for fresh cache")) as query, \
+                patch.object(backend, "update_environment", side_effect=AssertionError("No collection for fresh cache")) as update:
+            for path, identifier in (("/api/capnhat?location=tphcm", 2), ("/api/capnhat", 1)):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.get_json()["Manguon"], identifier)
             query.assert_not_called()
+            update.assert_not_called()
 
     def test_simultaneous_refreshes_save_one_snapshot_per_place(self):
         cache = {}
+        now = datetime(2026, 12, 15, 10)
 
         def update(location):
             time.sleep(.05)
-            result = {"Manguon": 3, "DiaDiem": location, "DuLieu": {}}
-            cache[location["MaDiaDiem"]] = {"time": time.time(), "result": result}
+            result = {"Manguon": 3, "DiaDiem": location, "ThoiGian": now.isoformat(), "DuLieu": {}}
+            cache[location["MaDiaDiem"]] = {"time": now.timestamp(), "result": result}
             return backend.jsonify(result)
 
         def fetch(_):
             with backend.app.test_client() as client:
-                return client.get("/api/capnhat?location=tphcm").get_json()
+                response = client.get("/api/capnhat?location=tphcm")
+                self.assertEqual(response.status_code, 200)
+                return response.get_json()
 
         with patch.object(backend, "environment_cache", cache), patch.object(backend, "environment_locks", {}), \
+                patch.object(backend.time, "time", return_value=now.timestamp()), \
                 patch.object(backend, "query", return_value=[]), patch.object(backend, "update_environment", side_effect=update) as save:
             with ThreadPoolExecutor(max_workers=4) as executor:
                 results = list(executor.map(fetch, range(4)))
