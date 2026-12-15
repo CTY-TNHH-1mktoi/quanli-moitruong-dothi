@@ -198,8 +198,16 @@
     syncViewLocation();
     closeSearch();
   });
-  function syncHistory() {
-    if (navigationURL === location.href) return;
+  function syncHistory(event) {
+    if (navigationURL === location.href) {
+      // Fragment navigation can move focus after popstate handled this URL.
+      const destination = sections.find(section => section.id === location.hash.slice(1));
+      if (event?.type === 'hashchange' && destination
+          && [document.body, destination].includes(document.activeElement)) {
+        main.focus({preventScroll: true});
+      }
+      return;
+    }
     if (location.hash === '#alerts') setNotifications(true);
     else if (views.has(location.hash.slice(1)) || !location.hash) showView(location.hash.slice(1), {focus: true});
     navigationURL = location.href;

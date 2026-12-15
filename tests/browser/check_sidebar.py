@@ -72,6 +72,11 @@ def run():
                 expect(page.locator("#mainContent")).to_be_focused()
                 expect(page.locator("#locationSelect")).to_have_value("tphcm")
 
+                # Repeated history notifications must not take an input's focus.
+                page.locator("#locationSearch").focus()
+                page.evaluate("dispatchEvent(new HashChangeEvent('hashchange'))")
+                expect(page.locator("#locationSearch")).to_be_focused()
+
                 toggle.click()
                 # A tap on the uncovered backdrop closes and returns focus.
                 page.locator("#sidebarBackdrop").click(position={"x": width - 10, "y": 100})

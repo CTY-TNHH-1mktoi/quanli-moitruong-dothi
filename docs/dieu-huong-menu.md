@@ -21,6 +21,8 @@ Với chiều rộng tối đa 991 px, menu mở như một hộp thoại. Trong
 
 Nếu đang mở menu rồi đổi chiều rộng qua ngưỡng 991 px, menu đóng. Khi phần tử đang có focus trong menu bị ẩn, focus trở lại nút mở. Trên màn hình rộng hơn 991 px, menu mở không khóa tương tác ở phần nền và không giữ vòng Tab như hộp thoại di động.
 
+Khi đổi hash, trình duyệt có thể phát `popstate` rồi `hashchange` cho cùng URL. Sau bước chuyển tới fragment, focus vẫn phải ở nội dung chính. Thông báo lặp không được lấy focus khỏi ô tìm kiếm nếu người dùng đang nhập. Bài sidebar kiểm tra cả hai trường hợp này.
+
 ## Mở một mục ở tab mới
 
 Trên Windows, giữ **Ctrl** rồi bấm liên kết mục để trình duyệt mở tab mới. Cách này áp dụng cho liên kết mục trong menu, thanh vào nhanh, tên ứng dụng trong menu và nút **Về tổng quan**. Tab mới mở đúng mục và giữ địa điểm đã chọn; URL và mục đang xem ở tab gốc vẫn giữ nguyên.
