@@ -14,13 +14,21 @@ Hướng dẫn này dành cho phần lấy số đo, khôi phục snapshot và b
 
 Snapshot được dùng lại giữ số đo và giờ nguồn đã lưu. Tuổi cache tính theo giờ snapshot/lấy mẫu, không chứng minh thời gian đo của nguồn là hiện tại. Với NoiseCapture, ngày tải ZIP cũng không đổi `DoDauTien`/`DoGanNhat` của dữ liệu lịch sử.
 
+Snapshot cập nhật còn cần `Manguon` là số nguyên dương trong phạm vi SQL INT (`1–2147483647`). Khi đọc từ SQL, mã trong JSON phải khớp `Manguon` của hàng chứa nó; mã lệch hoặc sai kiểu khiến snapshot bị bỏ và cập nhật lại. Không lấy thời gian mới của hàng SQL để coi nội dung sao chép từ bản ghi khác là hợp lệ.
+
+`ThoiGian` trong chính snapshot cũng phải có ngày và giờ hợp lệ, không nằm trong tương lai và chưa đủ 600 giây tuổi. Giờ mới của hàng SQL hoặc vỏ cache không làm mới nội dung cũ, thiếu giờ hay sai giờ. Snapshot bị bỏ thì luồng vẫn thử cập nhật và trả lỗi nguồn/SQL nếu thất bại. Kiểm tra này không áp dụng tuổi 600 giây cho các mốc giờ nguồn bên trong `DuLieu`; dữ liệu NoiseCapture lịch sử vẫn giữ ngày đo gốc.
+
 NoiseCapture chọn `DoDauTien`/`DoGanNhat` theo thời điểm thực sau khi đối chiếu offset, giữ chuỗi giờ gốc trong kết quả. Giờ đo sai, chỉ có ngày hoặc thiếu offset được coi là chưa rõ thời gian; ô đo và giá trị tiếng ồn hợp lệ vẫn được giữ. Không tự đoán múi giờ hoặc lấy giờ tải ZIP điền vào.
 
 Một danh sách `features: []` hợp lệ vẫn là nguồn không có ô đo; khác ZIP thiếu file vùng hoặc sai cấu trúc. Không có ô NoiseCapture phù hợp với địa điểm/bán kính thì tiếng ồn là thiếu, không lấy số của nơi khác hoặc điền 0.
 
+Phép tổng hợp tiếng ồn chuẩn hóa trọng số trước khi cộng năng lượng, tránh tạo `Infinity` khi số lượt đo lớn nhưng từng trọng số vẫn hữu hạn. Đây vẫn là trung bình theo năng lượng dBA; tỷ lệ trọng số, số ô và giờ đo lịch sử được giữ. Test dùng trọng số rất lớn để tái hiện tràn số, không mô tả số lượt đo thực tế của nguồn.
+
 Khi đọc lại ZIP lỗi, log ghi lỗi và `loaded_mtime` không được cập nhật thành công; lần sau vẫn có thể đọc file đã sửa. Các ô giữ trong bộ nhớ chỉ tồn tại trong tiến trình hiện tại, không được ghi đè vào ZIP hỏng. Chưa từng đọc được ô nào thì tiếp tục trả thiếu. Một ZIP mới hợp lệ nhưng không có ô đo vẫn thay thế dữ liệu cũ bằng danh sách rỗng.
 
 ## Phân biệt thiếu dữ liệu với lỗi nguồn
+
+JSON nguồn lồng quá sâu đến mức bộ giải mã không đọc được cũng trả lỗi nguồn 502, giống JSON hỏng. Luồng dừng trước khi đọc NoiseCapture, chạy RF hay mở giao dịch lưu số đo; không trả nội dung phản hồi nguồn trong thông báo lỗi. `test_environment_source.py` dùng `requests.Response` chứa JSON dựng sẵn để kiểm tra bộ giải mã thật, còn HTTP/SQL/model vẫn bị giả lập hoặc chặn.
 
 | Tình huống | Kết quả cần giữ |
 |---|---|
