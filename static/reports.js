@@ -209,11 +209,14 @@
     const reports = await request(scoped(`/api/baocao?limit=10&offset=${offset}`));
     if (!Array.isArray(reports) || !reports.every((report) => isObject(report)
         && isReportId(report.MaBaoCao) && isPeriod(report.SoNgay)
-        && isCount(report.SoBanGhi) && isCount(report.SoCanhBao))) {
+        && isCount(report.SoBanGhi) && isCount(report.SoCanhBao))
+        || new Set(reports.map((report) => report.MaBaoCao)).size !== reports.length) {
       throw new Error('Danh sách báo cáo không đúng định dạng. Các báo cáo đã tải vẫn được giữ.');
     }
+    const loaded = new Set(append ? [...history.querySelectorAll('[data-report-id]')]
+      .map((button) => Number(button.dataset.reportId)) : []);
     if (!append) history.replaceChildren();
-    reports.forEach((report) => {
+    reports.filter((report) => !loaded.has(report.MaBaoCao)).forEach((report) => {
       const entry = node('div', undefined, 'report-history-item');
       const copy = node('div');
       copy.append(node('strong', `Báo cáo #${report.MaBaoCao} · ${periodLabel(report.SoNgay)}`),
@@ -372,9 +375,12 @@
       const reports = await loadHistory(true);
       const buttons = history.querySelectorAll('[data-report-id]');
       focusTarget = buttons[previousCount] || buttons[buttons.length - 1];
-      status.textContent = reports.length
-        ? `Đã tải thêm ${reports.length} báo cáo. Đang hiển thị ${buttons.length} báo cáo đã lưu.`
-        : `Đã tải hết ${buttons.length} báo cáo đã lưu.`;
+      const added = buttons.length - previousCount;
+      status.textContent = added
+        ? `Đã tải thêm ${added} báo cáo. Đang hiển thị ${buttons.length} báo cáo đã lưu.`
+        : reports.length && !more.hidden
+          ? `Trang này không có báo cáo mới. Đang hiển thị ${buttons.length} báo cáo đã lưu.`
+          : `Đã tải hết ${buttons.length} báo cáo đã lưu.`;
     } catch (error) {
       showError(error.message);
       status.textContent = 'Chưa tải được trang tiếp theo. Các báo cáo đã tải vẫn được giữ.';
