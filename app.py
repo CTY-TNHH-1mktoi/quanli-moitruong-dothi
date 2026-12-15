@@ -185,7 +185,7 @@ class EnvironmentSourceError(Exception):
 def environment_current(response, fields):
     try:
         payload = response.json()
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise EnvironmentSourceError("Nguồn môi trường không trả JSON hợp lệ.") from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("current"), dict):
         raise EnvironmentSourceError("Nguồn môi trường thiếu đối tượng current.")

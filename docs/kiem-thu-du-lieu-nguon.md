@@ -28,6 +28,8 @@ Khi đọc lại ZIP lỗi, log ghi lỗi và `loaded_mtime` không được c�
 
 ## Phân biệt thiếu dữ liệu với lỗi nguồn
 
+JSON nguồn lồng quá sâu đến mức bộ giải mã không đọc được cũng trả lỗi nguồn 502, giống JSON hỏng. Luồng dừng trước khi đọc NoiseCapture, chạy RF hay mở giao dịch lưu số đo; không trả nội dung phản hồi nguồn trong thông báo lỗi. `test_environment_source.py` dùng `requests.Response` chứa JSON dựng sẵn để kiểm tra bộ giải mã thật, còn HTTP/SQL/model vẫn bị giả lập hoặc chặn.
+
 | Tình huống | Kết quả cần giữ |
 |---|---|
 | Nguồn thời tiết/không khí có `current` hợp lệ nhưng thiếu một chỉ số | Giữ chỉ số đó là `null`; số 0 hợp lệ vẫn là 0. Không suy US AQI từ PM2.5. |
