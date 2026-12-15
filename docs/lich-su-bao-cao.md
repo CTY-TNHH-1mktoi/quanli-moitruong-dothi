@@ -4,6 +4,8 @@
 
 Chọn đúng địa điểm rồi vào **Báo cáo**. Lịch sử liệt kê các bản đã lưu của địa điểm đó, mới nhất trước; lần mở đầu tải tối đa 10 bản và tự mở bản gần nhất nếu chưa có báo cáo đang xem. Tải lịch sử hoặc bấm **Mở** không tạo báo cáo mới. Cách tạo báo cáo và ý nghĩa thống kê nằm trong [hướng dẫn chi tiết](huong-dan-chi-tiet.md#báo-cáo-phục-vụ-quy-hoạch-và-xử-lý-sự-cố).
 
+Xem [cách đọc thống kê báo cáo](thong-ke-bao-cao.md) để phân biệt kỳ lùi với ngày lịch, trung bình theo bản ghi với theo thời gian, tỷ lệ đạt ngưỡng với tỷ lệ bản ghi có cảnh báo.
+
 ## Tải thêm bằng chuột hoặc bàn phím
 
 | Thao tác hoặc tình huống | Kết quả |
