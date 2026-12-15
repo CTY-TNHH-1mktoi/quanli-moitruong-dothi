@@ -45,7 +45,7 @@ Kiểm tra riêng bằng môi trường Edge/mock bên dưới:
 | `other_modifiers_not_cancelled` | `true`: sự kiện Meta/Shift/Alt tổng hợp không bị mã ứng dụng chặn; chưa thử mở cửa sổ hoặc tải xuống thật bằng các phím này |
 | `no_page_errors` | `true`: không có lỗi JavaScript trong các tab được kiểm tra |
 
-Script tự đóng tab con, không chụp ảnh, và kiểm tra không tràn ngang. Kết quả không xác nhận hành vi macOS, trình duyệt khác hoặc toàn bộ liên kết ngoài ứng dụng.
+Script tự đóng tab con, không chụp ảnh, và kiểm tra không tràn ngang. API giả lập cho bài tab mới và URL địa điểm được phục vụ ngay tại HTTP server riêng, để yêu cầu khởi tạo của popup không rơi về lỗi 404 của server tĩnh khi route trình duyệt chưa bắt được. Server chỉ phục vụ GET và từ chối POST; các bài giả lập lỗi/timeout vẫn dùng route riêng. Kết quả không xác nhận hành vi macOS, trình duyệt khác hoặc toàn bộ liên kết ngoài ứng dụng.
 
 ## Chạy kiểm tra riêng bằng mock
 

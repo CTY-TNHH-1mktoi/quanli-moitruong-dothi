@@ -6,17 +6,17 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import expect, sync_playwright
 
 from common import OUTPUT
-from offline import mock_dashboard, static_dashboard
+from offline import mock_dashboard_server
 
 
 def run():
     results = []
-    with static_dashboard() as base, sync_playwright() as playwright:
+    with mock_dashboard_server() as (base, calls), sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="msedge", headless=True)
         try:
             for width in (1280, 390, 320):
                 context = browser.new_context(viewport={"width": width, "height": 900})
-                calls = mock_dashboard(context)
+                context.route("https://**/*", lambda route: route.abort())
                 errors = []
                 context.on("page", lambda page: page.on("pageerror", lambda error: errors.append(str(error))))
                 page = context.new_page()
@@ -61,7 +61,7 @@ def run():
 
                 # Storage denial still permits direct links, reload and native new tabs.
                 context = browser.new_context(viewport={"width": width, "height": 900})
-                calls = mock_dashboard(context)
+                context.route("https://**/*", lambda route: route.abort())
                 context.add_init_script("""Object.defineProperty(window, 'localStorage', {
                     get() { throw new DOMException('Test storage denial', 'SecurityError'); }
                 });""")
