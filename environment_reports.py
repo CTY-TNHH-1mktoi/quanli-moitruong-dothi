@@ -261,6 +261,17 @@ class ReportRepository:
                             or ("MaDiaDiem" in item and item["MaDiaDiem"] != location_id)
                             for item in rows):
                         raise ValueError("Report measurements do not match its SQL location")
+                if "CanhBao" in report:
+                    alerts = report["CanhBao"]
+                    if not isinstance(alerts, list) or any(not isinstance(item, dict) for item in alerts):
+                        raise ValueError("Report alerts must be an object list")
+                    if "DuLieu" in report:
+                        ids = {item["Manguon"] for item in report["DuLieu"]
+                               if type(item.get("Manguon")) is int
+                               and 1 <= item["Manguon"] <= 2_147_483_647}
+                        if any(type(item.get("Manguon")) is not int or item["Manguon"] not in ids
+                               for item in alerts):
+                            raise ValueError("Report alerts do not belong to its measurements")
             except (ValueError, TypeError, RecursionError) as exc:
                 raise InvalidReportSnapshot() from exc
             return {"DiaDiem": location, **report, "MaBaoCao": report_id}

@@ -260,6 +260,52 @@ class StoredReportTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {**saved, "MaBaoCao": 17})
 
+    def test_saved_alerts_must_reference_a_measurement_in_the_report(self):
+        for identifier in (3, None, True, False, 1.0, "1", [], {}, 2147483648):
+            with self.subTest(identifier=identifier):
+                saved = {"DuLieu": [{"Manguon": 1}, {"Manguon": 2}],
+                         "CanhBao": [{"Manguon": identifier, "NoiDung": "private alert"}]}
+                self.cursor.fetchone.return_value = (json.dumps(saved),)
+                self.conn.reset_mock()
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private", response.get_data(as_text=True))
+                self.conn.close.assert_called_once_with()
+                self.conn.commit.assert_not_called()
+
+    def test_saved_alerts_require_an_object_list(self):
+        for alerts in (None, {}, "private", [None], [[]], ["private"], [12]):
+            with self.subTest(alerts=alerts):
+                self.cursor.fetchone.return_value = (json.dumps({"CanhBao": alerts}),)
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private", response.get_data(as_text=True))
+
+    def test_invalid_measurement_ids_do_not_authorize_a_saved_alert(self):
+        for identifier in (None, True, 1.0, "1", [], {}, 0, -1, 2147483648):
+            with self.subTest(identifier=identifier):
+                saved = {"DuLieu": [{"Manguon": identifier}], "CanhBao": [{"Manguon": identifier}]}
+                self.cursor.fetchone.return_value = (json.dumps(saved),)
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+
+    def test_matching_and_legacy_alerts_keep_their_values_and_historical_times(self):
+        alert = {"Manguon": 2147483647, "MucDo": "Cao", "NoiDung": "Nội dung khi lưu",
+                 "ThoiGian": "2023-01-02T09:00:00"}
+        cases = [{"DuLieu": [{"Manguon": 2147483647}], "CanhBao": [alert]},
+                 {"DuLieu": [], "CanhBao": []}, {"CanhBao": [alert]}]
+        for content in cases:
+            with self.subTest(content=content):
+                saved = {**content, "ThoiGianTao": "2023-01-02T10:00:00"}
+                self.cursor.fetchone.return_value = (json.dumps(saved),)
+                response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.get_json()["CanhBao"], content["CanhBao"])
+                self.assertEqual(response.get_json()["ThoiGianTao"], saved["ThoiGianTao"])
+
     def test_legacy_snapshot_without_location_and_missing_row_still_work(self):
         self.cursor.fetchone.return_value = ('{"SoNgay": 7}',)
         response = self.client.get("/api/baocao/17?location=tphcm")
