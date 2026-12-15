@@ -2,6 +2,10 @@
 
 [Về README](../README.md) · [Mục lục tài liệu](README.md)
 
+Tại nút **Lịch sử cảnh báo**, nhấn Mũi tên xuống để mở bảng và đưa focus vào nội dung. Home/End hoặc các phím cuộn đọc được cảnh báo nằm ngoài vùng nhìn thấy; vùng nội dung có viền focus và tên riêng. Tab đi từ nút chuông qua nút đóng đến nội dung; đi tiếp sẽ đóng bảng. Escape trả focus về nút chuông. Cập nhật lại dữ liệu không làm mất focus nếu đang đọc trong vùng cảnh báo.
+
+Bài `python -B tests/browser/check_alert_keyboard.py` kiểm tra cuộn Home/End, giữ vị trí cuộn trang, focus sau cập nhật, Escape và Tab ở 1280/390/320 × 480 px. Server tĩnh dùng cổng trống và API mock, chặn HTTPS ngoài, không dùng SQL/model; chưa thử trình đọc màn hình. Kết quả nằm trong `.runtime/test-results/alert-keyboard-check.json`.
+
 Hướng dẫn này áp dụng cho số liệu, tư vấn, biểu đồ PM2.5 và chuông cảnh báo. Xem địa điểm đang chọn và **Cập nhật gần nhất** trước khi đọc các giá trị còn trên màn hình.
 
 ## Đọc trạng thái
@@ -11,15 +15,17 @@ Hướng dẫn này áp dụng cho số liệu, tư vấn, biểu đồ PM2.5 v�
 | **Đang tải dữ liệu…**, sau đó **Đang lấy dữ liệu cho địa điểm đã chọn…** | Sau 8 giây, ứng dụng đổi lời nhắc để báo vẫn đang chờ. Đây chưa phải lỗi hoặc xác nhận có dữ liệu mới. |
 | **Máy chủ phản hồi quá lâu. Hãy thử cập nhật lại.** | Một yêu cầu đã vượt 30 giây ở trình duyệt. Chờ nút **Cập nhật dữ liệu** dùng được rồi bấm lại. |
 | **Chưa lấy được dữ liệu mới** | Lần lấy số liệu hiện tại thất bại. Nếu đã nhận số liệu cho cùng địa điểm, giá trị và giờ cập nhật cũ vẫn được giữ; chúng chưa phải kết quả của lần thử vừa rồi. |
+| **Chưa tải đủ dữ liệu** | Chỉ số hiện tại đã tải thành công, nhưng lịch sử PM2.5 hoặc cảnh báo lỗi. Thông báo nêu phần chưa tải được; bấm **Thử lại** hoặc **Cập nhật dữ liệu** để tải lại. Chỉ số và giờ cập nhật vừa nhận vẫn được giữ. |
 | **Máy chủ trả về dữ liệu không đúng định dạng.** | Phản hồi có thể là HTTP 200 nhưng JSON hỏng hoặc sai cấu trúc. Nếu số liệu hiện tại bị lỗi, giao diện giữ snapshot đã nhận của cùng địa điểm và mở khóa nút sau lượt tải để thử lại. |
+| **Số liệu trả về không thuộc địa điểm đang chọn. Hãy thử cập nhật lại.** | Mã địa điểm đi kèm số liệu không khớp danh sách chọn. Giao diện từ chối snapshot trước khi thay số liệu/giờ cập nhật; không hiển thị số của nơi khác dưới tên nơi đang xem. |
 | Có AQI mới nhưng **Chưa có phân tích**, **Chưa có tư vấn** | Snapshot mới có AQI nhưng thiếu phân tích. Số AQI mới vẫn hiển thị; tư vấn và màu mức đánh giá cũ được xóa. |
 | AQI là `—`, **Chưa có dữ liệu**, **Chưa có tư vấn** | Snapshot mới không có AQI. Giao diện không dùng phân tích đi kèm để giữ tư vấn hoặc màu đánh giá của lượt trước. |
 | **Không tải được lịch sử** | Biểu đồ PM2.5 không có lịch sử để vẽ. Phần số liệu hiện tại vẫn có thể tải thành công. |
 | **Không tải được lịch sử cảnh báo** trong chuông | Không đọc được danh sách cảnh báo; không có nghĩa là địa điểm không có cảnh báo. Mở chuông để xem thông báo lỗi. |
 
-Lần mở đầu chưa nhận được số liệu thì **Cập nhật gần nhất** vẫn là `—`. Không đọc dấu thiếu dữ liệu thành số 0. **Hệ thống hoạt động** chỉ cho biết lần lấy số liệu hiện tại thành công; vẫn cần xem lỗi riêng ở biểu đồ và chuông, không dùng trạng thái này thay cho kiểm tra toàn bộ hệ thống.
+Lần mở đầu chưa nhận được số liệu thì **Cập nhật gần nhất** vẫn là `—`. Không đọc dấu thiếu dữ liệu thành số 0. **Hệ thống hoạt động** cho biết cả ba phần số liệu hiện tại, lịch sử PM2.5 và cảnh báo đã tải thành công. Danh sách rỗng hợp lệ vẫn được coi là tải thành công; trạng thái này không xác nhận độ mới của nguồn hoặc toàn bộ hệ thống.
 
-Phản hồi sai cấu trúc khác snapshot hợp lệ nhưng thiếu chỉ số/phân tích: trường hợp đầu giữ bản đã nhận, trường hợp sau thay bằng dữ liệu mới và xóa tư vấn không còn dùng được. Lịch sử hoặc cảnh báo sai cấu trúc chỉ báo lỗi ở phần đó; không bỏ số liệu hiện tại vừa tải thành công. Danh sách cảnh báo lỗi cũng không được coi là danh sách rỗng.
+Phản hồi sai cấu trúc khác snapshot hợp lệ nhưng thiếu chỉ số/phân tích: trường hợp đầu giữ bản đã nhận, trường hợp sau thay bằng dữ liệu mới và xóa tư vấn không còn dùng được. Lịch sử hoặc cảnh báo sai cấu trúc báo lỗi ở phần đó và đổi trạng thái chung thành **Chưa tải đủ dữ liệu**; không bỏ số liệu hiện tại vừa tải thành công. Danh sách cảnh báo lỗi cũng không được coi là danh sách rỗng. Nếu số liệu hiện tại cũng lỗi, trạng thái **Chưa lấy được dữ liệu mới** và lỗi của lần lấy số liệu được ưu tiên giữ lại.
 
 ### Số liệu sai kiểu và chỉ số thiếu
 
@@ -35,6 +41,10 @@ Snapshot hiện tại được kiểm tra trước khi thay số liệu, giờ c
 Nếu lần tải đầu đã sai, các ô và giờ cập nhật vẫn là `—`; nút cập nhật được mở lại để thử. Một snapshot hợp lệ chỉ có dữ liệu thiếu vẫn thay bản trước, nên không dùng lời tư vấn cũ để diễn giải dữ liệu mới.
 
 Biểu đồ có cách xử lý riêng: khi danh sách lịch sử đúng cấu trúc, chỉ những giá trị PM2.5 là số hữu hạn không âm được dùng làm điểm; số 0 được giữ. Giá trị thiếu, chuỗi số, boolean hoặc số âm bị bỏ qua, không tạo điểm bằng 0. Nếu không còn điểm hợp lệ, biểu đồ báo **Chưa có bản ghi PM2.5.** Việc lọc để hiển thị không sửa hàng SQL đã lưu hoặc xác nhận số liệu nguồn chính xác.
+
+Khi phản hồi có `DiaDiem`, snapshot cần object với `MaDiaDiem` dạng chuỗi khớp nơi đang chọn. Hàng lịch sử có `MaDiaDiem` cũng được đối chiếu trước khi vẽ; chỉ một hàng sai nơi sẽ làm cả lịch sử báo lỗi, còn chỉ số hiện tại hợp lệ vẫn được giữ. Phản hồi không kèm mã địa điểm vẫn được đọc theo request đã gửi; giao diện không thể tự xác minh nguồn thuộc nơi nào trong trường hợp này.
+
+Bài `python -B tests/browser/check_dashboard_locations.py` dùng Edge, server tĩnh và API mock ở 1280/390/320 px. Bài thử năm metadata địa điểm sai/hỏng, giữ snapshot cũ, lịch sử trộn nơi, xóa số liệu khi đổi địa điểm và thử lại thành công. Kết quả nằm trong `.runtime/test-results/dashboard-locations-check.json`; không mở SQL/model hoặc gọi nguồn thật.
 
 ## Thử cập nhật lại và đổi địa điểm
 
@@ -105,6 +115,8 @@ Cả hai tự mở server tĩnh trên cổng trống, giả lập mọi API và 
 | `analysis-refresh-check.json` | `api: "mock"`; `missing_analysis_clears_advice`, `missing_aqi_clears_analysis`, `recovery` đều `true` |
 
 Bài payload thử `null`, sai kiểu object/mảng, phần tử cảnh báo/lịch sử sai và JSON không đọc được; kiểm tra giữ AQI, giờ cập nhật và tư vấn cũ khi snapshot mới bị từ chối. Bài analysis thử nhận AQI mới thiếu phân tích, khôi phục tư vấn khi dữ liệu đủ rồi nhận snapshot thiếu AQI; tư vấn cũ phải được xóa đúng lúc. Cả hai cần mã thoát 0, không phát sinh lỗi JavaScript; chúng không đo tốc độ hay xác nhận nguồn/SQL thật.
+
+Bài payload còn kiểm tra ba trường hợp tải thiếu: lịch sử PM2.5 sai cấu trúc, cảnh báo có JSON hỏng, cả hai trả HTTP 503. Mỗi trường hợp phải báo **Chưa tải đủ dữ liệu**, nêu đúng phần lỗi và giữ AQI vừa nhận; bấm **Thử lại** khi nguồn phục hồi phải xóa lỗi và trả trạng thái thành công. Kết quả có `partial_failure_cases: 3`, `retry_clears_partial_error: true`. Bài timeout kiểm tra cùng trạng thái khi hai yêu cầu phụ hết 30 giây bằng đồng hồ ảo (`partial_failure_status: true`).
 
 ### Kiểm tra kiểu và phạm vi của chỉ số
 

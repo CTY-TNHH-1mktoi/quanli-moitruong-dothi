@@ -16,6 +16,7 @@
   const viewContext = document.querySelector('#dashboardViewContext');
   const menuBackground = [...document.querySelectorAll('body > .skip-link, .dashboard-header, #mainContent, #chat, #chatLauncher, body > footer')];
   const previousInert = new Map();
+  let navigationURL = null;
 
   function setMenu(open, returnFocus = false) {
     const focusWasInside = sidebar.contains(document.activeElement);
@@ -110,6 +111,7 @@
     activate(views.get(view));
     document.title = `${label.textContent} · Giám sát môi trường đô thị`;
     if (push && location.hash !== `#${view}`) window.history.pushState(null, '', `#${view}`);
+    navigationURL = location.href;
     closeSearch();
     setNotifications(false);
     window.scrollTo({top: 0, left: 0, behavior: 'instant'});
@@ -126,6 +128,12 @@
     event.preventDefault();
     showView(link.hash.slice(1), {push: true, focus: true});
   }));
+  document.querySelector('.skip-link').addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    main.focus({preventScroll: true});
+    window.scrollTo({top: 0, left: 0, behavior: 'instant'});
+  });
   sidebar.querySelector('[data-open-chat]')?.addEventListener('click', () => {
     if (mobile.matches) setMenu(false);
   });
@@ -177,6 +185,12 @@
   }
 
   bell.addEventListener('click', () => setNotifications(notifications.hidden));
+  bell.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    setNotifications(true);
+    warningHistory.focus({preventScroll: true});
+  });
   document.querySelector('#notificationClose').addEventListener('click', () => setNotifications(false, true));
   document.addEventListener('alertschanged', syncAlerts);
   document.addEventListener('locationchange', () => {
@@ -184,10 +198,22 @@
     syncViewLocation();
     closeSearch();
   });
-  window.addEventListener('hashchange', () => {
+  function syncHistory(event) {
+    if (navigationURL === location.href) {
+      // Fragment navigation can move focus after popstate handled this URL.
+      const destination = sections.find(section => section.id === location.hash.slice(1));
+      if (event?.type === 'hashchange' && destination
+          && [document.body, destination].includes(document.activeElement)) {
+        main.focus({preventScroll: true});
+      }
+      return;
+    }
     if (location.hash === '#alerts') setNotifications(true);
     else if (views.has(location.hash.slice(1)) || !location.hash) showView(location.hash.slice(1), {focus: true});
-  });
+    navigationURL = location.href;
+  }
+  window.addEventListener('hashchange', syncHistory);
+  window.addEventListener('popstate', syncHistory);
   syncAlerts();
 
   function highlightResult(index) {
@@ -218,7 +244,8 @@
     else main.focus({preventScroll: true});
   }
 
-  function renderSearch() {
+  function renderSearch({preserveActive = false} = {}) {
+    const previous = preserveActive ? matches[activeResult] : null;
     const term = normalize(search.value.trim());
     results.replaceChildren();
     matches = [];
@@ -274,12 +301,18 @@
     }
     results.hidden = false;
     search.setAttribute('aria-expanded', 'true');
+    if (previous) {
+      const index = matches.findIndex((result) => !result.disabled && (previous.place
+        ? result.place?.MaDiaDiem === previous.place.MaDiaDiem
+        : previous.link ? result.link === previous.link : result.notifications));
+      if (index >= 0) highlightResult(index);
+    }
   }
 
   search.addEventListener('input', renderSearch);
   search.addEventListener('focus', renderSearch);
   document.addEventListener('locationavailabilitychange', () => {
-    if (document.activeElement === search && !results.hidden) renderSearch();
+    if (document.activeElement === search && !results.hidden) renderSearch({preserveActive: true});
   });
   search.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
@@ -313,7 +346,7 @@
   window.EnvironmentLocation.ready.then(() => {
     syncAlerts();
     syncViewLocation();
-    if (document.activeElement === search) renderSearch();
+    if (document.activeElement === search) renderSearch({preserveActive: true});
   });
   showView(location.hash.slice(1));
   if (location.hash === '#alerts') setNotifications(true);

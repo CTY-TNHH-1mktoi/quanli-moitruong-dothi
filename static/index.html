@@ -72,7 +72,7 @@
             <button type="button" id="notificationClose" class="icon-button" aria-label="Đóng lịch sử cảnh báo"><svg class="ui-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
           </div>
           <p id="notificationLocation" class="notification-location">Địa điểm đang chọn</p>
-          <div class="warning-history" id="warningHistory" data-alert-status="loading" data-alert-count="0" aria-live="polite"><p class="notification-empty">Đang tải lịch sử cảnh báo…</p></div>
+          <div class="warning-history" id="warningHistory" role="region" aria-label="Nội dung lịch sử cảnh báo" tabindex="0" data-alert-status="loading" data-alert-count="0" aria-live="polite"><p class="notification-empty">Đang tải lịch sử cảnh báo…</p></div>
         </section>
       </div>
       <span class="project-label">Giám sát môi trường đô thị</span><span class="project-avatar" aria-hidden="true">MT</span>
@@ -282,9 +282,9 @@
           <p class="report-summary" id="reportSummary"></p>
           <p class="report-description" id="reportCoverage"></p>
           <div class="report-stats" id="reportStats"></div>
-          <h4>Thống kê các chỉ số</h4>
+          <h4 id="reportMetricsTitle">Thống kê các chỉ số</h4>
           <p class="report-description">Trung bình theo bản ghi; thay đổi là giá trị cuối trừ giá trị đầu trong kỳ.</p>
-          <div class="report-table-wrap">
+          <div class="report-table-wrap" role="region" aria-labelledby="reportMetricsTitle" tabindex="0">
             <table class="report-table">
               <caption class="sr-only">Thống kê các chỉ số môi trường trong kỳ báo cáo</caption>
               <thead><tr><th>Chỉ số</th><th>Có dữ liệu</th><th>Trung bình</th><th>Thấp nhất</th><th>Cao nhất</th><th>Gần nhất</th><th>Thay đổi</th><th>Đạt ngưỡng lưu ý</th></tr></thead>
@@ -295,9 +295,9 @@
             <article><h4>Đề xuất phục vụ quy hoạch</h4><div id="reportPlanning"></div></article>
             <article><h4>Đề xuất xử lý sự cố</h4><div id="reportResponse"></div></article>
           </div>
-          <h4>Diễn biến PM2.5 trong kỳ</h4>
+          <h4 id="reportTrendTitle">Diễn biến PM2.5 trong kỳ</h4>
           <p class="report-description" id="reportTrendDescription"></p>
-          <div class="report-table-wrap report-trend-wrap">
+          <div class="report-table-wrap report-trend-wrap" role="region" aria-labelledby="reportTrendTitle" tabindex="0">
             <table class="report-table">
               <caption class="sr-only">Diễn biến PM2.5 theo thời gian</caption>
               <thead><tr><th>Thời gian</th><th>Bản ghi có PM2.5</th><th>Trung bình (µg/m³)</th><th>Cao nhất (µg/m³)</th></tr></thead>

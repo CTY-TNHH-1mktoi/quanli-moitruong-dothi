@@ -125,7 +125,6 @@ def run():
                 # An empty last page leaves focus on the last loaded report.
                 mode = "ok"
                 page.goto(base + "/#reports", wait_until="domcontentloaded")
-                page.reload(wait_until="domcontentloaded")
                 expect(history).to_have_attribute("aria-busy", "false")
                 next_page()
                 expect(buttons).to_have_count(20)

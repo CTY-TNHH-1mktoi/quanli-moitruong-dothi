@@ -21,6 +21,7 @@ html::-webkit-scrollbar, body.volt-dashboard::-webkit-scrollbar, body.volt-dashb
 button, input, select, textarea { font-family: inherit; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible { outline: 3px solid #d89a49; outline-offset: 4px; }
+.report-table-wrap:focus-visible { outline: 3px solid #d89a49; outline-offset: 3px; }
 button:disabled { cursor: wait; }
 .icon-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
 .ui-icon { width: 21px; height: 21px; flex: 0 0 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
@@ -78,6 +79,7 @@ body.sidebar-open .dashboard-sidebar { transform: translateX(0); visibility: vis
 .notification-location { margin: 10px 18px 14px; color: #778294; font-size: 11px; }
 .notification-panel .warning-history { max-height: min(420px, calc(100dvh - 215px)); min-height: 80px; overflow-y: auto; overscroll-behavior: contain; border: 0; border-top: 1px solid #edf0f4; border-radius: 0; box-shadow: none; }
 .notification-panel .history-item { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 5px 11px; padding: 16px 18px; align-items: start; }
+.notification-panel .warning-history:focus-visible { outline: 3px solid #d89a49; outline-offset: -3px; }
 .notification-panel .history-icon { width: 30px; height: 30px; font-size: 13px; }
 .notification-panel .history-item strong { display: block; font-size: 11px; line-height: 1.5; }
 .notification-panel .history-item p { margin: 5px 0 0; overflow-wrap: anywhere; color: #7a8493; font-size: 11px; line-height: 1.65; }
