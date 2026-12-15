@@ -21,6 +21,7 @@ html::-webkit-scrollbar, body.volt-dashboard::-webkit-scrollbar, body.volt-dashb
 button, input, select, textarea { font-family: inherit; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, a:focus-visible { outline: 3px solid #d89a49; outline-offset: 4px; }
+.report-table-wrap:focus-visible { outline: 3px solid #d89a49; outline-offset: 3px; }
 button:disabled { cursor: wait; }
 .icon-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
 .ui-icon { width: 21px; height: 21px; flex: 0 0 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }

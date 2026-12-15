@@ -6,6 +6,10 @@ Chọn đúng địa điểm rồi vào **Báo cáo**. Lịch sử liệt kê c�
 
 ## Tải thêm bằng chuột hoặc bàn phím
 
+Hai bảng **Thống kê các chỉ số** và **Diễn biến PM2.5 trong kỳ** có vùng cuộn mang tên tiêu đề và viền focus. Từ nút **In / Lưu PDF**, nhấn Tab để vào bảng chỉ số, Tab tiếp để vào bảng diễn biến. Dùng Mũi tên trái/phải để xem các cột trên màn hình hẹp; PageDown, Home/End cuộn bảng diễn biến dài. Tab tiếp rời bảng đến danh sách báo cáo, Shift+Tab quay lại.
+
+Bài `python -B tests/browser/check_report_tables.py` dùng Edge ở 1280/390/320 px, server tĩnh cổng trống và API mock để kiểm tra tên vùng, thứ tự Tab, cuộn ngang/dọc mà không cuộn trang, và không tràn ngang toàn trang. Kết quả/ảnh nằm trong `.runtime/test-results/report-tables-*`; không dùng SQL/model hoặc nguồn thật, chưa thử trình đọc màn hình.
+
 | Thao tác hoặc tình huống | Kết quả |
 |---|---|
 | Bấm **Xem thêm báo cáo**, hoặc dùng Tab đến nút rồi Enter | Nối tối đa 10 bản tiếp theo vào danh sách. Báo cáo đang mở vẫn giữ nguyên. |
