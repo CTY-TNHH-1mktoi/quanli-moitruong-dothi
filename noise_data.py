@@ -1,6 +1,7 @@
 """Share one cached country dump, then calculate noise for each reference place."""
 import json
 from datetime import timezone
+from fractions import Fraction
 import logging
 import math
 from pathlib import Path
@@ -102,11 +103,14 @@ def aggregate_noise(cells, location, radius):
                 and haversine_km(lat, lon, cell["lat"], cell["lon"]) <= radius]
     if not selected:
         return None
-    weight = sum(cell["weight"] for cell in selected)
-    energy = sum(cell["weight"] * 10 ** (cell["value"] / 10) for cell in selected)
+    # Normalize before multiplying energy; even finite counts can overflow a sum.
+    weights = [Fraction(cell["weight"]) for cell in selected]
+    weight = sum(weights)
+    energy = math.fsum(float(count / weight) * 10 ** (cell["value"] / 10)
+                       for cell, count in zip(selected, weights))
     first = [cell["first"] for cell in selected if noise_moment(cell["first"]) is not None]
     last = [cell["last"] for cell in selected if noise_moment(cell["last"]) is not None]
-    return {"TiengOn": round(10 * math.log10(energy / weight), 2),
+    return {"TiengOn": round(10 * math.log10(energy), 2),
             "SoO": len(selected), "SoLanDo": int(weight), "BanKinhKm": radius,
             "DoDauTien": min(first, key=noise_moment) if first else None,
             "DoGanNhat": max(last, key=noise_moment) if last else None,
