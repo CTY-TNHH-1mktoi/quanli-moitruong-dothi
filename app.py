@@ -354,12 +354,19 @@ def capnhat():
 
 
 def valid_monitoring_snapshot(snapshot, identifier):
-    """A cached response must belong to this place and remain valid JSON."""
+    """A cached response must belong to this place and be fresh itself."""
     if (not isinstance(snapshot, dict) or not isinstance(snapshot.get("DiaDiem"), dict)
             or snapshot["DiaDiem"].get("MaDiaDiem") != identifier
             or not isinstance(snapshot.get("DuLieu"), dict)
             or type(snapshot.get("Manguon")) is not int
             or not 1 <= snapshot["Manguon"] <= 2_147_483_647):
+        return False
+    try:
+        moment = parse_source_time(snapshot.get("ThoiGian"))
+        # A recent SQL row/cache entry cannot renew an old copied payload.
+        if moment is None or not 0 <= time.time() - moment.timestamp() < API_REFRESH_SECONDS:
+            return False
+    except (ValueError, TypeError, OverflowError, OSError):
         return False
     for field in ("PM25", "PM10", "CO", "NO2", "SO2", "O3", "US_AQI", "NhietDo", "DoAm", "TiengOn"):
         value = snapshot["DuLieu"].get(field)

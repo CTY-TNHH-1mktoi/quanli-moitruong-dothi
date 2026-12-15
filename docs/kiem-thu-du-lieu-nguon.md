@@ -16,6 +16,8 @@ Snapshot được dùng lại giữ số đo và giờ nguồn đã lưu. Tuổi
 
 Snapshot cập nhật còn cần `Manguon` là số nguyên dương trong phạm vi SQL INT (`1–2147483647`). Khi đọc từ SQL, mã trong JSON phải khớp `Manguon` của hàng chứa nó; mã lệch hoặc sai kiểu khiến snapshot bị bỏ và cập nhật lại. Không lấy thời gian mới của hàng SQL để coi nội dung sao chép từ bản ghi khác là hợp lệ.
 
+`ThoiGian` trong chính snapshot cũng phải có ngày và giờ hợp lệ, không nằm trong tương lai và chưa đủ 600 giây tuổi. Giờ mới của hàng SQL hoặc vỏ cache không làm mới nội dung cũ, thiếu giờ hay sai giờ. Snapshot bị bỏ thì luồng vẫn thử cập nhật và trả lỗi nguồn/SQL nếu thất bại. Kiểm tra này không áp dụng tuổi 600 giây cho các mốc giờ nguồn bên trong `DuLieu`; dữ liệu NoiseCapture lịch sử vẫn giữ ngày đo gốc.
+
 NoiseCapture chọn `DoDauTien`/`DoGanNhat` theo thời điểm thực sau khi đối chiếu offset, giữ chuỗi giờ gốc trong kết quả. Giờ đo sai, chỉ có ngày hoặc thiếu offset được coi là chưa rõ thời gian; ô đo và giá trị tiếng ồn hợp lệ vẫn được giữ. Không tự đoán múi giờ hoặc lấy giờ tải ZIP điền vào.
 
 Một danh sách `features: []` hợp lệ vẫn là nguồn không có ô đo; khác ZIP thiếu file vùng hoặc sai cấu trúc. Không có ô NoiseCapture phù hợp với địa điểm/bán kính thì tiếng ồn là thiếu, không lấy số của nơi khác hoặc điền 0.

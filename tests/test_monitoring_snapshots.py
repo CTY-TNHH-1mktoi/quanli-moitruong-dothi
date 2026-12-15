@@ -136,6 +136,47 @@ class MonitoringSnapshotTests(unittest.TestCase):
         self.update.assert_not_called()
         self.assertEqual(self.cache["tphcm"]["time"], self.epoch)
 
+    def test_recent_container_time_does_not_make_invalid_snapshot_time_fresh(self):
+        timestamps = [None, "bad", "2026-12-05", [], True, 123]
+        timestamps.extend((self.now + timedelta(seconds=seconds)).isoformat()
+                          for seconds in (1, -backend.API_REFRESH_SECONDS, -86400))
+        for memory in (False, True):
+            for timestamp in timestamps:
+                with self.subTest(memory=memory, timestamp=timestamp):
+                    bad = {**self.saved, "ThoiGian": timestamp}
+                    self.cache.clear()
+                    self.query.reset_mock()
+                    self.update.reset_mock()
+                    if memory:
+                        self.cache["tphcm"] = {"time": self.epoch, "result": bad}
+                        self.set_row(json.dumps(self.saved))
+                        self.assertEqual(self.refresh().get_json(), self.saved)
+                        self.query.assert_called_once()
+                        self.update.assert_not_called()
+                    else:
+                        self.set_row(json.dumps(bad))
+                        self.assert_refreshes()
+
+    def test_recent_snapshot_keeps_its_own_time_and_historical_source_clocks(self):
+        timestamp = datetime.fromtimestamp(self.epoch - 599, timezone.utc).isoformat()
+        saved = {**self.saved, "ThoiGian": timestamp}
+        for memory in (False, True):
+            with self.subTest(memory=memory):
+                self.cache.clear()
+                self.set_row(json.dumps(saved))
+                if memory:
+                    self.cache["tphcm"] = {"time": self.epoch, "result": saved}
+                self.assertEqual(self.refresh().get_json(), saved)
+                self.update.assert_not_called()
+
+    def test_old_snapshot_body_does_not_hide_a_refresh_failure(self):
+        saved = {**self.saved, "ThoiGian": "2023-01-02T09:00:00"}
+        self.cache["tphcm"] = {"time": self.epoch, "result": saved}
+        self.set_row(json.dumps(saved))
+        self.update.side_effect = lambda place: (backend.jsonify({"loi": "Nguồn chưa sẵn sàng"}), 502)
+        self.assertEqual(self.refresh().status_code, 502)
+        self.update.assert_called_once_with(get_location("tphcm"))
+
     def test_future_memory_cache_is_not_reused_after_clock_moves_back(self):
         for seconds in (1, backend.API_REFRESH_SECONDS, 86400):
             with self.subTest(seconds=seconds):
