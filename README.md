@@ -115,6 +115,7 @@ Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem
 - [Xu hướng PM2.5](docs/xu-huong-pm25.md): khoảng cách giữa bản ghi, nhãn tăng/giảm và kiểm tra giờ lịch sử bằng API giả lập.
 - [Cảnh báo và lịch sử](docs/canh-bao.md): ý nghĩa số trên chuông, ngưỡng đang dùng và cách kiểm tra với dữ liệu giả định.
 - [Lịch sử báo cáo](docs/lich-su-bao-cao.md): tải thêm bằng bàn phím, giờ Việt Nam/CSV và kiểm tra sau lỗi lưu.
+- [Xuất CSV và in báo cáo](docs/xuat-bao-cao.md): nội dung 17 cột, định dạng file và cách xác định bản đang xuất.
 - [Hướng dẫn đóng góp](CONTRIBUTING.md): nhánh thành viên, commit và pull request.
 - [Tài liệu lịch sử](docs/archive/README.md): các lần phục hồi, kiểm thử và kế hoạch cũ.
 

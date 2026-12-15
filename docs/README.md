@@ -16,6 +16,7 @@
 | [Lớp màu bản đồ AQI](ban-do-khong-khi.md) | Lưới lỗi, lớp cũ, ô thiếu/giá trị 0 và kiểm tra canvas bằng API mock |
 | [Lịch sử báo cáo](lich-su-bao-cao.md) | Phân trang, focus bàn phím, giờ Việt Nam/CSV và kiểm tra tình trạng lưu sau lỗi |
 | [Thống kê báo cáo](thong-ke-bao-cao.md) | Kỳ lùi, trung bình theo bản ghi, hai mẫu số cảnh báo và giới hạn mức ưu tiên |
+| [Xuất CSV và in báo cáo](xuat-bao-cao.md) | 17 cột CSV, dữ liệu thiếu, nháy kép/công thức và phạm vi bản đang mở |
 | [Kiểm tra offline](kiem-thu-offline.md) | Chọn nhóm mock, chạy Edge trên server tĩnh và hiểu giới hạn kết quả |
 | [Kết nối và giao dịch SQL](kiem-thu-ket-noi-sql.md) | Đóng kết nối khi lỗi, thử lại schema và cache sau commit bằng mock |
 | [Dữ liệu nguồn và cache](kiem-thu-du-lieu-nguon.md) | Snapshot SQL hỏng, giờ tương lai, lô AQI lỗi và giữ cache tiếng ồn cũ |

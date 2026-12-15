@@ -23,6 +23,8 @@ Khi trang kế tiếp lỗi, có hai cách tiếp tục:
 
 Số bản đang hiển thị trong lịch sử không phải số bản ghi môi trường của báo cáo. Đọc mã báo cáo, địa điểm và kỳ ngay trên nội dung đang mở để biết bản nào được dùng khi xuất file. **Tải dữ liệu CSV** chỉ xuất bản đang mở và bị khóa khi bản đó không có bản ghi; **In / Lưu PDF** mở hộp thoại in của trình duyệt, không xuất cả danh sách lịch sử.
 
+Xem [định dạng CSV và phạm vi bản in](xuat-bao-cao.md) để đối chiếu 17 cột, ô rỗng/số 0, tên nguồn có nháy kép hoặc xuống dòng và nội dung được xuất sau khi đổi kỳ.
+
 ## Khi chưa xác nhận được báo cáo đã lưu
 
 Yêu cầu đọc/lưu báo cáo có giới hạn 30 giây ở trình duyệt. Nếu hết thời gian, ứng dụng nhắc **Tải lại lịch sử để kiểm tra báo cáo đã được lưu hay chưa**. Mất phản hồi không xác nhận SQL đã hủy thao tác lưu.
