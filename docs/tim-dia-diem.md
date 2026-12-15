@@ -4,6 +4,8 @@
 
 Ô **Tìm địa điểm hoặc chức năng…** ở đầu trang tìm trong danh mục địa điểm và các mục có sẵn của ứng dụng. Có thể gõ không dấu, ví dụ `ho chi minh`, `bao cao`, `ban do` hoặc `canh bao`. Đây không phải ô nhập tọa độ hoặc tìm một địa chỉ bất kỳ trên Internet.
 
+Muốn chọn theo vị trí thiết bị, dùng [nút định vị gần nhất](dinh-vi-gan-nhat.md). Hướng dẫn giải thích quyền vị trí, khoảng cách trong danh mục và cách thử bằng tọa độ giả mà không mở ứng dụng thật.
+
 ## Chọn bằng chuột hoặc bàn phím
 
 | Thao tác | Kết quả |

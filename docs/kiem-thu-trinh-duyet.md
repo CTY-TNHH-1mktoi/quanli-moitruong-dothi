@@ -91,7 +91,7 @@ Chạy `python -B tests/browser/check_report_payloads.py` để kiểm tra phả
 
 Với giờ báo cáo và CSV, chạy `python -B tests/browser/check_report_times.py`. Bài dùng ba múi giờ UTC, Los Angeles và Việt Nam để kiểm tra kỳ/giờ tạo, nhóm ngày, dấu `—` khi giờ tạo sai và timestamp CSV giữ nguyên. Không chạy ma trận 1280/390/320 px; xem [cách đọc giờ và kết quả kiểm tra](lich-su-bao-cao.md#đọc-giờ-báo-cáo-và-đối-chiếu-csv).
 
-Nếu kiểm tra định vị bằng `check_geolocation.py`, chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trỏ tới server đó trước khi chạy script. Script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
+Nếu kiểm tra định vị bằng `check_geolocation.py`, dùng [lệnh chạy trên server tĩnh ở cổng trống](dinh-vi-gan-nhat.md#kiểm-tra-trên-server-tĩnh-riêng), hoặc chuẩn bị server tĩnh HTTP riêng và đặt `TEST_BASE_URL` trước khi chạy script. Bản thân script không tự mở server. Các bài map và locations cần môi trường tích hợp riêng có SQL/API; xem tác động ghi dữ liệu trong bảng trước khi chọn.
 
 Để chỉ kiểm tra lớp màu AQI bằng mock, chạy `python -B tests/browser/check_air_map_payloads.py`. Bài thử 42 lưới sai cấu trúc ở mỗi chiều rộng, JSON hỏng/sai địa điểm, giữ lớp cũ, khôi phục, ô thiếu/số 0 và lưới rỗng. Xem [trạng thái bản đồ và cách đọc kết quả](ban-do-khong-khi.md); bài này tự mở server tĩnh, chặn nền bản đồ thật và không dùng `TEST_BASE_URL`.
 
