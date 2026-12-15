@@ -732,6 +732,12 @@ def _reading_followup_label(message):
     return ' và '.join(labels) if labels and re.fullmatch(fillers, text) else None
 
 
+def _unresolved_time(message):
+    """Keep rejected clocks and relative amounts pending across follow-ups."""
+    return bool(time_choice_kind(message) or invalid_clock(message)
+                or (relative_duration(message) and forecast_window(message) is None))
+
+
 def _reading_followup_question(message, history):
     if not history:
         return None
@@ -753,7 +759,8 @@ def _reading_followup_question(message, history):
                       r'tai sao|vi sao|cach|so sanh|hom qua|lich su|truoc day)\b',
                       prior_text)
                 or re.search(r'\b(?:us aqi|aqi|nhiet do|do am)\s*'
-                             r'(?:(?:la|len|bang|o muc|=|:)\s*)?-?\d', prior_text)
+                             r'(?:(?:la|len|bang|o muc|=|:)\s*)?-?\d',
+                             _plain_question(without_locations(without_time_choices(previous))))
                 or not (topic_kinds(previous) or is_activity_question(previous))
                 or (_requested_fields(previous, history[:index]) == () and not future_period(previous))):
             return None
@@ -763,7 +770,7 @@ def _reading_followup_question(message, history):
         place = named_location(message) or named_location(previous)
         question = _plain_question(message)
         now_requested = bool(re.search(r'\b(bay gio|hien tai|luc nay)\b', question))
-        unresolved_time = time_choice_kind(previous) is not None
+        unresolved_time = _unresolved_time(previous)
         has_new_time = bool(future_period(message)
                             or re.search(r'\bhom nay\b', question) or now_requested)
         if unresolved_time and not has_new_time:
@@ -807,7 +814,7 @@ def _dialogue_question(message, history):
             previous=_dialogue_question(history[index]['content'],history[:index])
             if ((topic_kinds(previous) or is_activity_question(previous))
                     and (_requested_fields(previous,history[:index])!=() or future_period(previous))):
-                unresolved_time = time_choice_kind(previous) is not None
+                unresolved_time = _unresolved_time(previous)
                 clock = None if unresolved_time else explicit_clock(previous)
                 text=without_locations(without_time_choices(previous) if unresolved_time
                                        else without_clock(previous) if clock else previous)
@@ -817,7 +824,8 @@ def _dialogue_question(message, history):
                 has_time=bool(period or now_requested or new_clock)
                 if (unresolved_time and not period and not now_requested
                         and not re.search(r'\bhom nay\b', _plain_question(message))):
-                    return (without_locations(previous) + ' tại ' + place['Ten']
+                    return (without_locations(without_time_choices(previous)) + ' tại ' + place['Ten']
+                            + ' ' + time_choice_references(previous)
                             + (' lúc ' + clock_label(new_clock) if new_clock else ''))
                 if has_time and (not new_clock or period
                                  or re.search(r'\bhom nay\b',_plain_question(message))):
@@ -853,7 +861,7 @@ def _dialogue_question(message, history):
             if brief:
                 return previous + " Trả lời ngắn gọn."
             # Both forecast readers and the API's data selection use this same question.
-            unresolved_time = time_choice_kind(previous) is not None
+            unresolved_time = _unresolved_time(previous)
             old_clock = None if unresolved_time else explicit_clock(previous)
             new_clock=explicit_clock(message)
             now_requested=bool(re.search(r'\b(bay gio|hien tai|luc nay)\b',question))

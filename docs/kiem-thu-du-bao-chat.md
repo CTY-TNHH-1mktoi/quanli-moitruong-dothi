@@ -48,6 +48,8 @@ Một thời gian tương đối mới ở lượt sau thay ngày/giờ cũ: sau
 
 Câu nối tiếp có giờ lỗi hoặc nhiều mốc giờ không được lấy giờ đã chốt trước đó để thay vào. Điều này cũng áp dụng sau câu hỏi có cả thời tiết và AQI, hoặc khi đổi địa điểm. Bot hỏi lại thời gian trước khi chọn nguồn; không đọc SQL, gọi API dự báo hay dùng số trong câu trả lời cũ để trả lời các trường hợp này. Các bài JSON/SSE bên dưới kiểm tra cùng kết quả qua cả hai cách nhận phản hồi.
 
+Nếu chưa chốt thời gian mà chỉ đổi chỉ số hoặc địa điểm, bot tiếp tục hỏi lại. Ví dụ sau “AQI Đà Nẵng mai lúc 7h300?” hoặc “mai từ 7h đến 9h?”, câu “Còn độ ẩm?” không được đổi thành dự báo cả ngày. Khi đổi sang Hà Nội, các phần `07:30.5`, `-2 giờ nữa` hoặc `1 / 2 giờ nữa` vẫn được giữ để kiểm tra, không chuẩn hóa thành giờ hay khoảng dương khác. Bài `tests/test_chat_pending_time_context.py` kiểm tra JSON/SSE, ngăn SQL/HTTP/model và xác nhận có thể chọn lại ngày/giờ hợp lệ ở lượt sau.
+
 Với câu đổi địa điểm có phút sai dạng, phần giờ được tách trước bước chuẩn hóa tên nơi. Ví dụ sau “AQI Đà Nẵng mai lúc 19h bao nhiêu?”, câu “Còn Hà Nội mai lúc 7h30:20?” phải nhận yêu cầu nhập giờ hợp lệ, không rơi sang model hoặc dùng 19h cũ. Các bài kiểm tra chặn SQL, HTTP và model để phát hiện việc chọn nhầm luồng này.
 
 ## Dữ liệu hiện tại thiếu từng chỉ số
