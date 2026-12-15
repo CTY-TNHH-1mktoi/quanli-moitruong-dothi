@@ -185,6 +185,12 @@
   }
 
   bell.addEventListener('click', () => setNotifications(notifications.hidden));
+  bell.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    setNotifications(true);
+    warningHistory.focus({preventScroll: true});
+  });
   document.querySelector('#notificationClose').addEventListener('click', () => setNotifications(false, true));
   document.addEventListener('alertschanged', syncAlerts);
   document.addEventListener('locationchange', () => {

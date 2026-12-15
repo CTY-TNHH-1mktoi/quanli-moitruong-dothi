@@ -2,6 +2,10 @@
 
 [Về README](../README.md) · [Mục lục tài liệu](README.md)
 
+Tại nút **Lịch sử cảnh báo**, nhấn Mũi tên xuống để mở bảng và đưa focus vào nội dung. Home/End hoặc các phím cuộn đọc được cảnh báo nằm ngoài vùng nhìn thấy; vùng nội dung có viền focus và tên riêng. Tab đi từ nút chuông qua nút đóng đến nội dung; đi tiếp sẽ đóng bảng. Escape trả focus về nút chuông. Cập nhật lại dữ liệu không làm mất focus nếu đang đọc trong vùng cảnh báo.
+
+Bài `python -B tests/browser/check_alert_keyboard.py` kiểm tra cuộn Home/End, giữ vị trí cuộn trang, focus sau cập nhật, Escape và Tab ở 1280/390/320 × 480 px. Server tĩnh dùng cổng trống và API mock, chặn HTTPS ngoài, không dùng SQL/model; chưa thử trình đọc màn hình. Kết quả nằm trong `.runtime/test-results/alert-keyboard-check.json`.
+
 Hướng dẫn này áp dụng cho số liệu, tư vấn, biểu đồ PM2.5 và chuông cảnh báo. Xem địa điểm đang chọn và **Cập nhật gần nhất** trước khi đọc các giá trị còn trên màn hình.
 
 ## Đọc trạng thái
