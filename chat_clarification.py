@@ -3,7 +3,8 @@
 import re
 
 from chat_knowledge import normalized
-from chat_time_context import explicit_clock, without_clock, clock_label
+from chat_time_context import (explicit_clock, invalid_clock, without_clock, clock_label,
+                               time_choice_kind, relative_duration)
 from chat_scope import (expand_shorthand, future_period, has_day_period, is_environment_question,
                         is_followup_question, is_time_followup, social_intent,
                         strip_time_references, uncertain_reply)
@@ -32,7 +33,7 @@ def single_topic_question(message, topic):
 
 
 def _request(message, history):
-    if not is_time_followup(message):
+    if invalid_clock(message) or time_choice_kind(message) or not is_time_followup(message):
         return None
     context = message
     for index in range(len(history) - 1, -1, -1):
@@ -51,8 +52,12 @@ def _request(message, history):
         break
     period = future_period(message)
     now_requested = bool(re.search(r'\b(bay gio|hien tai|luc nay)\b', normalized(message)))
+    if (time_choice_kind(context) and period is None and not now_requested
+            and not re.search(r'\bhom nay\b', normalized(message))):
+        return None  # A new clock or topic alone does not settle the pending day.
     clock = None if now_requested else (explicit_clock(message) or
-                                        (None if has_day_period(message) else explicit_clock(context)))
+                                        (None if time_choice_kind(context) or has_day_period(message) or relative_duration(message)
+                                         else explicit_clock(context)))
     if period is None and explicit_clock(message) and not now_requested:
         period = future_period(context)
     if period is None:
