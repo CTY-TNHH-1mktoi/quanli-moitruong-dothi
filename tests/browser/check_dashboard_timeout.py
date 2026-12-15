@@ -73,6 +73,8 @@ def run():
                 expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
                 expect(page.locator("#trendLabel")).to_have_text("Không tải được lịch sử")
                 expect(page.locator("#warningHistory")).to_have_attribute("data-alert-status", "error")
+                expect(page.locator("#statusText")).to_have_text("Chưa tải đủ dữ liệu")
+                expect(page.locator("#errorText")).to_contain_text("lịch sử PM2.5 và lịch sử cảnh báo")
                 expect(page.locator("#notificationToggle")).to_be_enabled()
                 page.locator("#notificationToggle").click()
                 expect(page.locator("#warningHistory")).to_contain_text("Máy chủ phản hồi quá lâu")
@@ -106,6 +108,7 @@ def run():
                 assert all(method == "GET" for _, method in calls), calls
                 results.append({"width": width, "current_timeout_retry": True,
                                 "history_alert_timeouts": True, "received_data_preserved": True,
+                                "partial_failure_status": True,
                                 "location_cancellation": True, "no_page_errors": True})
                 for route in pending:
                     route.abort()

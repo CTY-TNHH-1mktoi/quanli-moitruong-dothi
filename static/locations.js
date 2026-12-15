@@ -130,7 +130,14 @@
     } catch (error) { fail(error); }
   }
 
+  function syncLocationURL() {
+    const url = new URL(location.href);
+    url.searchParams.set('location', selected.MaDiaDiem);
+    if (url.href !== location.href) window.history.replaceState(window.history.state, '', url);
+  }
+
   function renderHeader() {
+    syncLocationURL();
     document.getElementById('locationTitle').textContent = selected.Ten;
     document.getElementById('locationSource').textContent = `Thời tiết và không khí: vị trí tham chiếu ${selected.Ten} (Open-Meteo). Tiếng ồn: quanh ${selected.TenKhuVucTiengOn} (NoiseCapture).`;
     document.getElementById('locationDetails').textContent = `Tọa độ tham chiếu: ${selected.ViDo.toFixed(4)}, ${selected.KinhDo.toFixed(4)} · ${selected.NguonToaDo || 'Dữ liệu dự án'}`;
@@ -190,7 +197,9 @@
       places = result.DiaDiem;
       let saved = null;
       try { saved = localStorage.getItem('environment.location.v1'); } catch (error) { /* Storage can be disabled. */ }
-      selected = places.find((place) => place.MaDiaDiem === saved)
+      const requested = new URL(location.href).searchParams.get('location');
+      selected = places.find((place) => place.MaDiaDiem === requested)
+        || places.find((place) => place.MaDiaDiem === saved)
         || places.find((place) => place.MaDiaDiem === result.MacDinh) || places[0];
       document.getElementById('locationError').hidden = true;
       renderOptions();
@@ -229,6 +238,9 @@
     },
   };
   select.addEventListener('change', () => selectPlace(select.value));
+  // Moving between sections keeps the current place, including older history URLs.
+  window.addEventListener('hashchange', () => { if (places.length) syncLocationURL(); });
+  window.addEventListener('popstate', () => { if (places.length) syncLocationURL(); });
   locate.addEventListener('click', locateNearest);
   retry.addEventListener('click', () => {
     ready = loadCatalogue(true);

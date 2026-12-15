@@ -8,6 +8,14 @@ Xem [cách đọc thống kê báo cáo](thong-ke-bao-cao.md) để phân biệt
 
 ## Tải thêm bằng chuột hoặc bàn phím
 
+Nếu có báo cáo mới được lưu trong lúc tải thêm, trang tiếp theo có thể chứa mã đã hiện. Giao diện chỉ nối các mã chưa có và thông báo số bản mới thực sự thêm vào; vị trí trang tiếp vẫn tính theo toàn bộ phản hồi để không lặp mãi một trang. Trang chỉ có mã cũ vẫn cho tải tiếp nếu chưa hết. Tải lại lịch sử để xem các bản mới nhất ở đầu danh sách. Phản hồi chứa hai dòng cùng mã bị báo lỗi, giữ danh sách và vị trí để thử lại.
+
+Bài `python -B tests/browser/check_report_overlap.py` kiểm tra thêm một/mười bản giả lập giữa hai lần tải, trang trùng toàn bộ, mã lặp trong một phản hồi, offset sau lỗi, focus và tải lại thấy bản mới. Edge chạy ở 1280/390/320 px với server tĩnh/API mock, chỉ GET, không lưu báo cáo thật; kết quả nằm trong `.runtime/test-results/report-overlap-check.json`.
+
+Hai bảng **Thống kê các chỉ số** và **Diễn biến PM2.5 trong kỳ** có vùng cuộn mang tên tiêu đề và viền focus. Từ nút **In / Lưu PDF**, nhấn Tab để vào bảng chỉ số, Tab tiếp để vào bảng diễn biến. Dùng Mũi tên trái/phải để xem các cột trên màn hình hẹp; PageDown, Home/End cuộn bảng diễn biến dài. Tab tiếp rời bảng đến danh sách báo cáo, Shift+Tab quay lại.
+
+Bài `python -B tests/browser/check_report_tables.py` dùng Edge ở 1280/390/320 px, server tĩnh cổng trống và API mock để kiểm tra tên vùng, thứ tự Tab, cuộn ngang/dọc mà không cuộn trang, và không tràn ngang toàn trang. Kết quả/ảnh nằm trong `.runtime/test-results/report-tables-*`; không dùng SQL/model hoặc nguồn thật, chưa thử trình đọc màn hình.
+
 | Thao tác hoặc tình huống | Kết quả |
 |---|---|
 | Bấm **Xem thêm báo cáo**, hoặc dùng Tab đến nút rồi Enter | Nối tối đa 10 bản tiếp theo vào danh sách. Báo cáo đang mở vẫn giữ nguyên. |
@@ -51,6 +59,14 @@ Khi lập báo cáo mới, PM2.5/PM10 âm, độ ẩm ngoài 0–100% và số k
 Ví dụ fixture có hai bản ghi PM2.5 là `-50` và `50`: tổng vẫn là 2, riêng PM2.5 có 1 hợp lệ, 1 thiếu, trung bình 50 và thay đổi là `null`. Nhóm giờ/ngày chỉ có PM2.5 lỗi cũng có `TrungBinhPM25: null`. Nếu mọi giá trị độ ẩm đều sai, báo cáo không tạo đề xuất độ ẩm từ các giá trị đó.
 
 Quy tắc này không sửa hàng SQL nguồn, giờ hoặc cảnh báo đã lưu, cũng không tính lại báo cáo cũ khi mở. Đọc `GhiChu` và nội dung của đúng bản đang xem; số bản ghi tổng không cho biết từng chỉ số có đủ dữ liệu để tính thống kê hay chưa.
+
+### Số liệu sai kiểu trong phản hồi báo cáo
+
+Trước khi hiển thị hoặc dùng làm nguồn CSV, giao diện kiểm tra kiểu số của thống kê, xu hướng và năm chỉ số trong `DuLieu`. Chuỗi số như `"0"`, chuỗi rỗng, boolean, mảng/object và số không hữu hạn bị từ chối; số bản ghi/cảnh báo phải là số nguyên không âm. Số liệu thiếu (`null` hoặc trường không có) vẫn hiển thị `—`; CSV để trống chỉ số thiếu. Số 0 và số âm hữu hạn được giữ nguyên, không tính lại hay sửa dữ liệu lịch sử.
+
+Khi báo **Báo cáo có số liệu không đúng định dạng**, nội dung và nguồn CSV đang mở vẫn giữ nguyên; kiểm tra mã bản cũ trước khi xuất. Quy tắc áp dụng cả phản hồi mở bản đã lưu và phản hồi tạo mới. Lỗi phản hồi tạo mới không xác nhận thao tác lưu đã bị hủy; tải lại lịch sử để đối chiếu trước khi tạo tiếp.
+
+Chạy `python -B tests/browser/check_report_numbers.py` để kiểm tra bằng Edge ở 1280/390/320 px. Script tự mở server tĩnh ở cổng trống, mock mọi API và chặn HTTPS ngoài; POST chỉ đến mock, không lưu SQL hoặc nạp model. Kết quả `.runtime/test-results/report-numbers-check.json` có `api: "mock"`, `invalid_reports_rejected: 34` ở mỗi chiều rộng; kiểm tra giữ nguyên nội dung/CSV sau lỗi, mở khóa nút, phản hồi lưu lỗi và khôi phục với số 0, nhiệt độ âm, chỉ số thiếu. Ảnh `report-numbers-<width>.png` chụp sau khôi phục. Bài không mở hộp thoại in, Excel hoặc xác nhận SQL/API thật.
 
 ## Đọc giờ báo cáo và đối chiếu CSV
 

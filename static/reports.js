@@ -20,6 +20,7 @@
   const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
   const isReportId = (value) => Number.isSafeInteger(value) && value > 0;
   const isPeriod = (value) => [1, 7, 30].includes(value);
+  const hasNumbers = (row, fields) => fields.every((field) => row[field] == null || Number.isFinite(row[field]));
 
   function node(tag, text, className) {
     const element = document.createElement(tag);
@@ -102,6 +103,16 @@
     }
     if (expectedId !== undefined && report.MaBaoCao !== expectedId) {
       throw new Error('Mã báo cáo trả về không khớp với báo cáo đã chọn. Hãy tải lại lịch sử.');
+    }
+    if (!hasNumbers(report.TongQuan, ['TyLeBanGhiCoCanhBao'])
+        || !report.ChiSo.every((metric) => isCount(metric.SoBanGhi) && isCount(metric.VuotNguongLuuY)
+          && hasNumbers(metric, ['TrungBinh', 'ThapNhat', 'CaoNhat', 'GanNhat', 'ThayDoi', 'TyLeNguongLuuY']))
+        || !report.XuHuong.every((bucket) => isCount(bucket.SoBanGhi) && isCount(bucket.SoBanGhiPM25)
+          && hasNumbers(bucket, ['TrungBinhPM25', 'CaoNhatPM25']))
+        || !report.CanhBaoTheoLoai.every((item) => isCount(item.SoCanhBao) && isCount(item.SoCanhBaoCao))
+        || !report.Nguon.every((source) => isCount(source.SoBanGhi))
+        || !report.DuLieu.every((row) => hasNumbers(row, ['PM25', 'PM10', 'NhietDo', 'DoAm', 'TiengOn']))) {
+      throw new Error('Báo cáo có số liệu không đúng định dạng. Hãy chọn bản khác hoặc tải lại lịch sử.');
     }
   }
 
@@ -198,11 +209,14 @@
     const reports = await request(scoped(`/api/baocao?limit=10&offset=${offset}`));
     if (!Array.isArray(reports) || !reports.every((report) => isObject(report)
         && isReportId(report.MaBaoCao) && isPeriod(report.SoNgay)
-        && isCount(report.SoBanGhi) && isCount(report.SoCanhBao))) {
+        && isCount(report.SoBanGhi) && isCount(report.SoCanhBao))
+        || new Set(reports.map((report) => report.MaBaoCao)).size !== reports.length) {
       throw new Error('Danh sách báo cáo không đúng định dạng. Các báo cáo đã tải vẫn được giữ.');
     }
+    const loaded = new Set(append ? [...history.querySelectorAll('[data-report-id]')]
+      .map((button) => Number(button.dataset.reportId)) : []);
     if (!append) history.replaceChildren();
-    reports.forEach((report) => {
+    reports.filter((report) => !loaded.has(report.MaBaoCao)).forEach((report) => {
       const entry = node('div', undefined, 'report-history-item');
       const copy = node('div');
       copy.append(node('strong', `Báo cáo #${report.MaBaoCao} · ${periodLabel(report.SoNgay)}`),
@@ -361,9 +375,12 @@
       const reports = await loadHistory(true);
       const buttons = history.querySelectorAll('[data-report-id]');
       focusTarget = buttons[previousCount] || buttons[buttons.length - 1];
-      status.textContent = reports.length
-        ? `Đã tải thêm ${reports.length} báo cáo. Đang hiển thị ${buttons.length} báo cáo đã lưu.`
-        : `Đã tải hết ${buttons.length} báo cáo đã lưu.`;
+      const added = buttons.length - previousCount;
+      status.textContent = added
+        ? `Đã tải thêm ${added} báo cáo. Đang hiển thị ${buttons.length} báo cáo đã lưu.`
+        : reports.length && !more.hidden
+          ? `Trang này không có báo cáo mới. Đang hiển thị ${buttons.length} báo cáo đã lưu.`
+          : `Đã tải hết ${buttons.length} báo cáo đã lưu.`;
     } catch (error) {
       showError(error.message);
       status.textContent = 'Chưa tải được trang tiếp theo. Các báo cáo đã tải vẫn được giữ.';

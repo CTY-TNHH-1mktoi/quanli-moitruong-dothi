@@ -129,10 +129,20 @@ function hideError() {
 // ---------------------------------------------------------------------------
 // Dữ liệu hiện tại (/api/capnhat)
 // ---------------------------------------------------------------------------
+function validateLocation(identifier) {
+  if (identifier !== window.EnvironmentLocation.current.MaDiaDiem) {
+    throw new Error('Số liệu trả về không thuộc địa điểm đang chọn. Hãy thử cập nhật lại.');
+  }
+}
+
 function renderCurrent(result) {
   if (!isObject(result) || !isObject(result.DuLieu)
       || (result.CanhBao != null && !isRowList(result.CanhBao))
       || (result.PhanTich != null && !isObject(result.PhanTich))) throw invalidData();
+  if (result.DiaDiem !== undefined) {
+    if (!isObject(result.DiaDiem) || typeof result.DiaDiem.MaDiaDiem !== 'string') throw invalidData();
+    validateLocation(result.DiaDiem.MaDiaDiem);
+  }
   const data = result.DuLieu;
   // Reject broken readings before replacing any part of the previous snapshot.
   const fields = ['US_AQI', ...Object.values(METRICS).map((cfg) => cfg.field)];
@@ -251,6 +261,9 @@ function trendTimestamp(value) {
 
 function renderTrend(rows) {
   if (!isRowList(rows)) throw invalidData();
+  rows.forEach((row) => {
+    if (row.MaDiaDiem !== undefined) validateLocation(row.MaDiaDiem);
+  });
   trendPoints = rows
     .filter((r) => isReading(r.PM25, 'PM25'))
     .map((r) => ({ v: r.PM25, t: r.ThoiGian }));
@@ -521,18 +534,28 @@ async function loadAll(changed = false) {
     getJSON(window.EnvironmentLocation.query('/api/canhbao?limit=8', identifier), controller.signal),
   ]);
   if (version !== refreshVersion) { clearTimeout(slowTimer); return; }
+  const failedSections = [];
   try {
     if (history.status === 'rejected') throw history.reason;
     renderTrend(history.value);
-  } catch (error) { renderTrendFailed(); }
+  } catch (error) {
+    renderTrendFailed();
+    failedSections.push('lịch sử PM2.5');
+  }
   try {
     if (alerts.status === 'rejected') throw alerts.reason;
     renderAlerts(alerts.value);
-  } catch (error) { renderAlertsFailed(error.message); }
+  } catch (error) {
+    renderAlertsFailed(error.message);
+    failedSections.push('lịch sử cảnh báo');
+  }
 
   clearTimeout(slowTimer);
-  if (currentOk) setStatus('ok', 'Hệ thống hoạt động');
-  else setStatus('error', 'Chưa lấy được dữ liệu mới');
+  if (!currentOk) setStatus('error', 'Chưa lấy được dữ liệu mới');
+  else if (failedSections.length) {
+    setStatus('error', 'Chưa tải đủ dữ liệu');
+    showError(`Đã tải chỉ số hiện tại, nhưng chưa tải được ${failedSections.join(' và ')}. Hãy thử cập nhật lại.`);
+  } else setStatus('ok', 'Hệ thống hoạt động');
   $('#mainContent').setAttribute('aria-busy', 'false');
   loading = false;
 }
