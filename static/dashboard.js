@@ -16,6 +16,7 @@
   const viewContext = document.querySelector('#dashboardViewContext');
   const menuBackground = [...document.querySelectorAll('body > .skip-link, .dashboard-header, #mainContent, #chat, #chatLauncher, body > footer')];
   const previousInert = new Map();
+  let navigationURL = null;
 
   function setMenu(open, returnFocus = false) {
     const focusWasInside = sidebar.contains(document.activeElement);
@@ -110,6 +111,7 @@
     activate(views.get(view));
     document.title = `${label.textContent} · Giám sát môi trường đô thị`;
     if (push && location.hash !== `#${view}`) window.history.pushState(null, '', `#${view}`);
+    navigationURL = location.href;
     closeSearch();
     setNotifications(false);
     window.scrollTo({top: 0, left: 0, behavior: 'instant'});
@@ -190,10 +192,14 @@
     syncViewLocation();
     closeSearch();
   });
-  window.addEventListener('hashchange', () => {
+  function syncHistory() {
+    if (navigationURL === location.href) return;
     if (location.hash === '#alerts') setNotifications(true);
     else if (views.has(location.hash.slice(1)) || !location.hash) showView(location.hash.slice(1), {focus: true});
-  });
+    navigationURL = location.href;
+  }
+  window.addEventListener('hashchange', syncHistory);
+  window.addEventListener('popstate', syncHistory);
   syncAlerts();
 
   function highlightResult(index) {

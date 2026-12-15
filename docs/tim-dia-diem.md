@@ -18,7 +18,11 @@ Danh sách hiện tối đa 8 kết quả, gồm nhóm chức năng trước nh�
 
 Chọn **Báo cáo** hoặc **Bản đồ** giữ địa điểm hiện tại và đưa focus đến nội dung chính. Chọn địa điểm cũng đưa focus đến nội dung; đọc lại tên nơi đang giám sát trước khi xem số liệu. Chọn **Lịch sử cảnh báo** mở bảng cảnh báo và đưa focus đến nút chuông. Sau khi chọn thành công, ô tìm kiếm được xóa và gợi ý đóng lại.
 
-Trình duyệt nhớ địa điểm đã chọn cho lần tải lại nếu cho phép lưu tại máy. Khi tải danh mục, ứng dụng ưu tiên mã địa điểm đã lưu còn hợp lệ, sau đó mới dùng địa điểm mặc định từ API hoặc mục đầu danh sách. Việc giữ địa điểm không xác nhận có số liệu mới; xem [trạng thái tải dashboard](dashboard-khi-tai-loi.md).
+Trình duyệt nhớ địa điểm đã chọn cho lần tải lại nếu cho phép lưu tại máy. Khi URL không chỉ định địa điểm hợp lệ, ứng dụng ưu tiên mã địa điểm đã lưu còn hợp lệ, sau đó mới dùng địa điểm mặc định từ API hoặc mục đầu danh sách. Việc giữ địa điểm không xác nhận có số liệu mới; xem [trạng thái tải dashboard](dashboard-khi-tai-loi.md).
+
+URL có `?location=tphcm#reports` mở báo cáo của TP.HCM. Mã hợp lệ trong URL được ưu tiên trước lựa chọn đã lưu; mã lạ dùng lại lựa chọn đã lưu hoặc địa điểm mặc định. Chọn địa điểm cập nhật URL hiện tại, giữ các tham số khác và mục đang xem, không thêm bước Quay lại. Các liên kết mở bằng Ctrl+bấm giữ địa điểm trong URL dù bộ nhớ trình duyệt bị chặn hoặc tab khác vừa đổi lựa chọn. Quay lại/Tiến giữa các mục vẫn giữ địa điểm hiện tại.
+
+Bài `python -B tests/browser/check_location_urls.py` kiểm tra URL, tải lại, hai tab mở bằng Ctrl+bấm, bộ nhớ bị chặn và lịch sử điều hướng ở 1280/390/320 px bằng Edge/API mock. Kết quả nằm trong `.runtime/test-results/location-urls-check.json`; không dùng SQL/model hoặc định vị thật.
 
 ## Khi danh mục chưa tải được
 
