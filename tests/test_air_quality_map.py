@@ -301,6 +301,24 @@ class AirStoredSampleTests(unittest.TestCase):
         self.assertEqual(samples[second['MaViTri']], second)
         self.assertEqual(get.call_args.kwargs['params']['latitude'], '21')
 
+    def test_corrupt_newest_row_reuses_latest_good_sample_in_the_same_hour(self):
+        newest_good = {**self.sample, 'ThoiGianLay': (self.now - timedelta(minutes=5)).isoformat()}
+        older_good = normalize_samples([(21, 105)], {'current': {'us_aqi': 85}},
+                                       self.now - timedelta(minutes=10))[0]
+        self.cursor.fetchall.return_value = [
+            (self.key, '{'), (self.key, json.dumps(newest_good)), (self.key, json.dumps(older_good)),
+        ]
+
+        with patch('air_quality_map.requests.get', side_effect=requests.ConnectionError('offline')) as get:
+            samples, warning = self.repo.get_samples([(21, 105)])
+
+        get.assert_not_called()
+        self.assertIsNone(warning)
+        self.assertEqual(samples[self.key], newest_good)
+        self.assertEqual(self.repo.cache[self.key], newest_good)
+        query = self.cursor.execute.call_args.args[0]
+        self.assertIn('ORDER BY MaViTri, ThoiGianLay DESC, MaMau DESC', query)
+
     def test_future_memory_sample_is_not_served_after_clock_moves_back(self):
         self.repo.cache[self.key] = {**self.sample, 'ThoiGianLay': (self.now + timedelta(seconds=1)).isoformat()}
         self.cursor.fetchall.return_value = []

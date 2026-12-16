@@ -142,24 +142,26 @@ class AirMapRepository:
             # Reuse this hour's samples across places, pans and server restarts.
             self.cache = {key: value for key, value in self.cache.items()
                           if valid_cached_sample(key, value, hour, now)}
-            unknown = [key for key in keys if key not in self.cache]
+            unknown = set(keys).difference(self.cache)
             if unknown:
                 with closing(self.connection_factory()) as conn, conn:
                     cur = conn.cursor()
                     placeholders = ",".join("?" for _ in unknown)
-                    cur.execute(f"""WITH latest AS (
-                        SELECT MaViTri, ChiTiet, ROW_NUMBER() OVER
-                            (PARTITION BY MaViTri ORDER BY ThoiGianLay DESC, MaMau DESC) AS rn
+                    cur.execute(f"""SELECT MaViTri, ChiTiet
                         FROM dbo.MauBanDoKhongKhi WHERE ThoiGianLay >= ? AND ThoiGianLay <= ?
-                            AND MaViTri IN ({placeholders})
-                    ) SELECT MaViTri, ChiTiet FROM latest WHERE rn = 1""", hour, now, *unknown)
+                            AND US_AQI IS NOT NULL AND MaViTri IN ({placeholders})
+                        ORDER BY MaViTri, ThoiGianLay DESC, MaMau DESC""", hour, now, *unknown)
+                    # A corrupt newer row can hide a usable sample from the same hour.
                     for key, content in cur.fetchall():
+                        if key not in unknown:
+                            continue
                         try:
                             sample = json.loads(content)
                         except (ValueError, TypeError, RecursionError):
                             continue
-                        if key in unknown and valid_cached_sample(key, sample, hour, now):
+                        if valid_cached_sample(key, sample, hour, now):
                             self.cache[key] = sample
+                            unknown.remove(key)
             missing = [point for point in points if point_key(*point) not in self.cache]
             warning = None
             if missing:
