@@ -42,16 +42,21 @@ def source_moment(value):
         return None
 
 
+def is_current_air_time(value, now=None):
+    """Check the provider clock against the current-air age limit."""
+    moment = source_moment(value)
+    if moment is None:
+        return False
+    age = ((now or local_now()).astimezone(VN_TIME) - moment).total_seconds()
+    return 0 <= age < CURRENT_MAX_AGE_SECONDS
+
+
 def current_air(data, now=None):
     """Use the source clock, rather than fetch time, to accept current readings."""
     current = data.get("current") if isinstance(data, dict) else None
-    if not isinstance(current, dict):
-        return {}
-    moment = source_moment(current.get("time"))
-    if moment is None:
-        return {}
-    age = ((now or local_now()).astimezone(VN_TIME) - moment).total_seconds()
-    return current if 0 <= age < CURRENT_MAX_AGE_SECONDS else {}
+    if isinstance(current, dict) and is_current_air_time(current.get("time"), now):
+        return current
+    return {}
 
 
 def number(value):

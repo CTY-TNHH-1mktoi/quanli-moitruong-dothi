@@ -1,7 +1,7 @@
 """Restore chat data from damaged saved JSON without real SQL/API/model calls."""
 
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import sys
 import unittest
@@ -54,6 +54,14 @@ class SavedChatDataTests(unittest.TestCase):
         snapshot = self.snapshot(json.dumps(self.saved))
         self.assertEqual(snapshot["DuLieu"], self.saved["DuLieu"])
         self.assertFalse(snapshot.get("DuLieuCu", False))
+
+    def test_recent_row_clock_does_not_make_expired_air_source_current(self):
+        self.saved["DuLieu"]["ThoiGianNguonKhongKhi"] = (self.now - timedelta(hours=2)).isoformat()
+
+        snapshot = self.snapshot(json.dumps(self.saved))
+
+        self.assertEqual(snapshot["ThoiGian"], self.row["ThoiGian"])
+        self.assertEqual(snapshot["DuLieu"], {"NhietDo": 24, "ThoiGianNguonThoiTiet": "2026-12-08T10:00+07:00"})
 
     def test_broken_json_and_nonobject_details_fall_back_to_row_columns(self):
         for content in (None, "", "{", "null", "[]", '"text"', "12", "true"):
