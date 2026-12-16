@@ -22,7 +22,7 @@
   const maxHistoryMessages = 16;
   let busy = false;
   let activeController = null;
-  const locationHistories = new Map();
+  const locationConversations = new Map();
   let historyLocation = null;
   let opener = launcher;
 
@@ -225,7 +225,6 @@
     } finally {
       clearTimeout(slowTimer);
       activeController = null;
-      locationHistories.set(locationId, history.slice());
       setBusy(false);
       if (panel?.hidden) {
         if (replyCompleted) setUnread(true);
@@ -273,7 +272,7 @@
   reset.addEventListener('click', () => {
     if (busy) return;
     history = [];
-    if (historyLocation) locationHistories.delete(historyLocation);
+    if (historyLocation) locationConversations.delete(historyLocation);
     continueButton.hidden = true;
     messages.replaceChildren(welcome.cloneNode(true));
     input.value = '';
@@ -285,12 +284,18 @@
   checkReadiness();
   document.addEventListener('locationchange', (event) => {
     if (busy) return;
-    if (historyLocation) locationHistories.set(historyLocation, history.slice());
+    if (historyLocation) {
+      locationConversations.set(historyLocation, {
+        history: history.slice(),
+        canContinue: !continueButton.hidden,
+      });
+    }
     historyLocation = event.detail.MaDiaDiem;
-    history = (locationHistories.get(historyLocation) || []).slice();
+    const conversation = locationConversations.get(historyLocation);
+    history = conversation?.history.slice() || [];
     messages.replaceChildren(welcome.cloneNode(true));
     history.forEach((item) => appendMessage(item.role, item.content));
-    continueButton.hidden = true;
+    continueButton.hidden = !conversation?.canContinue;
     error.hidden = true;
     status.textContent = `Đang trò chuyện về ${event.detail.Ten} · Enter để gửi`;
   });
