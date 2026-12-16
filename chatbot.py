@@ -378,6 +378,19 @@ def _mentions_other_location(message, location):
     return any(place['MaDiaDiem']!=location.get('MaDiaDiem') for _,_,place in mentions)
 
 
+def _current_particle_location_reply(message, history, snapshot):
+    fields = _requested_fields(message, history)
+    if not fields or not {"PM25", "PM10"}.intersection(fields):
+        return None
+    selected = (snapshot or {}).get("DiaDiem") or get_location()
+    if not _mentions_other_location(message, selected):
+        return None
+    requested = named_location(message)
+    if requested is None:
+        return "Bạn muốn xem số liệu bụi hiện tại ở địa điểm nào trước?"
+    return f"Bạn chọn {requested['Ten']} trên bảng giám sát để mình xem số liệu bụi hiện tại ở đó nhé."
+
+
 def _weather_reply(message, history, snapshot):
     """Current weather facts need neither an LLM nor unrelated missing-data notes."""
     if _wants_detail(message, history) or future_period(message):
@@ -711,6 +724,8 @@ _FOLLOWUP_READINGS = (
     (r'\b(nhiet do|bao nhieu do|temperature)\b', 'Nhiệt độ'),
     (r'\b(do am|humidity)\b', 'Độ ẩm'),
     (r'\b(chat luong khong khi|o nhiem khong khi|khong khi|us aqi|aqi|air quality)\b', 'US AQI'),
+    (r'\b(pm2 ?5|bui min)\b', 'PM2.5'),
+    (r'\bpm10\b', 'PM10'),
 )
 
 
@@ -758,7 +773,7 @@ def _reading_followup_question(message, history):
         if (re.search(r'\b(gia su|gia dinh|neu|vi du|minh hoa|la gi|nghia la gi|'
                       r'tai sao|vi sao|cach|so sanh|hom qua|lich su|truoc day)\b',
                       prior_text)
-                or re.search(r'\b(?:us aqi|aqi|nhiet do|do am)\s*'
+                or re.search(r'\b(?:us aqi|aqi|pm2 ?5|pm10|nhiet do|do am)\s*'
                              r'(?:(?:la|len|bang|o muc|=|:)\s*)?-?\d',
                              _plain_question(without_locations(without_time_choices(previous))))
                 or not (topic_kinds(previous) or is_activity_question(previous))
@@ -1135,6 +1150,8 @@ def _generate_raw(message, history, snapshot, on_text=None, cancelled=None):
             grounded = _weather_reply(message, history, snapshot)
         if grounded is None:
             grounded = _grounded_reply(message, history, snapshot)
+        if grounded is None:
+            grounded = _current_particle_location_reply(message, history, snapshot)
     if grounded is not None:
         if on_text is not None and (cancelled is None or not cancelled.is_set()):
             on_text(grounded)
