@@ -3,11 +3,13 @@ import json
 from datetime import timezone
 from fractions import Fraction
 import logging
+import lzma
 import math
 from pathlib import Path
 from threading import Lock
 import time
 import zipfile
+import zlib
 
 import requests
 
@@ -65,7 +67,11 @@ def read_cells(archive):
     if not names:
         raise ValueError("NoiseCapture thiếu tệp .areas.geojson.")
     for name in names:
-        document = json.loads(archive.read(name))
+        try:
+            document = json.loads(archive.read(name))
+        except (EOFError, RuntimeError, lzma.LZMAError, zlib.error) as exc:
+            # ZIP read failures and excessive JSON nesting invalidate the archive.
+            raise ValueError("Không đọc được nội dung GeoJSON của NoiseCapture.") from exc
         if not isinstance(document, dict) or not isinstance(document.get("features"), list):
             raise ValueError("NoiseCapture thiếu danh sách features hợp lệ.")
         for feature in document["features"]:
