@@ -113,7 +113,7 @@ Hai cách chạy có cấu hình khác nhau:
 | `.\.venv\Scripts\python.exe app.py` | Giữ biến môi trường đã đặt; nếu không có thì đọc manifest rồi dùng đường dẫn dự phòng |
 | `.\run_project.cmd` | Đặt `CHATBOT_BACKEND=llama_cpp`, `CHATBOT_GGUF_PATH` tới `models/xanhnon-style-v2-f16.gguf` và `CHATBOT_MAX_NEW_TOKENS=256` trước khi gọi Python |
 
-`run_project.cmd` mở trang đang có nếu `/api/chat/status` trả HTTP thành công; thao tác đó không áp dụng cấu hình mới và không xác nhận SQL hay model đã sẵn sàng. `app.py` cũng kiểm tra ứng dụng tại cổng 5000 trước khi khởi động. Mã hiện dùng cố định `127.0.0.1:5000`, không đọc biến `PORT`.
+Hai lệnh đều dò ứng dụng đang chạy trước khi khởi động. Mã hiện dùng cố định `127.0.0.1:5000`, không đọc biến `PORT`.
 
 Mặc định `CHATBOT_PRELOAD=1` nạp model ở nền. Đặt `0` chỉ hoãn nạp tới câu hỏi cần model đầu tiên. Khi chỉ kiểm tra mã bằng mock, dùng lệnh unittest, không cần chạy `app.py`.
 
@@ -123,6 +123,22 @@ Lần đầu tiên backend phải tải file dữ liệu tiếng ồn `Vietnam.z
 Sau đó file được giữ ở `.runtime/noise-vietnam.zip`, dùng chung cho các địa điểm và làm mới sau 24 giờ; khi tải lại thất bại, ứng dụng tiếp tục dùng file đã có.
 Xem [cách đọc tiếng ồn và cache NoiseCapture](tieng-on-noisecapture.md) để phân biệt tuổi file với giờ đo, ô ngoài phạm vi và dữ liệu rỗng hợp lệ. Việc làm mới được thử khi có yêu cầu, không có worker tự tải mỗi ngày.
 Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án ở lần dự đoán đầu tiên; chỉ dùng file mô hình từ nguồn tin cậy.
+
+### Khi cổng 5000 đã có ứng dụng
+
+`run_project.cmd` thử gọi `/api/chat/status` trong tối đa 2 giây. Nếu curl thành công thì script mở trình duyệt và kết thúc, không đọc JSON. `app.py` cũng gọi endpoint đó với `timeout=2`; nó chỉ kết thúc sớm khi phản hồi HTTP thành công và JSON có `state` là `cold`, `loading`, `ready`, `training` hoặc `error`.
+
+Khi hai lệnh nhận ra tiến trình cũ, các biến vừa đặt không được áp dụng. Phản hồi `state: error` vẫn có thể khiến lệnh dùng lại tiến trình đó. `/api/chat/status` chỉ đọc trạng thái chatbot, không gọi SQL hoặc nạp model.
+
+Trên Windows, hai lệnh sau giúp xem địa chỉ đang lắng nghe, PID và phản hồi nếu có ở cổng đó:
+
+```powershell
+Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue |
+    Select-Object LocalAddress, LocalPort, OwningProcess
+curl.exe -i --max-time 2 http://127.0.0.1:5000/api/chat/status
+```
+
+Nếu tiến trình đó là bản Xanh Non do bạn khởi động và cần áp dụng cấu hình mới, dừng nó trong cửa sổ đã chạy rồi mở lại với biến đã đặt. Nếu cổng thuộc ứng dụng khác, xác định tiến trình qua `OwningProcess` trước khi xử lý lỗi cổng. Dùng `/api/health` bên dưới để kiểm tra riêng Flask và SQL sau khi khởi động.
 
 ## Kiểm tra Flask và SQL
 

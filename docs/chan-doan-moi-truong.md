@@ -66,6 +66,6 @@ Danh sách trên gồm hai lựa chọn GGUF để chẩn đoán, không yêu c�
 | Lỗi `CHATBOT_PROMPT_PROFILE` | Chỉ nhận `legacy`, `grounded-v15` hoặc `grounded-v16` |
 | `/api/health` trả 503 | Kiểm tra server/instance, database, driver và cách xác thực; endpoint không công khai chi tiết kết nối. Xem [status, HEAD và timeout của health](huong-dan-chi-tiet.md#kiểm-tra-flask-và-sql) |
 | Health qua nhưng chat lỗi | Kiểm tra riêng file model, backend và runtime; health không nạp chatbot |
-| Đã đổi biến nhưng ứng dụng vẫn dùng giá trị cũ | Module đọc cấu hình khi import; tiến trình đang chạy giữ cấu hình cũ |
+| Đã đổi biến nhưng ứng dụng vẫn dùng giá trị cũ | Module đọc cấu hình khi import; xem [cách kiểm tra tiến trình đang giữ cổng 5000](huong-dan-chi-tiet.md#khi-cổng-5000-đã-có-ứng-dụng) nếu lệnh chạy mở lại bản cũ |
 
 Không in mật khẩu hoặc toàn bộ biến môi trường vào log/PR để chẩn đoán. Repo không tự nạp `.env` trước bước đọc cấu hình. `CHATBOT_PRELOAD=0` hoãn nạp model, còn `PORT` không đổi cổng Flask hiện được cố định tại 5000. Không mở thêm ứng dụng khi chỉ cần chạy mock.

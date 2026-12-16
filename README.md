@@ -12,7 +12,9 @@
 
 ## Cài đặt và chạy
 
-Cách chạy dưới đây dùng **Python 3.13**, **SQL Server**, **ODBC Driver 17 for SQL Server** và **Git LFS** để lấy trọng số. Cần Internet để lấy dữ liệu môi trường. Nếu chỉ sửa mã hoặc tài liệu, có thể dùng checkout thiếu model và chạy các bài mock; không cần SQL Server đang chạy. Node.js và Microsoft Edge chỉ cần cho các bài kiểm tra JavaScript/trình duyệt.
+Nếu đã có checkout và chỉ cần sửa mã, tài liệu hoặc chạy mock, vào thẳng [phần kiểm tra offline](docs/kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục). Có thể dùng checkout thiếu model và runtime, bỏ qua bước lấy trọng số, tạo database và khởi động Flask. Node.js và Microsoft Edge chỉ cần cho các bài kiểm tra JavaScript/trình duyệt tương ứng.
+
+Cách cài ứng dụng đầy đủ bên dưới dùng **Python 3.13**, **SQL Server**, **ODBC Driver 17 for SQL Server** và **Git LFS** để lấy trọng số. Cần Internet để lấy dữ liệu môi trường.
 
 ### 1. Lấy mã nguồn và mô hình
 
@@ -59,6 +61,8 @@ $env:DB_NAME = 'GiamsatMT'
 Mở **http://127.0.0.1:5000**. Cấu hình SQL/model được đọc khi import module; đặt biến môi trường trước khi chạy, không dựa vào file `.env` vì repo không nạp file này trước bước đọc cấu hình. Mặc định ứng dụng nạp chatbot ở nền. Đặt `CHATBOT_PRELOAD=0` để hoãn đến câu hỏi cần model đầu tiên; đây không phải chế độ tắt chatbot.
 
 Trên Windows, `run_project.cmd` dùng llama.cpp với `models/xanhnon-style-v2-f16.gguf` và giới hạn 256 token. Nếu cần giữ cấu hình backend/model tự chọn, chạy `app.py` như trên. Xem [khác biệt giữa hai cách chạy](docs/huong-dan-chi-tiet.md#cách-chạy).
+
+Nếu mở lại trang cũ hoặc biến vừa đặt chưa có tác dụng, [kiểm tra ứng dụng đang giữ cổng 5000](docs/huong-dan-chi-tiet.md#khi-cổng-5000-đã-có-ứng-dụng).
 
 ```powershell
 curl.exe -i http://127.0.0.1:5000/api/health
