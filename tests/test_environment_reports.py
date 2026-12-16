@@ -183,12 +183,44 @@ class StoredReportTests(unittest.TestCase):
         self.conn = MagicMock()
         self.conn.__enter__.return_value = self.conn
         self.cursor = self.conn.cursor.return_value
+        self.convert_rows = MagicMock(return_value=[])
         application = Flask(__name__)
-        application.register_blueprint(create_report_blueprint(lambda: self.conn, lambda cursor: []))
+        application.register_blueprint(create_report_blueprint(lambda: self.conn, self.convert_rows))
         self.client = application.test_client()
         schema = patch("environment_reports.ReportRepository.ensure_schema")
         schema.start()
         self.addCleanup(schema.stop)
+
+    def test_alerts_with_missing_types_and_times_can_be_saved_and_reopened(self):
+        collected = "2026-12-16T09:00:00"
+        rows = [{"Manguon": 9, "TenNguon": "Open-Meteo Hà Nội", "ThoiGian": collected}]
+        alerts = [
+            {"Macanhbao": 4, "Manguon": 9, "LoaiCanhBao": None, "MucDo": "Cao", "ThoiGian": None},
+            {"Macanhbao": 3, "Manguon": 9, "LoaiCanhBao": "PM2.5", "MucDo": "Cao", "ThoiGian": collected},
+            {"Macanhbao": 2, "Manguon": 9, "LoaiCanhBao": "PM2.5", "MucDo": None, "ThoiGian": None},
+            {"Macanhbao": 1, "Manguon": 9, "LoaiCanhBao": None, "MucDo": None, "ThoiGian": None},
+        ]
+        self.convert_rows.side_effect = [rows, alerts]
+        self.cursor.fetchone.return_value = (17,)
+        with patch("environment_reports.datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime(2026, 12, 16, 10)
+            response = self.client.post("/api/baocao", json={"days": 1})
+
+        self.assertEqual(response.status_code, 201)
+        report = response.get_json()
+        self.assertEqual(report["CanhBao"], [alerts[1], alerts[0], *alerts[2:]])
+        self.assertEqual(report["TongQuan"]["SoCanhBao"], 4)
+        self.assertEqual(report["CanhBaoTheoLoai"], [
+            {"LoaiCanhBao": "PM2.5", "SoCanhBao": 2, "SoCanhBaoCao": 1, "GanNhat": collected},
+            {"LoaiCanhBao": None, "SoCanhBao": 2, "SoCanhBaoCao": 1, "GanNhat": None},
+        ])
+        self.conn.commit.assert_called_once_with()
+        insert = self.cursor.execute.call_args.args
+        self.assertIn("INSERT INTO dbo.BaoCaoMT", insert[0])
+        self.cursor.fetchone.return_value = (insert[-2],)
+        reopened = self.client.get("/api/baocao/17")
+        self.assertEqual(reopened.status_code, 200)
+        self.assertEqual(reopened.get_json(), report)
 
     def test_corrupt_stored_content_returns_503_without_exposing_it(self):
         for content in (None, '{"private":', "null", "[]", "12", "true", '"private"',

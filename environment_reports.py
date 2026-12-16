@@ -51,7 +51,9 @@ def build_report(rows, alerts, days, now, location=None):
     # Keep alerts tied to the same measurements, even if data changes between reads.
     ids = {row["Manguon"] for row in rows}
     alerts = [alert for alert in alerts if alert["Manguon"] in ids]
-    alerts = sorted(alerts, key=lambda alert: (alert["ThoiGian"], alert["Macanhbao"]), reverse=True)
+    # SQL allows missing alert times; keep them after dated alerts without changing the saved value.
+    alerts.sort(key=lambda alert: (alert["ThoiGian"] is not None, alert["ThoiGian"], alert["Macanhbao"]),
+                reverse=True)
     high_count = sum(alert.get("MucDo") == "Cao" for alert in alerts)
     alert_ids = {alert["Manguon"] for alert in alerts}
     count = len(rows)
@@ -99,7 +101,8 @@ def build_report(rows, alerts, days, now, location=None):
          "SoCanhBaoCao": sum(item.get("MucDo") == "Cao" for item in items),
          "GanNhat": items[0]["ThoiGian"]}
         for name, items in by_type.items()
-    ], key=lambda item: (-item["SoCanhBaoCao"], -item["SoCanhBao"], item["LoaiCanhBao"]))
+    ], key=lambda item: (-item["SoCanhBaoCao"], -item["SoCanhBao"],
+                         item["LoaiCanhBao"] is None, item["LoaiCanhBao"]))
 
     planning, response = [], []
     def advice(target, title, text, evidence, priority="Theo dõi"):
