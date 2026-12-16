@@ -117,6 +117,38 @@ class MonitoringSnapshotTests(unittest.TestCase):
                 self.set_row(json.dumps(saved))
                 self.assert_refreshes()
 
+    def test_sql_snapshot_with_malformed_alerts_or_analysis_is_refreshed(self):
+        for fields in ({"CanhBao": {}}, {"CanhBao": [None]}, {"CanhBao": ["PM2.5"]},
+                       {"PhanTich": []}, {"PhanTich": "Tốt"}):
+            with self.subTest(fields=fields):
+                self.set_row(json.dumps({**self.saved, **fields}))
+                self.assert_refreshes()
+
+    def test_memory_snapshot_with_malformed_alerts_or_analysis_uses_sql(self):
+        self.set_row(json.dumps(self.saved))
+        for fields in ({"CanhBao": [False]}, {"PhanTich": []}):
+            with self.subTest(fields=fields):
+                self.cache["tphcm"] = {"time": self.epoch, "result": {**self.saved, **fields}}
+                self.query.reset_mock()
+                self.assertEqual(self.refresh().get_json(), self.saved)
+                self.query.assert_called_once()
+                self.update.assert_not_called()
+                self.assertEqual(self.cache["tphcm"]["result"], self.saved)
+
+    def test_optional_alerts_and_analysis_keep_saved_values(self):
+        for fields in ({"CanhBao": None, "PhanTich": None}, {"CanhBao": []},
+                       {"CanhBao": [{"LoaiCanhBao": "PM2.5", "MucDo": "Cao"}],
+                        "PhanTich": {"KetQua": "Trung bình"}}):
+            with self.subTest(fields=fields):
+                saved = {**self.saved, **fields}
+                self.cache.clear()
+                self.query.reset_mock()
+                self.set_row(json.dumps(saved))
+                self.assertEqual(self.refresh().get_json(), saved)
+                self.assertEqual(self.refresh().get_json(), saved)
+                self.query.assert_called_once()
+                self.update.assert_not_called()
+
     def test_bad_saved_time_does_not_turn_into_a_client_error(self):
         for timestamp in (None, "bad", "2026-99-05", [], 123):
             with self.subTest(timestamp=timestamp):

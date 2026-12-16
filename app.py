@@ -361,6 +361,13 @@ def valid_monitoring_snapshot(snapshot, identifier):
             or type(snapshot.get("Manguon")) is not int
             or not 1 <= snapshot["Manguon"] <= 2_147_483_647):
         return False
+    alerts = snapshot.get("CanhBao")
+    if alerts is not None and (not isinstance(alerts, list)
+                               or any(not isinstance(alert, dict) for alert in alerts)):
+        return False
+    analysis = snapshot.get("PhanTich")
+    if analysis is not None and not isinstance(analysis, dict):
+        return False
     try:
         moment = parse_source_time(snapshot.get("ThoiGian"))
         # A recent SQL row/cache entry cannot renew an old copied payload.
