@@ -15,18 +15,23 @@ Các script trong [tests/browser](../tests/browser/) dùng Playwright với Micr
 | `check_header_search.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; không SQL/model |
 | `check_search_loading.py` | Tự mở server tĩnh ở cổng trống; giữ phản hồi danh mục/báo cáo bằng mock, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_search_selection.py` | Tự mở server tĩnh ở cổng trống; giữ phản hồi danh mục/báo cáo bằng mock; kiểm tra lựa chọn bàn phím ở 1280/390/320 px, chặn HTTPS ngoài | `search-selection-check.json`; chỉ GET đến API mock, không SQL/model |
+| `check_location_urls.py` | Tự mở server tĩnh ở cổng trống, phục vụ API mock cho cả tab mới, chặn HTTPS ngoài | JSON kết quả, chỉ GET đến API mock |
 | `check_dashboard_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_dashboard_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_readings.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_locations.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; kiểm tra metadata địa điểm và lịch sử trộn nơi ở 1280/390/320 px | `dashboard-locations-check.json`; chỉ GET đến API mock, không SQL/model |
 | `check_dashboard_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; ba cặp múi giờ/kích thước | JSON kết quả; chỉ GET đến API mock, không SQL/model |
+| `check_alert_keyboard.py` | Tự mở server tĩnh ở cổng trống, mock mọi API, chặn HTTPS ngoài, thử chiều rộng 1280/390/320 px và chiều cao 480 px | JSON kết quả, chỉ GET đến API mock |
 | `check_trend_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; sáu trường hợp ở 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_analysis_refresh.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_catalogue_timeout.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài, dùng đồng hồ ảo | JSON kết quả; không SQL/model |
 | `check_catalogue_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; 32 danh mục lỗi mỗi chiều rộng | JSON kết quả; chỉ GET đến API mock, không SQL/model |
 | `check_report_pagination.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả; chỉ đọc báo cáo giả lập, không SQL/model |
+| `check_report_overlap.py` | Tự mở server tĩnh ở cổng trống, mock mọi API, chặn HTTPS ngoài | JSON kết quả, chỉ GET đến API mock |
+| `check_report_tables.py` | Tự mở server tĩnh ở cổng trống, mock mọi API, chặn HTTPS ngoài | Ảnh/JSON kết quả, chỉ GET đến API mock |
 | `check_report_focus.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | Ảnh/JSON và CSV tải xuống; POST chỉ đến API mock, không lưu SQL/model |
 | `check_report_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài | JSON kết quả và CSV tải xuống; chỉ GET, không SQL/model |
+| `check_report_numbers.py` | Tự mở server tĩnh ở cổng trống, mock mọi API, chặn HTTPS ngoài | Ảnh/JSON và CSV tải xuống, GET và POST chỉ đến API mock |
 | `check_report_times.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; chạy ở ba múi giờ | JSON kết quả, đọc CSV tải xuống tạm; chỉ GET, không SQL/model |
 | `check_geolocation.py` | Dùng `TEST_BASE_URL`; mock mọi API và chặn HTTPS, có thể phục vụ bằng server tĩnh HTTP | Ảnh/JSON kết quả, không gửi tọa độ thiết bị lên API |
 | `check_air_map_payloads.py` | Tự mở server tĩnh ở cổng trống; mock mọi API, chặn HTTPS ngoài; kiểm tra canvas ở 1280/390/320 px | Ảnh/JSON kết quả; chỉ GET đến API mock, không SQL/model |
@@ -74,11 +79,15 @@ Với chuỗi số, boolean hoặc số ngoài phạm vi, chạy `python -B test
 
 Với giờ dashboard/cảnh báo/xu hướng, chạy `python -B tests/browser/check_dashboard_times.py`. Mỗi cặp UTC/1280 px, Los Angeles/390 px và Việt Nam/320 px thử 16 timestamp; xem [cách đọc giờ và phạm vi bài test](dashboard-khi-tai-loi.md#kiểm-tra-giờ-bằng-nodejs-và-edge). Kiểm tra bộ đọc thời gian riêng bằng Node có trong [hướng dẫn offline](kiem-thu-offline.md).
 
+Để kiểm tra cuộn và focus của danh sách cảnh báo bằng bàn phím, chạy `python -B tests/browser/check_alert_keyboard.py`. Xem [cách thao tác với danh sách cảnh báo](dashboard-khi-tai-loi.md).
+
 Với biểu đồ lịch sử PM2.5, chạy `python -B tests/browser/check_trend_times.py`. Bài thử ngày lịch sử, số 0, lịch sử rỗng, giờ thiếu/sai và lỗi 503 ở 1280/390/320 px; xem [cách đọc điểm, nhãn và kết quả](xu-huong-pm25.md). Đây là 18 trường hợp API mock, không kiểm tra nhãn tăng/giảm hoặc dữ liệu SQL thật.
 
 Danh mục địa điểm có thời hạn 15 giây, sau đó có thể thử lại mà không tải lại trang. Chạy `python -B tests/browser/check_catalogue_timeout.py` để kiểm tra timeout, lỗi HTTP, phản hồi cũ và focus sau khi thử lại ở 1280/390/320 px. Đồng hồ ảo chỉ vượt thời hạn phía giao diện, không đo tốc độ API thật.
 
 Với danh mục HTTP 200 nhưng sai cấu trúc, chạy `python -B tests/browser/check_catalogue_payloads.py`; với tìm kiếm lúc danh mục/báo cáo chưa trả về, chạy `python -B tests/browser/check_search_loading.py`. Hai bài kiểm tra trang không mắc kẹt, chức năng vẫn chọn được, địa điểm đang khóa bị bỏ qua bằng bàn phím và thử lại khôi phục danh mục. Xem [hướng dẫn tìm địa điểm và thử lại danh mục](tim-dia-diem.md) để đối chiếu điều kiện nhận dữ liệu, focus và các trường JSON kết quả.
+
+Để kiểm tra giữ địa điểm theo URL khi tải lại, mở tab mới hoặc dùng Quay lại/Tiến, chạy `python -B tests/browser/check_location_urls.py`. Xem [cách chọn và giữ địa điểm](tim-dia-diem.md#chọn-bằng-chuột-hoặc-bàn-phím).
 
 Kiểm tra tải thêm lịch sử báo cáo bằng bàn phím:
 
@@ -88,9 +97,13 @@ Kiểm tra tải thêm lịch sử báo cáo bằng bàn phím:
 
 Bài phân trang kiểm tra ở 1280/390/320 px: focus vào mục mới, trang cuối ít mục hoặc rỗng, giữ danh sách và offset sau lỗi, tải lại lịch sử và không kéo focus về khi người dùng đã chuyển chỗ. API chỉ trả báo cáo giả lập; không tạo hoặc lưu báo cáo thật.
 
+Chạy `python -B tests/browser/check_report_overlap.py` để thử trang trùng một phần, trùng toàn bộ và thử lại đúng offset sau lỗi. Chạy `python -B tests/browser/check_report_tables.py` để thử thứ tự Tab và cuộn trong bảng. Ca cuộn ngang cần đạt ở 390/320 px, nơi bảng mẫu rộng hơn vùng hiển thị. Ca cuộn dọc cần đạt ở cả ba chiều rộng. Xem [thao tác trong lịch sử báo cáo](lich-su-bao-cao.md#tải-thêm-bằng-chuột-hoặc-bàn-phím).
+
 Chạy `python -B tests/browser/check_report_focus.py` để kiểm tra mở/tạo báo cáo ở cùng ba chiều rộng. Thành công đưa focus và cuộn đến tiêu đề; bài chờ màn hình ngừng cuộn rồi kiểm tra tiêu đề vẫn nằm trong vùng nhìn thấy. Lỗi đưa đến nút tải lại lịch sử và nêu mã bản cũ đang hiển thị. Bài này còn kiểm tra CSV giữ đúng mã bản cũ, tạo thành công nhưng tải lịch sử lỗi và phản hồi đến muộn không giành focus. Các yêu cầu POST được giả lập hoàn toàn, không ghi database.
 
 Chạy `python -B tests/browser/check_report_payloads.py` để kiểm tra phản hồi thiếu trường, sai kiểu danh sách, JSON hỏng và sai địa điểm. Giao diện báo lỗi trước khi thay nội dung/bản xuất, giữ danh sách cùng vị trí phân trang và mở khóa các nút. Bài kiểm tra cả lần tải đầu lỗi rồi mở được bản khác; không xác nhận tính hợp lệ của bản lưu trong SQL thật.
+
+Chạy `python -B tests/browser/check_report_numbers.py` để kiểm tra cách xử lý số liệu sai và việc giữ nguyên nội dung báo cáo cùng CSV sau lỗi. Xem [quy tắc kiểm tra số liệu báo cáo](lich-su-bao-cao.md#số-liệu-sai-kiểu-trong-phản-hồi-báo-cáo).
 
 Với giờ báo cáo và CSV, chạy `python -B tests/browser/check_report_times.py`. Bài dùng ba múi giờ UTC, Los Angeles và Việt Nam để kiểm tra kỳ/giờ tạo, nhóm ngày, dấu `—` khi giờ tạo sai và timestamp CSV giữ nguyên. Không chạy ma trận 1280/390/320 px; xem [cách đọc giờ và kết quả kiểm tra](lich-su-bao-cao.md#đọc-giờ-báo-cáo-và-đối-chiếu-csv).
 
@@ -107,19 +120,26 @@ Kết quả được ghi dưới `.runtime/test-results/`, ngoài Git:
 | Shortcuts | `shortcuts-check.json`; script không tự chụp ảnh |
 | Menu di động | `sidebar-check.json`, `sidebar-390.png`, `sidebar-320.png` |
 | Mở mục ở tab mới | `navigation-tabs-check.json`; không có ảnh |
+| Bỏ qua đầu trang bằng bàn phím | `skip-link-check.json` |
 | Tìm kiếm đầu trang | `header-search-check.json` |
 | Tìm kiếm khi đang tải | `search-loading-check.json`, `search-loading-<width>.png` |
+| Giữ lựa chọn khi kết quả tìm kiếm cập nhật | `search-selection-check.json` |
+| Địa điểm trong URL và tab mới | `location-urls-check.json` |
 | Hết thời gian tải dashboard | `dashboard-timeout-check.json` |
 | Cấu trúc phản hồi dashboard | `dashboard-payloads-check.json` |
 | Kiểu và phạm vi chỉ số | `dashboard-readings-check.json`, `dashboard-readings-<width>.png` |
 | Giờ dashboard/cảnh báo/xu hướng | `dashboard-times-check.json`; ba cặp múi giờ/kích thước, không có ảnh |
+| Danh sách cảnh báo bằng bàn phím | `alert-keyboard-check.json` |
 | Giờ biểu đồ lịch sử PM2.5 | `trend-times-check.json`, `trend-times-<width>.png`; ảnh chỉ cho trường hợp lịch sử |
 | Xóa tư vấn cũ khi cập nhật | `analysis-refresh-check.json` |
 | Hết thời gian tải danh mục | `catalogue-timeout-check.json` |
 | Danh mục sai cấu trúc | `catalogue-payloads-check.json`; không có ảnh |
 | Phân trang báo cáo | `report-pagination-check.json`, `report-pagination-<width>.png` |
+| Mã báo cáo trùng khi phân trang | `report-overlap-check.json` |
+| Cuộn bảng báo cáo bằng bàn phím | `report-tables-check.json`, `report-tables-<width>.png` |
 | Focus khi mở/tạo báo cáo | `report-focus-check.json`, `report-focus-<width>.png` |
 | Cấu trúc phản hồi báo cáo | `report-payloads-check.json` |
+| Số liệu báo cáo và CSV sau lỗi | `report-numbers-check.json`, `report-numbers-<width>.png` |
 | Giờ báo cáo và timestamp CSV | `report-times-check.json`; mảng ba múi giờ, không có ảnh |
 | Định vị | `geolocation-results.json`, `geolocation-<width>.png` |
 | Lưới AQI và lớp canvas bằng mock | `air-map-payloads-check.json`, `air-map-payloads-<width>.png` |
