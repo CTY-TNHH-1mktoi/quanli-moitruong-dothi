@@ -53,10 +53,13 @@ Mở [Demodatabase.sql](Demodatabase.sql) bằng SQL Server Management Studio đ
 Đổi `DB_SERVER` theo instance SQL Server trên máy. Ví dụ dùng Windows Authentication với SQL Express:
 
 ```powershell
+Remove-Item Env:DB_USER, Env:DB_PASSWORD -ErrorAction SilentlyContinue
 $env:DB_SERVER = '.\SQLEXPRESS'
 $env:DB_NAME = 'GiamsatMT'
 .\.venv\Scripts\python.exe app.py
 ```
+
+Lệnh đầu xóa cấu hình đăng nhập SQL của cửa sổ PowerShell hiện tại để dùng tài khoản Windows chạy Python. Nếu dùng tài khoản SQL Server hoặc cần kiểm tra biến còn sót, xem [cách chọn xác thực SQL](docs/chan-doan-moi-truong.md#kiểm-tra-cách-xác-thực-sql).
 
 Mở **http://127.0.0.1:5000**. Cấu hình SQL/model được đọc khi import module; đặt biến môi trường trước khi chạy, không dựa vào file `.env` vì repo không nạp file này trước bước đọc cấu hình. Mặc định ứng dụng nạp chatbot ở nền. Đặt `CHATBOT_PRELOAD=0` để hoãn đến câu hỏi cần model đầu tiên; đây không phải chế độ tắt chatbot.
 

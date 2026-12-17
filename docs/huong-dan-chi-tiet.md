@@ -184,7 +184,7 @@ Chạy từ gốc repo với Python đã cài `requirements.txt`, không cần k
 |---|---|---|
 | `DB_SERVER` | `LAPTOP-2HSL339M` | Tên server SQL Server (xem trong SSMS, ví dụ `.\SQLEXPRESS`) |
 | `DB_NAME` | `GiamsatMT` | Tên database |
-| `DB_USER` / `DB_PASSWORD` | để trống | Để trống = dùng Windows Authentication |
+| `DB_USER` / `DB_PASSWORD` | để trống | `DB_USER` trống dùng Windows Authentication. Khi có `DB_USER`, ứng dụng gửi cả tên và mật khẩu để đăng nhập SQL. [Cách kiểm tra chế độ trong PowerShell](chan-doan-moi-truong.md#kiểm-tra-cách-xác-thực-sql). |
 | `DB_DRIVER` | `ODBC Driver 17 for SQL Server` | Tên ODBC driver |
 | `DB_CONNECT_TIMEOUT` | `5` | Giới hạn đăng nhập SQL theo giây, tối thiểu 1; health API dùng cùng giá trị cho query timeout |
 | `NOISE_RADIUS_KM` | `2` | Bán kính lấy dữ liệu tiếng ồn quanh tọa độ tiếng ồn của địa điểm đang chọn |

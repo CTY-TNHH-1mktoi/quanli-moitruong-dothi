@@ -27,6 +27,19 @@ $python = '.\.venv\Scripts\python.exe'
 
 `pip check` chỉ kiểm tra quan hệ phụ thuộc của những gói đã cài. Kết quả sạch không chứng minh đã cài đủ `requirements.txt`, kết nối được SQL hoặc chạy được model. `pyodbc.drivers()` liệt kê driver trên máy, không kiểm tra quyền đăng nhập.
 
+## Kiểm tra cách xác thực SQL
+
+Trong cửa sổ PowerShell sẽ dùng để chạy ứng dụng, kiểm tra chế độ xác thực mà tiến trình mới sẽ đọc. Lệnh chỉ in tên chế độ:
+
+```powershell
+if ($env:DB_USER) { 'SQL Authentication' } else { 'Windows Authentication' }
+```
+
+- **Windows Authentication.** Xóa `DB_USER` và `DB_PASSWORD` như trong [lệnh chạy ở README](../README.md#4-khởi-động). Python kết nối bằng tài khoản Windows chạy tiến trình. Nếu SSMS được mở bằng tài khoản khác, kết nối thành công trong SSMS chưa xác nhận quyền của tài khoản chạy Python.
+- **SQL Authentication.** Đặt cả `DB_USER` và `DB_PASSWORD` trong cùng cửa sổ trước khi chạy. Chỉ cần `DB_USER` còn giá trị, kể cả khi `DB_PASSWORD` đang trống, ứng dụng vẫn chọn đăng nhập SQL. Đối chiếu cả `DB_SERVER` và `DB_NAME` với nơi tài khoản đó được cấp quyền.
+
+Lệnh kiểm tra trên chỉ đọc cấu hình của cửa sổ hiện tại. Nếu cổng 5000 đã có tiến trình, xem [cách nhận biết ứng dụng đang chạy](huong-dan-chi-tiet.md#khi-cổng-5000-đã-có-ứng-dụng) trước khi đối chiếu trạng thái health.
+
 ## Phân biệt file thiếu và con trỏ LFS
 
 ```powershell
