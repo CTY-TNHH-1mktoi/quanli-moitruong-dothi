@@ -314,6 +314,41 @@ class NoiseGeoJSONTests(unittest.TestCase):
                 cold.last_attempt = now
                 self.assertIsNone(cold.get(location, 2))
 
+    def test_cache_metadata_error_keeps_loaded_cells(self):
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(archive_bytes({'features': [self.feature]}))
+            mtime = store.path.stat().st_mtime
+            with patch('noise_data.time.time', return_value=mtime + 10), \
+                    patch('noise_data.requests.get') as get:
+                expected = store.get(location, 2)
+                self.assertEqual(expected['TiengOn'], 60)
+                cells = store.cells
+                with patch.object(type(store.path), 'stat', side_effect=PermissionError('cache unavailable')), \
+                        self.assertLogs('noise_data', level='ERROR'):
+                    self.assertEqual(store.get(location, 2), expected)
+                self.assertIs(store.cells, cells)
+                self.assertEqual(store.loaded_mtime, mtime)
+                self.assertEqual(store.get(location, 2), expected)
+                get.assert_not_called()
+
+    def test_successful_download_populates_disk_and_loaded_cells(self):
+        raw = archive_bytes({'features': [self.feature]})
+        response = MagicMock(content=raw)
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            with patch('noise_data.requests.get', return_value=response) as get:
+                result = store.get(location, 2)
+                self.assertEqual((result['TiengOn'], result['DoGanNhat']), (60, '2023-01-02T00:00:00Z'))
+                self.assertEqual(store.path.read_bytes(), raw)
+                self.assertEqual(store.loaded_mtime, store.path.stat().st_mtime)
+                self.assertEqual(store.get(location, 2), result)
+                get.assert_called_once()
+
     def test_corrupt_disk_without_loaded_cells_still_means_missing_noise(self):
         with tempfile.TemporaryDirectory() as folder:
             store = NoiseData()
