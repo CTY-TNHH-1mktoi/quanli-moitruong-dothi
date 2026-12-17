@@ -64,6 +64,8 @@ Phần `current` của luồng lấy không khí chỉ đọc phải có `curren
 
 Khi khôi phục bản ghi SQL, JSON chi tiết hỏng, quá sâu, sai cấu trúc hoặc sai địa điểm được bỏ qua; chat chỉ dùng các cột số liệu của cùng bản ghi và giữ giờ lưu. Không lấy AQI hoặc giờ nguồn từ chi tiết không hợp lệ. Số nguyên quá lớn gây tràn khi kiểm tra tính hữu hạn được coi là thiếu trong ngữ cảnh, câu trả lời hiện tại và dự báo thời tiết.
 
+Nếu cache hoặc bản ghi SQL có trường `ThoiGianNguonKhongKhi`, chat kiểm tra giờ nguồn theo cùng ngưỡng 3.600 giây. Giờ nguồn sai, ở tương lai hoặc hết hạn thì chat bỏ các chỉ số không khí trong bản sao dùng cho hội thoại và thử lấy lại khi được hỏi. Nhiệt độ, độ ẩm và dữ liệu đã lưu được giữ nguyên. Bản ghi cũ chưa có trường này vẫn được kiểm tra theo giờ lưu của snapshot.
+
 Cache bộ nhớ cũng cần snapshot dạng object, `DiaDiem.MaDiaDiem` khớp và `DuLieu` dạng object. Cache hoặc snapshot mặc định sai cấu trúc được bỏ qua để khôi phục bản ghi SQL đúng địa điểm khi câu hỏi cần số liệu hiện tại. Câu xã giao và dự báo không đọc SQL để bù cache hỏng; không mang địa điểm hay số liệu của cache sai nơi vào ngữ cảnh.
 
 Khi hỏi thời tiết hiện tại tại địa điểm đang chọn, nếu chỉ nhiệt độ hoặc độ ẩm hợp lệ thì bot giữ phần đó và nêu phần chưa có số đo. Số 0 và nhiệt độ âm vẫn hợp lệ. Hỏi riêng nhiệt độ không kéo thêm cảnh báo thiếu độ ẩm; thiếu cả hai thì báo chưa có số liệu thời tiết. Snapshot cũ vẫn được báo cũ trước khi trả lời về hiện tại.

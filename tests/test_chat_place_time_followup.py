@@ -83,6 +83,39 @@ class PlaceTimeFollowupTests(unittest.TestCase):
                   if line.startswith("data: ")]
         self.assertEqual(events[-1], {"type": "done", **complete.get_json()})
 
+    def test_json_and_sse_change_to_today_at_the_same_hour_in_the_new_place(self):
+        start = self.now.replace(hour=0, minute=0)
+        temperatures = [99] * 48
+        temperatures[19] = 24
+        data = {"hourly": {
+            "time": [(start + timedelta(hours=i)).isoformat() for i in range(48)],
+            "temperature_2m": temperatures}}
+        body = {"message": "Còn Đà Nẵng hôm nay?", "location": "hanoi",
+                "history": self.history("Nhiệt độ Hà Nội ngày mai lúc 19h thế nào?")}
+
+        with patch.object(air, "local_now", return_value=self.now), \
+                patch.object(chatbot, "get_weather_data", return_value=data) as fetch, \
+                patch.object(backend, "environment_cache", {}), \
+                patch.object(backend, "last_result", None), \
+                patch.object(backend.location_store, "ensure_schema", side_effect=AssertionError("No SQL")), \
+                patch.object(air.requests, "get", side_effect=AssertionError("No HTTP")), \
+                patch.object(chatbot, "_load_runtime", side_effect=AssertionError("No model")):
+            client = backend.app.test_client()
+            complete = client.post("/api/chat", json=body)
+            streamed = client.post("/api/chat", json={**body, "stream": True}, buffered=True)
+
+        self.assertEqual(complete.status_code, 200)
+        self.assertEqual(streamed.status_code, 200)
+        result = complete.get_json()
+        for value in ("Đà Nẵng", "hôm nay", "10/12", "19:00–20:00", "24 °C"):
+            self.assertIn(value, result["reply"])
+        for value in ("Hà Nội", "11/12", "99 °C", "999"):
+            self.assertNotIn(value, result["reply"])
+        self.assertEqual([call.args[0]["MaDiaDiem"] for call in fetch.call_args_list], ["danang", "danang"])
+        events = [json.loads(line[6:]) for line in streamed.get_data(as_text=True).splitlines()
+                  if line.startswith("data: ")]
+        self.assertEqual(events[-1], {"type": "done", **result})
+
 
 if __name__ == "__main__":
     unittest.main()
