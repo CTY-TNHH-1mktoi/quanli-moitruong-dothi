@@ -37,7 +37,7 @@ Mỗi lệnh cần mã thoát 0 và `OK`; ghi riêng test bị skip hoặc lỗi
 | Phần có sẵn | Tình huống và điều cần giữ |
 |---|---|
 | `app.query()` | Thành công, lỗi SQL và lỗi lúc thoát ngữ cảnh giao dịch đều gọi đóng kết nối |
-| `app.update_environment()` | Lỗi ghi cảnh báo, phân tích, snapshot hoặc `commit()` trả 503; không đưa snapshot mới vào cache. Khi thành công, gọi commit rồi mới có snapshot trong cache của địa điểm |
+| `app.update_environment()` | Lỗi ghi cảnh báo, phân tích, snapshot hoặc lỗi commit khi thoát giao dịch trả 503. Khi thoát giao dịch thành công, snapshot mới được đưa vào cache của địa điểm |
 | `ReportRepository` | Chuẩn bị schema, tạo, liệt kê và đọc báo cáo đều đóng kết nối khi thành công hoặc khi câu SQL lỗi; schema lỗi không được đánh dấu sẵn sàng |
 | `LocationStore.ensure_schema()` | Schema lỗi vẫn đóng kết nối, giữ `ready` là `False`; lần gọi sau có thể thử lại và đánh dấu sẵn sàng sau khi thành công |
 | `AirMapRepository` | Lỗi chuẩn bị schema hoặc đọc mẫu vẫn đóng kết nối. Lỗi commit khi lưu mẫu mới không đưa lô chưa lưu vào cache |

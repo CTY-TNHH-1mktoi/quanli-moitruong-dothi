@@ -449,7 +449,6 @@ def update_environment(location):
             }
             cur.execute("UPDATE NguonDL SET ChiTiet = ? WHERE Manguon = ?",
                         json.dumps(result, ensure_ascii=False, allow_nan=False), manguon)
-            conn.commit()
     except pyodbc.Error as exc:
         return database_error(exc)
 

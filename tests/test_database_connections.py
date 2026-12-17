@@ -56,9 +56,15 @@ class DatabaseConnectionTests(unittest.TestCase):
                         raise pyodbc.Error("write failed")
                     return self.cur
 
-                self.cur.execute.side_effect = execute
-                self.conn.commit.side_effect = pyodbc.Error("commit failed") if failing_step == "commit" else None
                 cache = {}
+
+                def end_transaction(exc_type, _exc, _traceback):
+                    self.assertEqual(cache, {})
+                    if exc_type is None and failing_step == "commit":
+                        raise pyodbc.Error("commit failed")
+
+                self.cur.execute.side_effect = execute
+                self.conn.__exit__.side_effect = end_transaction
                 with patch.object(backend, "get_conn", return_value=self.conn), \
                         patch.object(backend, "fetch_environment", return_value=self.readings), \
                         patch.object(backend, "predict_environment", return_value={"TrangThai": "mock"}), \
@@ -71,9 +77,10 @@ class DatabaseConnectionTests(unittest.TestCase):
                     self.assertEqual(cache, {})
                 else:
                     self.assertEqual(response.status_code, 200)
-                    self.conn.commit.assert_called_once_with()
                     self.assertEqual(cache["tphcm"]["result"]["Manguon"], 17)
-                self.assert_closed_transaction(pyodbc.Error if failing_step else None)
+                self.conn.commit.assert_not_called()
+                write_error = failing_step and failing_step != "commit"
+                self.assert_closed_transaction(pyodbc.Error if write_error else None)
 
     def test_report_operations_close_on_success_and_sql_failure(self):
         for operation in ("schema", "create", "list", "get"):
