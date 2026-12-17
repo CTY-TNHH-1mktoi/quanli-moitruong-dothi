@@ -84,6 +84,7 @@ body.sidebar-open .dashboard-sidebar { transform: translateX(0); visibility: vis
 .notification-panel .history-item strong { display: block; font-size: 11px; line-height: 1.5; }
 .notification-panel .history-item p { margin: 5px 0 0; overflow-wrap: anywhere; color: #7a8493; font-size: 11px; line-height: 1.65; }
 .notification-panel .history-item time { grid-column: 2; width: auto; margin: 0; white-space: normal; font-size: 9px; color: #98a1af; }
+.notification-retry { grid-column: 2; justify-self: start; min-height: 44px; margin-top: 4px; }
 .notification-empty { margin: 0; padding: 22px 18px; color: #87909f; font-size: 11px; line-height: 1.6; }
 .dashboard-breadcrumb { display: flex; align-items: center; gap: 12px; font-size: 11px; color: #7e8997; }
 .dashboard-breadcrumb strong { color: #374151; font-weight: 600; }
