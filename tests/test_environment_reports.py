@@ -272,6 +272,23 @@ class StoredReportTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 503)
                 self.assertNotIn("private", response.get_data(as_text=True))
 
+    def test_malformed_saved_analysis_sections_are_not_returned(self):
+        report = build_report([], [], 7, datetime(2026, 12, 16, 10))
+        object_lists = ("ChiSo", "XuHuong", "CanhBaoTheoLoai", "QuyHoach", "XuLySuCo", "Nguon")
+        invalid_sections = [(field, value) for field in object_lists for value in ({}, ["private"])]
+        invalid_sections += [("TongQuan", None), ("TongQuan", []), ("GhiChu", {}), ("GhiChu", [{}])]
+        for field, value in invalid_sections:
+            with self.subTest(field=field, value=value):
+                saved = {**report, field: value}
+                self.cursor.fetchone.return_value = (json.dumps(saved),)
+                self.conn.reset_mock()
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private", response.get_data(as_text=True))
+                self.conn.close.assert_called_once_with()
+                self.conn.commit.assert_not_called()
+
     def test_matching_and_legacy_measurements_keep_their_saved_values(self):
         for rows in ([], [{"MaDiaDiem": "tphcm", "PM25": 0,
                            "ThoiGian": "2023-01-02T09:00:00"}],
