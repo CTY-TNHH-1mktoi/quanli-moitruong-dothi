@@ -378,6 +378,14 @@ def _mentions_other_location(message, location):
     return any(place['MaDiaDiem']!=location.get('MaDiaDiem') for _,_,place in mentions)
 
 
+def _historical_particle_request(message, history):
+    question = _plain_question(without_locations(message))
+    if not re.search(r"\b(hom qua|hom kia|lich su|qua khu|truoc day|luc truoc|"
+                     r"(?:ngay|tuan|thang|nam) (?:truoc|roi))\b", question):
+        return False
+    return bool({"PM25", "PM10"}.intersection(_requested_fields(message, history) or ()))
+
+
 def _current_particle_location_reply(message, history, snapshot):
     fields = _requested_fields(message, history)
     if not fields or not {"PM25", "PM10"}.intersection(fields):
@@ -652,6 +660,8 @@ def needs_environment_data(message, history=()):
     if (_weather_forecast_topic(message, history) is not None
             or _air_forecast_topic(message, history) is not None):
         return False  # The forecast reader is independent of saved monitoring records.
+    if _historical_particle_request(message, history):
+        return False
     if advice_topic(message, history):
         return False
     if concept_answer(message, history) is not None:
@@ -1131,6 +1141,10 @@ def _generate_raw(message, history, snapshot, on_text=None, cancelled=None):
         }[help_intent]
     elif not is_environment_question(message, history):
         return _conversation_reply(message, history, detailed, on_text, cancelled)
+    elif _historical_particle_request(message, history):
+        place = named_location(message)
+        where = f" ở {place['Ten']}" if place else ""
+        grounded = f"Mình chưa tra được số liệu bụi lịch sử{where} cho thời gian bạn hỏi."
     else:
         grounded = _provided_aqi_reply(message)
         if grounded is None:

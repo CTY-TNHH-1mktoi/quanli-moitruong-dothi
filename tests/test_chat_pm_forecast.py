@@ -183,6 +183,30 @@ class PMForecastTests(unittest.TestCase):
         self.assertEqual(events[-1], {"type": "done", **result})
         self.fetch.assert_not_called()
 
+    def test_historical_pm_requests_do_not_use_current_readings_in_json_or_stream(self):
+        client = backend.app.test_client()
+        cases = (("PM2.5 Đà Nẵng hôm qua bao nhiêu?", "Đà Nẵng"),
+                 ("Lịch sử PM10 Hà Nội thế nào?", "Hà Nội"))
+        with patch.object(backend, "environment_cache", {}), patch.object(backend, "last_result", None), \
+                patch.object(backend.location_store, "ensure_schema", side_effect=AssertionError("No SQL")), \
+                patch.object(backend, "get_air_data", side_effect=AssertionError("No current-air fetch")):
+            for message, city in cases:
+                with self.subTest(message=message):
+                    self.assertFalse(chatbot.needs_environment_data(message))
+                    body = {"message": message, "location": "hanoi"}
+                    complete = client.post("/api/chat", json=body)
+                    streamed = client.post("/api/chat", json={**body, "stream": True}, buffered=True)
+                    self.assertEqual(complete.status_code, 200)
+                    self.assertEqual(streamed.status_code, 200)
+                    result = complete.get_json()
+                    self.assertIn("chưa tra được số liệu bụi lịch sử", result["reply"])
+                    self.assertIn(city, result["reply"])
+                    self.assertNotIn("hiện tại", result["reply"])
+                    events = [json.loads(line[6:]) for line in streamed.get_data(as_text=True).splitlines()
+                              if line.startswith("data: ")]
+                    self.assertEqual(events[-1], {"type": "done", **result})
+        self.fetch.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
