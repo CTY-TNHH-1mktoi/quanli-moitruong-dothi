@@ -18,6 +18,8 @@ Tọa độ thiết bị được đối chiếu trong trình duyệt, không đ
 | Trình duyệt không hỗ trợ hoặc trang không đủ điều kiện bảo mật | Dùng HTTPS/localhost hoặc danh sách địa điểm |
 | Nút định vị bị khóa | Đợi danh mục hoặc tác vụ đang khóa lựa chọn kết thúc; khi chỉ đang chờ định vị vẫn có thể chọn thủ công |
 
+Khi kích hoạt nút bằng bàn phím, bạn có thể nhấn Tab để đi tiếp hoặc giữ focus ở nút trong lúc chờ. Nhấn Enter hoặc Space thêm lần nữa khi đang định vị sẽ không gửi thêm yêu cầu.
+
 Chọn thủ công trong lúc chờ sẽ hủy hiệu lực kết quả định vị đến muộn. Nếu định vị thất bại, địa điểm đang chọn được giữ nguyên. Ứng dụng yêu cầu độ chính xác cao và không dùng lại vị trí cache (`maximumAge: 0`), nhưng không hiển thị hay kiểm tra bán kính sai số `accuracy`; khoảng cách hiển thị vẫn chỉ là ước tính.
 
 ## Kiểm tra trên server tĩnh riêng
@@ -41,6 +43,8 @@ with static_dashboard() as base:
 Đoạn chạy đặt `BASE` của bài kiểm tra sang server vừa mở. Chạy trực tiếp `tests/browser/check_geolocation.py` thì bài vẫn dùng `TEST_BASE_URL`, mặc định cổng 5000, và không tự mở server. Không cần khởi động Flask hoặc ứng dụng đang dùng SQL.
 
 [Bài định vị](../tests/browser/check_geolocation.py) giả lập mọi `/api/**`, chặn HTTPS ngoài và dùng tọa độ giả của Playwright. Nó kiểm tra ba vị trí ở 1600/390 px, nhớ mã sau tải lại, không tự xin vị trí, không gửi tọa độ lên API; thêm các trường hợp từ chối quyền, dịch vụ lỗi, timeout, tọa độ sai, chọn thủ công trước kết quả đến muộn, trạng thái khóa và trình duyệt không hỗ trợ.
+
+Bài cũng kiểm tra focus trong lúc chờ và sau thành công hoặc lỗi, thao tác Tab ra khỏi nút và chặn yêu cầu lặp từ bàn phím.
 
 Cần mã thoát 0; `.runtime/test-results/geolocation-results.json` có hai kết quả theo chiều rộng và một kết quả nhóm lỗi, đều `passed`, không lỗi JavaScript. Hai ảnh `geolocation-1600.png`, `geolocation-390.png` chụp trạng thái thành công. Bài không thử GPS thật, hộp thoại xin quyền thật, HTTP mạng nội bộ hoặc độ chính xác của vị trí; không dùng nó để xác nhận dữ liệu môi trường mới.
 
