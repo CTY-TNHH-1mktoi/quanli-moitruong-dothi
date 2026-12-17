@@ -39,7 +39,7 @@ from source_time import parse_source_time
 from chatbot import ChatbotBusy, generate_reply, runtime_status, stream_reply, validate_chat, warm_up_chatbot
 from chatbot import needs_environment_data, needs_air_data, requested_air_fields, ACTIVE_RELEASE
 from chat_air_data import (AirDataUnavailable, VN_TIME, current_air, get_air_data,
-                           is_current_air_time, number as air_number, source_moment)
+                           is_current_source_time, number as air_number, source_moment)
 from chat_feedback import (FeedbackStore, create_feedback_blueprint, is_helpful_message,
                            record_helpful_message, feedback_events)
 from chat_learning import ConversationLearner
@@ -535,13 +535,18 @@ def chat_snapshot(location, message, history):
     if age < 0 or age >= API_REFRESH_SECONDS:
         snapshot = {**snapshot, "DuLieuCu": True}
     readings = snapshot["DuLieu"]
-    air_time_key = "ThoiGianNguonKhongKhi"
-    # Legacy snapshots may only have a fetch clock. If a provider clock was stored,
-    # verify it before using the air readings and leave other source groups intact.
-    if air_time_key in readings and not is_current_air_time(
-            readings[air_time_key], datetime.fromtimestamp(now, VN_TIME)):
-        readings = {field: value for field, value in readings.items()
-                    if field not in {"US_AQI", "PM25", "PM10", air_time_key}}
+    now_local = datetime.fromtimestamp(now, VN_TIME)
+    rejected = set()
+    # Older snapshots omit the provider clock. An explicit null or invalid
+    # clock makes only the associated readings unavailable for chat.
+    for clock, fields in (
+        ("ThoiGianNguonKhongKhi", ("US_AQI", "PM25", "PM10")),
+        ("ThoiGianNguonThoiTiet", ("NhietDo", "DoAm")),
+    ):
+        if clock in readings and not is_current_source_time(readings[clock], now_local):
+            rejected.update((clock, *fields))
+    if rejected:
+        readings = {field: value for field, value in readings.items() if field not in rejected}
         snapshot = {**snapshot, "DuLieu": readings}
     missing_air = any(air_number(readings.get(field)) is None for field in requested_air_fields(message, history))
     if needs_air_data(message, history) and (age < 0 or age >= API_REFRESH_SECONDS or missing_air):

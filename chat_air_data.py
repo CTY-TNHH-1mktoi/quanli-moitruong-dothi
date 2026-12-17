@@ -42,8 +42,8 @@ def source_moment(value):
         return None
 
 
-def is_current_air_time(value, now=None):
-    """Check the provider clock against the current-air age limit."""
+def is_current_source_time(value, now=None):
+    """Accept source clocks from less than an hour ago, in Vietnam time."""
     moment = source_moment(value)
     if moment is None:
         return False
@@ -54,7 +54,7 @@ def is_current_air_time(value, now=None):
 def current_air(data, now=None):
     """Use the source clock, rather than fetch time, to accept current readings."""
     current = data.get("current") if isinstance(data, dict) else None
-    if isinstance(current, dict) and is_current_air_time(current.get("time"), now):
+    if isinstance(current, dict) and is_current_source_time(current.get("time"), now):
         return current
     return {}
 
