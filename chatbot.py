@@ -834,16 +834,15 @@ def _dialogue_question(message, history):
                 text=without_locations(without_time_choices(previous) if unresolved_time
                                        else without_clock(previous) if clock else previous)
                 time_text=without_locations(message)
-                now_requested=current_time_reply(time_text)
+                today_requested=bool(re.search(r'\bhom nay\b', _plain_question(time_text)))
+                now_requested=current_time_reply(time_text) and not today_requested
                 period=future_period(message)
-                has_time=bool(period or now_requested or new_clock)
-                if (unresolved_time and not period and not now_requested
-                        and not re.search(r'\bhom nay\b', _plain_question(message))):
+                has_time=bool(period or today_requested or now_requested or new_clock)
+                if unresolved_time and not (period or today_requested or now_requested):
                     return (without_locations(without_time_choices(previous)) + ' tại ' + place['Ten']
                             + ' ' + time_choice_references(previous)
                             + (' lúc ' + clock_label(new_clock) if new_clock else ''))
-                if has_time and (not new_clock or period
-                                 or re.search(r'\bhom nay\b',_plain_question(message))):
+                if has_time and (not new_clock or period or today_requested):
                     text=strip_time_references(text)
                 resolved=text+' tại '+place['Ten']
                 if has_time:
