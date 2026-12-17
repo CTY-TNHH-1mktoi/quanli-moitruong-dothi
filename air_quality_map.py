@@ -1,5 +1,6 @@
 """Regional model samples for a georeferenced AQI overlay, cached in SQL."""
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 import json
 import math
 import logging
@@ -45,15 +46,17 @@ def make_grid(bounds):
     north, east = min(north, COVERAGE[2]), min(east, COVERAGE[3])
     if south >= north or west >= east:
         return [], [], .4
-    step = .4
+    # Preserve decimal grid lines and bounds when choosing the enclosing indices.
+    south, west, north, east = (Decimal(str(bound)) for bound in (south, west, north, east))
+    step = Decimal("0.4")
     while True:
         first_lat, last_lat = math.floor(south / step), math.ceil(north / step)
         first_lon, last_lon = math.floor(west / step), math.ceil(east / step)
         if (last_lat - first_lat + 1) * (last_lon - first_lon + 1) <= MAX_POINTS:
             break
         step *= 2
-    return ([round(i * step, 6) for i in range(first_lat, last_lat + 1)],
-            [round(i * step, 6) for i in range(first_lon, last_lon + 1)], step)
+    return ([float(i * step) for i in range(first_lat, last_lat + 1)],
+            [float(i * step) for i in range(first_lon, last_lon + 1)], float(step))
 
 
 def point_key(lat, lon):

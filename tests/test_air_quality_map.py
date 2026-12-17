@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import json
+import math
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -24,6 +25,21 @@ class AirGridTests(unittest.TestCase):
         self.assertGreaterEqual(lats[-1], 22)
         self.assertLessEqual(lons[0], 103)
         self.assertGreaterEqual(lons[-1], 109)
+
+    def test_aligned_bounds_keep_full_resolution_at_the_point_limit(self):
+        lats, lons, step = make_grid((20.4, 103.2, 25.6, 108.4))
+
+        self.assertEqual(step, .4)
+        self.assertEqual(len(lats) * len(lons), MAX_POINTS)
+        self.assertEqual((lats[0], lons[0], lats[-1], lons[-1]), (20.4, 103.2, 25.6, 108.4))
+
+    def test_distinct_bounds_next_to_grid_lines_keep_two_samples_per_axis(self):
+        lats, lons, step = make_grid((6.8, 103.2, math.nextafter(6.8, math.inf),
+                                      math.nextafter(103.2, math.inf)))
+
+        self.assertEqual(step, .4)
+        self.assertEqual(lats, [6.8, 7.2])
+        self.assertEqual(lons, [103.2, 103.6])
 
     def test_invalid_and_outside_bounds_do_not_trigger_country_wide_sampling(self):
         for bounds in [(True, 100, 22, 108), (float('nan'), 100, 22, 108), (24, 100, 20, 108), (20, 100, 91, 108)]:
