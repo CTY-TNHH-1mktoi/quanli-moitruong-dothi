@@ -22,6 +22,11 @@
   let airRequest;
   let airVersion = 0;
   let cityLabels;
+  let needsFrame = true;
+
+  function mapHasSize() {
+    return container.clientWidth > 0 && container.clientHeight > 0;
+  }
 
   function sourceTime(value) {
     const parsed = window.EnvironmentTime.parse(value);
@@ -42,7 +47,7 @@
     clearTimeout(airTimer);
     airRequest?.abort();
     const version = ++airVersion;
-    if (!airToggle.checked || !map || !selected || !container.getClientRects().length) return;
+    if (!airToggle.checked || !map || !selected || needsFrame || !mapHasSize()) return;
     airTimer = setTimeout(() => loadAirData(version), delay);
   }
 
@@ -124,10 +129,11 @@
   }
 
   function frameSelected() {
-    if (!map || !selected) return;
+    if (!map || !selected || !mapHasSize()) return;
     map.stop();
-    map.invalidateSize({pan: false});
+    map.invalidateSize();
     const point = coordinates(selected);
+    needsFrame = false;
     if (airToggle.checked) {
       map.setView(point, 8, {animate: false});
     } else if (noisePoint) {
@@ -135,6 +141,12 @@
     } else {
       map.setView(point, selected.TepTiengOn ? 14 : 12, {animate: false});
     }
+  }
+
+  function syncMapSize() {
+    if (!map || !mapHasSize()) return;
+    if (needsFrame) frameSelected();
+    else map.invalidateSize();
   }
 
   function showLocation(place) {
@@ -165,7 +177,8 @@
       }
       document.getElementById('mapNoiseLegend').hidden = !noisePoint;
       recenter.disabled = false;
-      frameSelected();
+      needsFrame = true;
+      syncMapSize();
       queueAirLoad(0);
     } catch (error) {
       status.textContent = error.message;
@@ -182,7 +195,8 @@
       retry.hidden = false;
       return;
     }
-    map = L.map(container, {scrollWheelZoom: false, zoomControl: false, minZoom: 5,
+    // Keep Leaflet's last visible size while another dashboard section is open.
+    map = L.map(container, {scrollWheelZoom: false, zoomControl: false, trackResize: false, minZoom: 5,
       maxBounds: [[3, 96], [29, 119]], maxBoundsViscosity: .75});
     L.control.zoom({zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ'}).addTo(map);
     tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -232,13 +246,15 @@
           : `Nội suy từ các điểm mô hình, không phải số đo tại chỗ. Dữ liệu từ ${sourceTime(airData.ThoiGianNguonDau)} đến ${sourceTime(airData.ThoiGianNguonCuoi)} (giờ Việt Nam).`)).openOn(map);
     });
     if (window.ResizeObserver) {
-      new ResizeObserver(() => map.invalidateSize({pan: false})).observe(container);
+      new ResizeObserver(syncMapSize).observe(container);
+    } else {
+      window.addEventListener('resize', syncMapSize);
     }
   }
 
   document.addEventListener('locationchange', (event) => showLocation(event.detail));
   document.addEventListener('dashboardviewchange', () => {
-    if (container.getClientRects().length) frameSelected();
+    syncMapSize();
     queueAirLoad(0);
   });
   recenter.addEventListener('click', frameSelected);
@@ -270,7 +286,7 @@
   });
   document.addEventListener('fullscreenchange', () => {
     fullscreen.textContent = document.fullscreenElement ? 'Thoát toàn màn hình ⛶' : 'Toàn màn hình ⛶';
-    map?.invalidateSize({pan: false});
+    syncMapSize();
   });
   setInterval(() => { if (!document.hidden) queueAirLoad(0); }, 10 * 60 * 1000);
   retry.addEventListener('click', () => {
