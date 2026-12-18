@@ -597,10 +597,20 @@ button {
 }
 
 .chart-labels {
-    display: flex;
-    justify-content: space-between;
+    position: relative;
     color: #8a96a3;
     font-size: 10px;
+}
+
+.chart-labels:not(:empty) {
+    min-height: calc(2.6em + 2px);
+}
+
+.chart-labels > * {
+    position: absolute;
+    top: 0;
+    width: max-content;
+    transform: translateX(-50%);
 }
 
 .report-card {

@@ -290,10 +290,12 @@ function renderTrend(rows) {
       if (!date) {
         const unknown = el('span', '', '—');
         unknown.setAttribute('aria-label', 'Chưa rõ thời gian');
+        unknown.dataset.pointIndex = idx;
         labels.append(unknown);
         return;
       }
       const marker = el('time');
+      marker.dataset.pointIndex = idx;
       marker.dateTime = stamp;
       marker.title = formatFull(stamp);
       marker.setAttribute('aria-label', marker.title);
@@ -341,8 +343,10 @@ function drawTrend() {
     left: Math.max(36, Math.ceil(ctx.measureText(max.toLocaleString('vi-VN')).width) + 14) };
   const chartW = width - pad.left - pad.right;
   const chartH = height - pad.top - pad.bottom;
-  $('#chartLabels').style.paddingLeft = `${pad.left}px`;
-  $('#chartLabels').style.paddingRight = `${pad.right}px`;
+  const pointX = (index) => pad.left + chartW * (values.length === 1 ? .5 : index / (values.length - 1));
+  for (const label of $('#chartLabels').children) {
+    label.style.left = `${pointX(Number(label.dataset.pointIndex))}px`;
+  }
   const description = trendPoints.length
     ? `Biểu đồ xu hướng PM2.5 gồm ${trendPoints.length} bản ghi, gần nhất là ${formatNumber(values[values.length - 1], 1)} µg/m³. ${$('#trendTime').textContent}`
     : 'Biểu đồ xu hướng PM2.5, chưa có dữ liệu';
@@ -379,7 +383,7 @@ function drawTrend() {
   }
 
   const points = values.map((value, i) => ({
-    x: values.length === 1 ? pad.left + chartW / 2 : pad.left + (chartW * i) / (values.length - 1),
+    x: pointX(i),
     y: pad.top + chartH - (value / max) * chartH,
   }));
 

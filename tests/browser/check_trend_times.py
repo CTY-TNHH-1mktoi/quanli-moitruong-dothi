@@ -42,6 +42,17 @@ def run():
                     page = context.new_page()
                     errors = []
                     page.on("pageerror", lambda error: errors.append(str(error)))
+                    page.add_init_script("""(() => {
+                        const {arc, clearRect} = CanvasRenderingContext2D.prototype;
+                        CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+                            if (this.canvas.id === 'trendCanvas') window.trendDotPositions = [];
+                            return clearRect.call(this, ...args);
+                        };
+                        CanvasRenderingContext2D.prototype.arc = function (x, ...args) {
+                            if (this.canvas.id === 'trendCanvas') window.trendDotPositions.push(x);
+                            return arc.call(this, x, ...args);
+                        };
+                    })();""")
                     page.goto(base + "/#trends", wait_until="domcontentloaded")
                     expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
                     expect(page.locator("#trendTime")).to_have_text(timestamp)
@@ -62,6 +73,18 @@ def run():
                         expect(labels).not_to_contain_text("1970")
                     elif name in ("empty", "unavailable"):
                         expect(labels.locator("time")).to_have_count(0)
+                    if rows:
+                        positions = page.evaluate("""() => {
+                            const left = document.querySelector('#trendCanvas').getBoundingClientRect().left;
+                            return Array.from(document.querySelector('#chartLabels').children, (label) => {
+                                const {x, width} = label.getBoundingClientRect();
+                                return x + width / 2 - left;
+                            });
+                        }""")
+                        dots = page.evaluate("window.trendDotPositions")
+                        indexes = (0, 3, 6, 8, 11) if name == "historical" else (0,)
+                        assert len(positions) == len(indexes), positions
+                        assert all(abs(x - dots[i]) <= 1 for x, i in zip(positions, indexes)), (positions, dots)
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                     assert not errors, errors
                     assert all(method == "GET" for _, method in calls), calls

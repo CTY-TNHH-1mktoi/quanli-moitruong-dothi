@@ -10,7 +10,7 @@ Giao diện chỉ giữ PM2.5 là số hữu hạn không âm; số 0 vẫn là 
 
 Các điểm được giãn đều theo **thứ tự bản ghi**, không theo số phút/giờ giữa hai lần lưu. Hai điểm cạnh nhau có thể cách nhau vài phút hoặc nhiều ngày. Đường nối không chứng minh có số đo liên tục trong khoảng trống. Trục dọc bắt đầu từ 0 và tự đổi thang theo dữ liệu, vì vậy cần đọc số và đơn vị khi so sánh hai địa điểm hoặc hai lần tải.
 
-Tối đa năm nhãn thời gian được chọn từ các điểm còn lại, gồm điểm đầu và cuối khi có ít nhất hai điểm. Nhãn hiển thị giờ/ngày Việt Nam; thuộc tính `datetime` giữ chuỗi gốc. Giờ này là `NguonDL.ThoiGian` của bản ghi đã lưu, không phải giờ nguồn Open-Meteo hay giờ vừa mở trang. Xem [quy tắc timestamp và múi giờ](dashboard-khi-tai-loi.md#đọc-giờ-cập-nhật-cảnh-báo-và-xu-hướng).
+Tối đa năm nhãn thời gian được đặt ngay dưới các điểm tương ứng, gồm điểm đầu và cuối khi có ít nhất hai điểm. Nhãn hiển thị giờ/ngày Việt Nam; thuộc tính `datetime` giữ chuỗi gốc. Giờ này là `NguonDL.ThoiGian` của bản ghi đã lưu, không phải giờ nguồn Open-Meteo hay giờ vừa mở trang. Xem [quy tắc timestamp và múi giờ](dashboard-khi-tai-loi.md#đọc-giờ-cập-nhật-cảnh-báo-và-xu-hướng).
 
 | Trạng thái | Cách đọc |
 |---|---|
@@ -46,8 +46,8 @@ node tests/test_frontend_time.cjs
 
 [Bài Edge](../tests/browser/check_trend_times.py) tự mở server tĩnh trên cổng trống, mock mọi API và chặn HTTPS ngoài. Không dùng `TEST_BASE_URL`, Flask, SQL Server hoặc model. Nó kiểm tra sáu trường hợp ở mỗi chiều rộng 1280, 390 và 320 px:
 
-- `historical`: 12 bản ghi tháng 10/2025, năm nhãn ngày/giờ không chồng nhau và mô tả canvas có giờ điểm cuối.
-- `zero`: giữ PM2.5 bằng 0; `empty`: không có điểm.
+- `historical`: 12 bản ghi tháng 10/2025, năm nhãn ngày/giờ nằm dưới đúng điểm và không chồng nhau; mô tả canvas có giờ điểm cuối.
+- `zero`: giữ PM2.5 bằng 0 và đặt nhãn dưới điểm duy nhất; `empty`: không có điểm.
 - `missing`, `invalid`: thiếu hoặc sai giờ không bị đổi thành năm 1970.
 - `unavailable`: API lịch sử trả 503, giao diện phân biệt với danh sách rỗng.
 
