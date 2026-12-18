@@ -21,7 +21,7 @@ Một lần cập nhật có thể sinh nhiều cảnh báo cho nhiều chỉ s�
 | Có các hàng cảnh báo | Số trên chuông đếm danh sách đã nhận; cần đọc giờ của từng hàng |
 | **Không tải được lịch sử cảnh báo** | Request lỗi hoặc phản hồi sai cấu trúc; không được đọc như danh sách rỗng |
 
-Danh sách lỗi được thay bằng thông báo lỗi, không giữ các hàng cũ để diễn giải là kết quả mới. **Cập nhật dữ liệu** tải lại cả số liệu và lịch sử; thao tác này có thể thu thập/lưu số đo, xem [phạm vi ghi SQL của các API](api-hien-co.md#địa-điểm-và-dữ-liệu-trả-về).
+Nếu không tải được lịch sử cảnh báo, chọn **Thử lại** ngay trong bảng cảnh báo để đọc lại lịch sử đã lưu của địa điểm đang chọn. Trong lúc tải, số trên chuông được ẩn. **Cập nhật dữ liệu** tải lại cả số liệu và lịch sử; thao tác này có thể thu thập/lưu số đo, xem [phạm vi ghi SQL của các API](api-hien-co.md#địa-điểm-và-dữ-liệu-trả-về).
 
 ## Ngưỡng đang dùng trong mã
 

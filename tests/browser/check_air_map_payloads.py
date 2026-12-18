@@ -137,12 +137,41 @@ def run():
                 expect(status).to_contain_text("Nguồn lúc")
                 expect(retry).to_be_hidden()
                 assert profile(page) == original
+
+                # An open estimate must follow accepted grid data at the same point.
+                payload = {**good, "AQI": [[0 for _ in row] for row in good["AQI"]],
+                           "CanhBao": "Dữ liệu thiếu giả lập."}
+                page.locator('[data-section-shortcut][href="#environmentMap"]').click()
+                expect(status).to_contain_text("Dữ liệu thiếu giả lập")
+                map_region = page.locator("#locationMap")
+                box = map_region.bounding_box()
+                assert box is not None
+                map_region.click(position={"x": box["width"] / 2, "y": box["height"] / 2 + 50})
+                popup = map_region.locator(".leaflet-popup-content")
+                expect(popup).to_contain_text("US AQI ước tính: 0")
+                payload = invalid[0]
+                retry.click()
+                expect(status).to_contain_text("không đúng định dạng")
+                expect(popup).to_contain_text("US AQI ước tính: 0")
+                stamp = "2026-12-06T10:05:00"
+                payload = {**good, "AQI": [[81 for _ in row] for row in good["AQI"]],
+                           "ThoiGianNguonDau": stamp, "ThoiGianNguonCuoi": stamp,
+                           "CanhBao": "Dữ liệu cập nhật giả lập."}
+                retry.click()
+                expect(status).to_contain_text("Dữ liệu cập nhật giả lập")
+                expect(popup).to_contain_text("US AQI ước tính: 81")
+                expect(popup).to_contain_text("10:05")
+                payload = {**good, "ViDo": [], "KinhDo": [], "AQI": [], "SoDiem": 0}
+                retry.click()
+                expect(status).to_contain_text("Chưa có dữ liệu AQI phủ vùng đang xem")
+                expect(popup).to_contain_text("Chưa có dữ liệu AQI tại đây")
                 assert not errors, errors
                 assert all(method == "GET" for _, method in calls), calls
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
                 results.append({"width": width, "invalid_grids": len(invalid),
                                 "previous_layer_preserved": True, "retry_recovers": True,
                                 "broken_json_and_wrong_place": True, "null_cells_and_zero": True, "empty_coverage": True,
+                                "open_popup_matches_grid": True,
                                 "no_page_errors": True})
                 context.close()
         finally:

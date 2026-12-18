@@ -25,6 +25,15 @@ def run():
                 popup = page.locator("#headerSearchResults")
                 expect(main).to_have_attribute("aria-busy", "false")
 
+                search.evaluate("""input => {
+                    document.addEventListener('keydown', event => {
+                        input.dataset.arrowPrevented = String(event.defaultPrevented);
+                    }, {once: true});
+                }""")
+                search.press("ArrowDown")
+                expect(search).to_have_attribute("data-arrow-prevented", "false")
+                expect(popup).to_be_hidden()
+
                 search.fill("bao cao")
                 search.press("ArrowDown")
                 expect(search).to_have_attribute("aria-activedescendant", "headerSearchResult-0")
@@ -56,13 +65,25 @@ def run():
                 expect(page.locator("#alerts")).to_be_visible()
                 expect(page.locator("#notificationToggle")).to_be_focused()
                 page.locator("#notificationClose").click()
+                sidebar_toggle = page.locator("#sidebarToggle")
+                if width == 1280:
+                    sidebar_toggle.click()
+                    expect(sidebar_toggle).to_have_attribute("aria-expanded", "true")
                 search.fill("bao cao")
                 search.press("ArrowUp")
                 search.press("Escape")
                 expect(search).to_be_focused()
+                expect(search).to_have_value("bao cao")
                 expect(popup).to_be_hidden()
                 assert search.get_attribute("aria-activedescendant") is None
                 expect(page.locator("body")).to_have_attribute("data-dashboard-view", "environmentMap")
+                search.click()
+                expect(search).to_be_focused()
+                expect(search).to_have_attribute("aria-expanded", "true")
+                expect(popup.get_by_role("option", name="Báo cáo môi trường")).to_be_visible()
+                if width == 1280:
+                    expect(sidebar_toggle).to_have_attribute("aria-expanded", "true")
+                    page.locator("#sidebarClose").click()
                 search.fill("khong-co-ket-qua-123")
                 search.press("Enter")
                 expect(search).to_be_focused()
@@ -77,6 +98,7 @@ def run():
                 results.append({"width": width, "keyboard_destination_focus": True,
                                 "pointer_destination_focus": True, "place_focus": True,
                                 "notifications_focus": True, "escape_no_results": True,
+                                "pointer_reopens_dismissed_results": True, "native_empty_arrow": True,
                                 "history_location_preserved": True})
                 context.close()
         finally:

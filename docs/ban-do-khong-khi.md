@@ -4,6 +4,8 @@
 
 Chọn địa điểm rồi mở **Bản đồ chất lượng không khí**. Lớp màu biểu diễn **US AQI** nội suy từ các điểm mô hình Open-Meteo/CAMS Global, không phải số đo trực tiếp tại điểm bấm. Vùng trong suốt có thể thiếu dữ liệu; không đọc vùng đó thành AQI bằng 0 hoặc không khí tốt.
 
+Sau khi kéo hoặc phóng to, bạn có thể sang mục khác rồi quay lại vùng đang xem. Chọn **Về địa điểm đã chọn** để lấy lại khung ban đầu. Khi đổi địa điểm, bản đồ tự chuyển đến địa điểm mới.
+
 ## Đọc trạng thái lớp màu
 
 | Trạng thái | Ý nghĩa và cách xử lý |

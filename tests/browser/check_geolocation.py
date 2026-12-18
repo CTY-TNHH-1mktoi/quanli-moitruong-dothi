@@ -50,6 +50,7 @@ def main():
         try:
             for width in (1600, 390):
                 context, page, calls, errors = open_page(browser, width)
+                locate = page.locator('#locateMe')
                 assert page.evaluate('window.positionRequests') == 0, 'Position must be requested only on click'
                 expect(page.locator('#geolocationStatus')).to_be_hidden()
                 for identifier, latitude, longitude in [
@@ -58,13 +59,15 @@ def main():
                     ('noise-7ec288de7004', 21.019, 105.802),
                 ]:
                     context.set_geolocation({'latitude': latitude, 'longitude': longitude, 'accuracy': 20})
-                    page.locator('#locateMe').click()
+                    locate.focus()
+                    page.keyboard.press('Enter')
                     expect(page.locator('#locationSelect')).to_have_value(identifier)
                     expect(page.locator('#geolocationStatus')).to_have_attribute('data-state', 'success')
                     expect(page.locator('#geolocationStatus')).to_contain_text(BY_ID[identifier]['Ten'])
                     expect(page.locator('#locationTitle')).to_have_text(BY_ID[identifier]['Ten'])
                     expect(page.locator('#mainContent')).to_have_attribute('aria-busy', 'false')
-                    expect(page.locator('#locateMe')).to_be_enabled()
+                    expect(locate).to_be_enabled()
+                    expect(locate).to_be_focused()
                     assert any(call['path'] == '/api/capnhat' and call['query'].get('location') == [identifier] for call in calls)
                     assert page.evaluate("localStorage.getItem('environment.location.v1')") == identifier
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -81,23 +84,33 @@ def main():
                 # Raw device coordinates are never part of API query parameters or bodies.
                 assert all(not ({'latitude', 'longitude', 'lat', 'lon'} & call['query'].keys()) and call['body'] is None for call in calls)
                 assert not errors, errors
-                results.append({'width': width, 'nearest_selection_refresh_and_persistence': 'passed', 'javascript_errors': errors})
+                results.append({'width': width, 'nearest_selection_refresh_and_persistence': 'passed',
+                                'focus_after_success': 'passed', 'javascript_errors': errors})
                 context.close()
 
             script = """Object.defineProperty(navigator, 'geolocation', {value: {
               getCurrentPosition(success, failure) { window.positionRequests++; window.positionSuccess = success; window.positionFailure = failure; }
             }});"""
             context, page, _, errors = open_page(browser, init_script=script)
+            locate = page.locator('#locateMe')
             for code, text in [(1, 'quyền vị trí'), (2, 'dịch vụ vị trí'), (3, 'quá lâu')]:
-                page.locator('#locateMe').click()
-                expect(page.locator('#locateMe')).to_be_disabled()
+                requests = page.evaluate('window.positionRequests')
+                locate.focus()
+                page.keyboard.press('Enter')
+                expect(locate).to_be_disabled()
+                expect(locate).to_have_attribute('aria-busy', 'true')
+                expect(locate).to_be_focused()
                 expect(page.locator('#locationSelect')).to_be_enabled()
+                page.keyboard.press('Enter')
+                page.keyboard.press('Space')
+                assert page.evaluate('window.positionRequests') == requests + 1
                 page.evaluate('(code) => window.positionFailure({code})', code)
                 expect(page.locator('#geolocationStatus')).to_have_attribute('data-state', 'error')
                 expect(page.locator('#geolocationStatus')).to_contain_text(text)
                 expect(page.locator('#locationSelect')).to_have_value('hanoi')
-                expect(page.locator('#locateMe')).to_be_enabled()
-            page.locator('#locateMe').click()
+                expect(locate).to_be_enabled()
+                expect(locate).to_be_focused()
+            locate.click()
             page.locator('#locationSelect').select_option('danang')
             page.evaluate('window.positionSuccess({coords: {latitude: 10.825, longitude: 106.63}})')
             expect(page.locator('#locationSelect')).to_have_value('danang')
@@ -107,10 +120,14 @@ def main():
             expect(page.locator('#locateMe')).to_be_disabled()
             page.evaluate("window.EnvironmentLocation.setBusy('chat', false)")
             expect(page.locator('#locateMe')).to_be_enabled()
-            page.locator('#locateMe').click()
+            locate.click()
+            page.keyboard.press('Tab')
+            refresh = page.locator('#refreshDashboard')
+            expect(refresh).to_be_focused()
             page.evaluate('window.positionSuccess({coords: {latitude: 999, longitude: 0}})')
             expect(page.locator('#geolocationStatus')).to_have_attribute('data-state', 'error')
             expect(page.locator('#locationSelect')).to_have_value('danang')
+            expect(refresh).to_be_focused()
             assert not errors, errors
             context.close()
 
@@ -120,7 +137,8 @@ def main():
             expect(page.locator('#locationSelect')).to_be_enabled()
             assert not errors, errors
             context.close()
-            results.append({'permission_unavailable_timeout_invalid_position_manual_override_busy_and_unsupported': 'passed'})
+            results.append({'permission_unavailable_timeout_invalid_position_manual_override_busy_and_unsupported': 'passed',
+                            'keyboard_focus_and_duplicate_request_guard': 'passed'})
         finally:
             browser.close()
     (OUTPUT / 'geolocation-results.json').write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding='utf-8')
