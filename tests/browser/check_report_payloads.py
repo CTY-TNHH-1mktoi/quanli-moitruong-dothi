@@ -59,6 +59,7 @@ def run():
                 history = page.locator("#reportHistory")
                 output = page.locator("#reportOutput")
                 retry = page.locator("#reportRetry")
+                status = page.locator("#reportStatus")
                 expect(history).to_have_attribute("aria-busy", "false")
                 original = output.inner_text()
 
@@ -102,6 +103,7 @@ def run():
                 for mode in ("history-invalid", "history-object"):
                     retry.click()
                     expect(page.locator("#reportErrorText")).to_contain_text("Danh sách báo cáo không đúng định dạng")
+                    expect(status).to_have_text("Chưa tải được lịch sử báo cáo.")
                     assert history.inner_text() == previous_history
                     assert_preserved()
                 mode = "history-invalid"
@@ -123,6 +125,10 @@ def run():
                     page.reload(wait_until="domcontentloaded")
                     expect(history).to_have_attribute("aria-busy", "false")
                     expect(page.locator("#reportErrorText")).to_contain_text(message)
+                    expect(status).to_have_text(
+                        "Đã tải lịch sử báo cáo. Chưa mở được báo cáo #31. Hãy chọn một bản khác trong danh sách."
+                    )
+                    expect(history.locator("button")).to_have_count(10)
                     expect(output).to_be_hidden()
                     expect(page.locator("#reportCsv")).to_be_disabled()
                     expect(page.locator("#reportPrint")).to_be_disabled()

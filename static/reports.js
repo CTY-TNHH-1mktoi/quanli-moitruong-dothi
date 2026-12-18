@@ -372,12 +372,21 @@
       const reports = await loadHistory();
       if (!current && reports.length) {
         const id = reports[0].MaBaoCao;
-        render(await request(scoped(`/api/baocao/${id}`)), id);
+        try {
+          render(await request(scoped(`/api/baocao/${id}`)), id);
+        } catch (error) {
+          showError(error.message);
+          status.textContent = `Đã tải lịch sử báo cáo. Chưa mở được báo cáo #${id}.`
+            + (reports.length > 1 ? ' Hãy chọn một bản khác trong danh sách.' : '');
+          return;
+        }
       } else if (!current) status.textContent = `${selectedLocation().Ten}: chọn kỳ để tạo và lưu báo cáo đầu tiên.`;
       else status.textContent = `Đã tải ${reports.length} báo cáo đã lưu. Đang hiển thị báo cáo #${current.MaBaoCao}.`;
       focusTarget = history.querySelector('[data-report-id]') || period;
-    } catch (error) { showError(error.message); status.textContent = 'Chưa tải được lịch sử báo cáo.'; }
-    finally {
+    } catch (error) {
+      showError(error.message);
+      status.textContent = 'Chưa tải được lịch sử báo cáo.';
+    } finally {
       setBusy(false);
       restoreFocus(focusTarget, trigger);
     }
