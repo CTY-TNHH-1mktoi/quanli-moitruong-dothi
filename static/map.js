@@ -18,6 +18,7 @@
   let failedTiles = 0;
   let airLayer;
   let airData = null;
+  let airPopup;
   let airTimer;
   let airRequest;
   let airVersion = 0;
@@ -78,6 +79,7 @@
       // Keep both the painted layer and popup data intact until validation succeeds.
       airData = result;
       airLayer.setData(result);
+      airPopup?.update();
       if (!result.SoDiem) {
         airStatus.textContent = 'Chưa có dữ liệu AQI phủ vùng đang xem. Lớp màu hiện hỗ trợ Việt Nam và khu vực lân cận.';
         return;
@@ -118,6 +120,18 @@
     note.textContent = description;
     box.append(heading, coords, note);
     return box;
+  }
+
+  function airPopupContent({lat, lng}) {
+    const value = window.EnvironmentAirQuality.sampleGrid(airData, lat, lng);
+    if (value == null) {
+      return popup('Chưa có dữ liệu AQI tại đây', [lat, lng], 'Vùng này chưa có đủ điểm mô hình để nội suy.');
+    }
+    const rounded = Math.round(value);
+    const level = rounded <= 50 ? 'Tốt' : rounded <= 100 ? 'Trung bình' : rounded <= 150 ? 'Kém'
+      : rounded <= 200 ? 'Xấu' : rounded <= 300 ? 'Rất xấu' : 'Nguy hại';
+    return popup(`US AQI ước tính: ${rounded} · ${level}`, [lat, lng],
+      `Nội suy từ các điểm mô hình, không phải số đo tại chỗ. Dữ liệu từ ${sourceTime(airData.ThoiGianNguonDau)} đến ${sourceTime(airData.ThoiGianNguonCuoi)} (giờ Việt Nam).`);
   }
 
   function icon(kind) {
@@ -161,6 +175,7 @@
       airData = null;
       airLayer?.setData(null);
       map.closePopup();
+      airPopup = null;
       marker?.remove();
       marker = L.marker(point, {icon: icon('environment'), title: place.Ten, keyboard: true}).addTo(map)
         .bindPopup(popup(place.Ten, point, 'Vị trí tham chiếu thời tiết và không khí của địa điểm đang chọn.'));
@@ -234,16 +249,11 @@
     if (airToggle.checked) cityLabels.addTo(map);
     map.attributionControl.addAttribution('<a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo / CAMS</a>');
     map.on('moveend', () => queueAirLoad());
-    map.on('click', (event) => {
+    map.on('click', ({latlng}) => {
       if (!airToggle.checked || !airData) return;
-      const value = window.EnvironmentAirQuality.sampleGrid(airData, event.latlng.lat, event.latlng.lng);
-      const rounded = Math.round(value);
-      const level = rounded <= 50 ? 'Tốt' : rounded <= 100 ? 'Trung bình' : rounded <= 150 ? 'Kém'
-        : rounded <= 200 ? 'Xấu' : rounded <= 300 ? 'Rất xấu' : 'Nguy hại';
-      const title = value == null ? 'Chưa có dữ liệu AQI tại đây' : `US AQI ước tính: ${rounded} · ${level}`;
-      L.popup().setLatLng(event.latlng).setContent(popup(title, [event.latlng.lat, event.latlng.lng],
-        value == null ? 'Vùng này chưa có đủ điểm mô hình để nội suy.'
-          : `Nội suy từ các điểm mô hình, không phải số đo tại chỗ. Dữ liệu từ ${sourceTime(airData.ThoiGianNguonDau)} đến ${sourceTime(airData.ThoiGianNguonCuoi)} (giờ Việt Nam).`)).openOn(map);
+      airPopup = L.popup().setLatLng(latlng).setContent(() => airPopupContent(latlng)).openOn(map);
+      // Fit the popup on opening and leave the viewport in place on data refresh.
+      L.setOptions(airPopup, {autoPan: false});
     });
     if (window.ResizeObserver) {
       new ResizeObserver(syncMapSize).observe(container);
