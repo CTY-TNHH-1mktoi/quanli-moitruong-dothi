@@ -64,13 +64,21 @@ def run():
 
                 # Both secondary requests can stall independently of current readings.
                 mode = "history-timeout"
+                refresh = page.locator("#refreshDashboard")
+                refresh.focus()
                 with page.expect_request("**/api/canhbao?**"):
-                    page.locator("#refreshDashboard").click()
+                    page.keyboard.press("Enter")
                 expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "true")
-                expect(page.locator("#refreshDashboard")).to_be_disabled()
+                expect(refresh).to_be_disabled()
+                expect(refresh).to_be_focused()
                 assert len(held) == 3, held
+                before = len(calls)
+                page.keyboard.press("Space")
+                assert calls[before:] == [], calls[before:]
                 page.clock.fast_forward(30001)
                 expect(page.locator("#mainContent")).to_have_attribute("aria-busy", "false")
+                expect(refresh).to_be_enabled()
+                expect(refresh).to_be_focused()
                 expect(page.locator("#trendLabel")).to_have_text("Không tải được lịch sử")
                 expect(page.locator("#warningHistory")).to_have_attribute("data-alert-status", "error")
                 expect(page.locator("#statusText")).to_have_text("Chưa tải đủ dữ liệu")
@@ -108,6 +116,7 @@ def run():
                 assert all(method == "GET" for _, method in calls), calls
                 results.append({"width": width, "current_timeout_retry": True,
                                 "history_alert_timeouts": True, "received_data_preserved": True,
+                                "refresh_keeps_keyboard_focus": True, "repeat_refresh_ignored": True,
                                 "partial_failure_status": True,
                                 "location_cancellation": True, "no_page_errors": True})
                 for route in pending:

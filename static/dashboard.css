@@ -111,8 +111,8 @@ main.dashboard-content { display: grid; grid-template-columns: minmax(0, 1fr); a
 .eyebrow { color: #7c8797; font-size: 9px; letter-spacing: .1em; }
 .dashboard-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; padding: 10px 14px; border: 1px solid #1f2937; border-radius: 7px; background: #1f2937; color: white; font-size: 11px; font-weight: 600; cursor: pointer; box-shadow: 0 3px 5px #1f293712; }
 .dashboard-refresh .ui-icon { width: 16px; height: 16px; flex-basis: 16px; }
-.dashboard-refresh:hover { background: #364152; }
-.dashboard-refresh:disabled { opacity: .6; }
+.dashboard-refresh:hover:not([aria-disabled="true"]) { background: #364152; }
+.dashboard-refresh[aria-disabled="true"] { opacity: .6; cursor: default; }
 .hero-card, .location-map-card, .aqi-card, .pollution-card, .ai-card, .trend-card, .report-card, .warning-history { border: 1px solid #e5e7eb; border-radius: 9px; box-shadow: var(--shadow); }
 .hero-card { display: flex; flex-direction: row; gap: 28px; padding: 23px 25px; background: white; }
 .hero-title-row { gap: 12px; }

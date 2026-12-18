@@ -140,8 +140,11 @@
   document.querySelector('#chatLauncher')?.addEventListener('click', () => {
     if (mobile.matches) setMenu(false);
   });
-  refresh.addEventListener('click', () => window.loadAll?.());
-  const syncLoading = () => { refresh.disabled = main.getAttribute('aria-busy') === 'true'; };
+  refresh.addEventListener('click', () => {
+    if (main.getAttribute('aria-busy') !== 'true') window.loadAll?.();
+  });
+  // Keep the button focused while a refresh is in progress.
+  const syncLoading = () => refresh.setAttribute('aria-disabled', main.getAttribute('aria-busy'));
   new MutationObserver(syncLoading).observe(main, { attributes: true, attributeFilter: ['aria-busy'] });
   syncLoading();
 
