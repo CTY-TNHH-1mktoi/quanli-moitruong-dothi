@@ -311,25 +311,32 @@
 
   search.addEventListener('input', renderSearch);
   search.addEventListener('focus', renderSearch);
+  search.addEventListener('click', () => {
+    if (results.hidden) renderSearch();
+  });
   document.addEventListener('locationavailabilitychange', () => {
     if (document.activeElement === search && !results.hidden) renderSearch({preserveActive: true});
   });
   search.addEventListener('keydown', (event) => {
     if (event.isComposing) return;
-    if (event.key === 'Escape') { closeSearch(); return; }
+    if (event.key === 'Escape' && !results.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSearch();
+      return;
+    }
     if (event.key === 'Enter' && !results.hidden) {
       event.preventDefault();
       chooseResult(activeResult < 0 ? matches.findIndex((result) => !result.disabled) : activeResult);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
       if (results.hidden) renderSearch();
       const selectable = matches.map((result, index) => result.disabled ? -1 : index).filter((index) => index >= 0);
-      if (selectable.length) {
-        const position = selectable.indexOf(activeResult);
-        const next = position < 0 ? (event.key === 'ArrowDown' ? 0 : selectable.length - 1)
-          : (position + (event.key === 'ArrowDown' ? 1 : -1) + selectable.length) % selectable.length;
-        highlightResult(selectable[next]);
-      }
+      if (!selectable.length) return;
+      event.preventDefault();
+      const position = selectable.indexOf(activeResult);
+      const next = position < 0 ? (event.key === 'ArrowDown' ? 0 : selectable.length - 1)
+        : (position + (event.key === 'ArrowDown' ? 1 : -1) + selectable.length) % selectable.length;
+      highlightResult(selectable[next]);
     }
   });
   search.addEventListener('blur', closeSearch);
