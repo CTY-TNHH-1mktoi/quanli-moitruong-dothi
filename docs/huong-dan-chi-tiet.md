@@ -96,13 +96,13 @@ Khi chọn chatbot, biến `CHATBOT_MODEL_DIR` và `CHATBOT_GGUF_PATH` được 
 
 ## Cách chạy
 
+Tạo `.venv` bằng Python 3.13 và cài thư viện theo [README](../README.md#2-cài-thư-viện). Nếu đã có môi trường, kiểm tra phiên bản và thư viện của interpreter sẽ dùng trước khi chạy.
+
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
 ```
 
-Nếu `.venv` đã tồn tại thì bỏ bước tạo môi trường, cài thư viện và chạy lại các kiểm tra ở trên. `requirements.txt` ghim `scikit-learn==1.8.0` để khớp với file mô hình; không giả định môi trường sẵn có đã đủ thư viện.
+`requirements.txt` ghim `scikit-learn==1.8.0` để khớp với file mô hình. Với môi trường Python nằm ngoài repo, đổi đường dẫn `python.exe` trong lệnh và chạy từ gốc repo.
 
 Đặt cấu hình bằng `$env:TEN_BIEN = 'gia_tri'` trong cùng cửa sổ PowerShell trước khi chạy. Các module đọc cấu hình SQL/model khi import; repo không có bước nạp `.env` trước đó. `DB_USER` có giá trị thì dùng SQL Authentication, còn để trống thì dùng Windows Authentication. Khi dùng Windows Authentication, tài khoản Windows chạy Python cần quyền vào database.
 
@@ -111,7 +111,7 @@ Hai cách chạy có cấu hình khác nhau:
 | Lệnh | Cách chọn chatbot |
 |---|---|
 | `.\.venv\Scripts\python.exe app.py` | Giữ biến môi trường đã đặt; nếu không có thì đọc manifest rồi dùng đường dẫn dự phòng |
-| `.\run_project.cmd` | Đặt `CHATBOT_BACKEND=llama_cpp`, `CHATBOT_GGUF_PATH` tới `models/xanhnon-style-v2-f16.gguf` và `CHATBOT_MAX_NEW_TOKENS=256` trước khi gọi Python |
+| `.\run_project.cmd` | Dùng `.venv\Scripts\python.exe` trong repo, đặt `CHATBOT_BACKEND=llama_cpp`, `CHATBOT_GGUF_PATH` tới `models/xanhnon-style-v2-f16.gguf` và `CHATBOT_MAX_NEW_TOKENS=256` cho câu trả lời thường |
 
 Hai lệnh đều dò ứng dụng đang chạy trước khi khởi động. Mã hiện dùng cố định `127.0.0.1:5000`, không đọc biến `PORT`.
 
@@ -243,7 +243,19 @@ Bộ chọn có **86 lựa chọn**: 9 thành phố tham chiếu (Hà Nội, TP.
 
 Tên khu vực NoiseCapture giữ nguyên theo bộ dữ liệu, có thể là tên hành chính cũ. Không khí ở Việt Nam sử dụng mô hình CAMS Global theo ô lưới khoảng 45 km; các nơi gần nhau có thể nhận cùng chỉ số, theo [tài liệu chất lượng không khí Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). Một địa điểm không có ô tiếng ồn trong bán kính được trả `TiengOn: null`; không lấy tiếng ồn Hà Nội hay địa điểm khác để điền vào, và RF báo thiếu dữ liệu khi cần.
 
-`location_schema.sql` tự chạy một lần khi cần: tạo bảng `dbo.DiaDiem` chứa mã, tên, nhóm, tọa độ và toàn bộ metadata JSON của danh mục; thêm `MaDiaDiem` và `ChiTiet` vào `NguonDL`. Bản ghi cũ có nguồn chính xác `Open-Meteo Hà Nội` được gắn `hanoi`; các nguồn khác không được tự gán. Báo cáo được lưu cùng mã địa điểm; các báo cáo tạo trước bộ chọn được giữ và gắn Hà Nội. Có thể chạy `location_schema.sql` rồi `report_schema.sql` trong SSMS nếu tài khoản ứng dụng không có quyền thay đổi schema.
+`location_schema.sql` chuẩn bị bảng `dbo.DiaDiem` và thêm `MaDiaDiem`, `ChiTiet` vào `NguonDL`. Bản ghi cũ có nguồn chính xác `Open-Meteo Hà Nội` được gắn `hanoi`. Các nguồn khác giữ nguyên. Báo cáo được lưu cùng mã địa điểm. Báo cáo tạo trước bộ chọn được giữ và gắn Hà Nội.
+
+### Chuẩn bị schema bổ sung trong SSMS
+
+Sau khi có các bảng gốc, người quản trị có thể chuẩn bị trước các bảng bổ sung. Chọn database khớp `DB_NAME` trong SSMS vì ba file dưới đây chạy trên database đang chọn.
+
+| Thứ tự | File | Thành phần |
+|---|---|---|
+| 1 | [`location_schema.sql`](../location_schema.sql) | Danh mục địa điểm và trường snapshot trong `NguonDL` |
+| 2 | [`report_schema.sql`](../report_schema.sql) | Báo cáo đã lưu theo địa điểm |
+| 3 | [`air_map_schema.sql`](../air_map_schema.sql) | Mẫu AQI của bản đồ |
+
+Ứng dụng vẫn chạy bước chuẩn bị schema ở lần đầu dùng từng nhóm API trong mỗi tiến trình. Tài khoản chạy ứng dụng cần quyền đọc và ghi để cập nhật danh mục, gắn địa điểm cho bản ghi cũ và lưu số liệu, mẫu AQI hoặc báo cáo. Đối chiếu quyền cho từng bước với người quản trị SQL. Kết quả 200 từ `/api/health` chỉ xác nhận truy vấn `SELECT 1`.
 
 ## Bản đồ theo địa điểm
 

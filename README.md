@@ -28,14 +28,16 @@ git lfs pull
 ### 2. Cài thư viện
 
 ```powershell
-python -m venv .venv
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe --version
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+Nếu máy không có lệnh `py`, gọi trực tiếp `python.exe` của Python 3.13 với `-m venv .venv`. Nếu đã có `.venv`, kiểm tra phiên bản của Python trong đó trước khi cài gói.
 
 `pyodbc` là thư viện Python; ODBC Driver cần cài riêng trên Windows. Có thể kiểm tra môi trường mà chưa mở kết nối SQL hoặc nạp model:
 
 ```powershell
-.\.venv\Scripts\python.exe --version
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -B -c "import pyodbc; print(pyodbc.drivers())"
 ```
@@ -46,7 +48,7 @@ Nếu thiếu file hoặc gặp lỗi cài đặt, dùng [hướng dẫn chẩn 
 
 ### 3. Chuẩn bị database
 
-Mở [Demodatabase.sql](Demodatabase.sql) bằng SQL Server Management Studio để tạo database `GiamsatMT` và các bảng ban đầu. Chỉ chạy bước này khi cài mới. Các bảng bổ sung và cấu hình quyền SQL được mô tả trong [hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md#chọn-địa-điểm-và-lưu-database).
+Mở [Demodatabase.sql](Demodatabase.sql) bằng SQL Server Management Studio để tạo database `GiamsatMT` và các bảng ban đầu. Chỉ chạy bước này khi cài mới. Xem [các bảng bổ sung và quyền SQL](docs/huong-dan-chi-tiet.md#chuẩn-bị-schema-bổ-sung-trong-ssms) cho danh mục, báo cáo và bản đồ.
 
 ### 4. Khởi động
 
@@ -63,7 +65,7 @@ Lệnh đầu xóa cấu hình đăng nhập SQL của cửa sổ PowerShell hi�
 
 Mở **http://127.0.0.1:5000**. Cấu hình SQL/model được đọc khi import module; đặt biến môi trường trước khi chạy, không dựa vào file `.env` vì repo không nạp file này trước bước đọc cấu hình. Mặc định ứng dụng nạp chatbot ở nền. Đặt `CHATBOT_PRELOAD=0` để hoãn đến câu hỏi cần model đầu tiên; đây không phải chế độ tắt chatbot.
 
-Trên Windows, `run_project.cmd` dùng llama.cpp với `models/xanhnon-style-v2-f16.gguf` và giới hạn 256 token. Nếu cần giữ cấu hình backend/model tự chọn, chạy `app.py` như trên. Xem [khác biệt giữa hai cách chạy](docs/huong-dan-chi-tiet.md#cách-chạy).
+Trên Windows, `run_project.cmd` dùng `.venv\Scripts\python.exe` trong repo và chọn llama.cpp với `models/xanhnon-style-v2-f16.gguf`. Nếu Python nằm ngoài repo hoặc cần giữ cấu hình backend/model tự chọn, gọi `app.py` bằng interpreter đã chuẩn bị. Xem [khác biệt giữa hai cách chạy](docs/huong-dan-chi-tiet.md#cách-chạy).
 
 Nếu mở lại trang cũ hoặc biến vừa đặt chưa có tác dụng, [kiểm tra ứng dụng đang giữ cổng 5000](docs/huong-dan-chi-tiet.md#khi-cổng-5000-đã-có-ứng-dụng).
 

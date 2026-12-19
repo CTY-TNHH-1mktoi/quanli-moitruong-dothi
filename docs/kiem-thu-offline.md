@@ -17,7 +17,7 @@ Các nhóm dưới đây kiểm tra những phần đã có mà không cần Fla
 Ví dụ tạo môi trường mới để kiểm tra cả backend và giao diện:
 
 ```powershell
-python -m venv .venv
+py -3.13 -m venv .venv
 $python = '.\.venv\Scripts\python.exe'
 & $python -m pip install -r requirements.txt -r requirements-dev.txt
 & $python -m pip check
