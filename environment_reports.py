@@ -26,6 +26,12 @@ METRICS = (
     ("TiengOn", "Tiếng ồn", "dBA", 70, 85),
 )
 
+REPORT_LIST_SECTIONS = {
+    "ChiSo": dict, "XuHuong": dict, "CanhBaoTheoLoai": dict,
+    "QuyHoach": dict, "XuLySuCo": dict, "Nguon": dict,
+    "DuLieu": dict, "CanhBao": dict, "GhiChu": str,
+}
+
 
 def metric_number(field, value):
     """Invalid dust/humidity readings count as missing, never as zero."""
@@ -51,7 +57,9 @@ def build_report(rows, alerts, days, now, location=None):
     # Keep alerts tied to the same measurements, even if data changes between reads.
     ids = {row["Manguon"] for row in rows}
     alerts = [alert for alert in alerts if alert["Manguon"] in ids]
-    alerts = sorted(alerts, key=lambda alert: (alert["ThoiGian"], alert["Macanhbao"]), reverse=True)
+    # SQL allows missing alert times; keep them after dated alerts without changing the saved value.
+    alerts.sort(key=lambda alert: (alert["ThoiGian"] is not None, alert["ThoiGian"], alert["Macanhbao"]),
+                reverse=True)
     high_count = sum(alert.get("MucDo") == "Cao" for alert in alerts)
     alert_ids = {alert["Manguon"] for alert in alerts}
     count = len(rows)
@@ -99,7 +107,8 @@ def build_report(rows, alerts, days, now, location=None):
          "SoCanhBaoCao": sum(item.get("MucDo") == "Cao" for item in items),
          "GanNhat": items[0]["ThoiGian"]}
         for name, items in by_type.items()
-    ], key=lambda item: (-item["SoCanhBaoCao"], -item["SoCanhBao"], item["LoaiCanhBao"]))
+    ], key=lambda item: (-item["SoCanhBaoCao"], -item["SoCanhBao"],
+                         item["LoaiCanhBao"] is None, item["LoaiCanhBao"]))
 
     planning, response = [], []
     def advice(target, title, text, evidence, priority="Theo dõi"):
@@ -195,7 +204,6 @@ class ReportRepository:
                 self.ensure_locations()
                 with closing(self.connection_factory()) as conn, conn:
                     conn.cursor().execute(sql)
-                    conn.commit()
                 self._schema_ready = True
 
     def create(self, days, location_id=DEFAULT_LOCATION):
@@ -221,7 +229,6 @@ class ReportRepository:
                            OUTPUT INSERTED.MaBaoCao VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         report["TieuDe"], start, now, now, days, len(rows), len(report["CanhBao"]), content, location_id)
             report_id = cur.fetchone()[0]
-            conn.commit()
         return {**report, "MaBaoCao": report_id}
 
     def list(self, limit, offset=0, location_id=DEFAULT_LOCATION):
@@ -254,23 +261,24 @@ class ReportRepository:
                     saved_location = report["DiaDiem"]
                     if not isinstance(saved_location, dict) or saved_location.get("MaDiaDiem") != location_id:
                         raise ValueError("Report location does not match its SQL row")
+                # Older snapshots may omit sections. Validate the sections they contain.
+                if "TongQuan" in report and not isinstance(report["TongQuan"], dict):
+                    raise ValueError("Report overview must be an object")
+                for section, item_type in REPORT_LIST_SECTIONS.items():
+                    if section in report:
+                        items = report[section]
+                        if not isinstance(items, list) or any(not isinstance(item, item_type) for item in items):
+                            raise ValueError(f"Report section {section} has an invalid format")
                 if "DuLieu" in report:
                     rows = report["DuLieu"]
-                    if not isinstance(rows, list) or any(
-                            not isinstance(item, dict)
-                            or ("MaDiaDiem" in item and item["MaDiaDiem"] != location_id)
-                            for item in rows):
+                    if any("MaDiaDiem" in item and item["MaDiaDiem"] != location_id for item in rows):
                         raise ValueError("Report measurements do not match its SQL location")
-                if "CanhBao" in report:
-                    alerts = report["CanhBao"]
-                    if not isinstance(alerts, list) or any(not isinstance(item, dict) for item in alerts):
-                        raise ValueError("Report alerts must be an object list")
-                    if "DuLieu" in report:
-                        ids = {item["Manguon"] for item in report["DuLieu"]
+                    if "CanhBao" in report:
+                        ids = {item["Manguon"] for item in rows
                                if type(item.get("Manguon")) is int
                                and 1 <= item["Manguon"] <= 2_147_483_647}
                         if any(type(item.get("Manguon")) is not int or item["Manguon"] not in ids
-                               for item in alerts):
+                               for item in report["CanhBao"]):
                             raise ValueError("Report alerts do not belong to its measurements")
             except (ValueError, TypeError, RecursionError) as exc:
                 raise InvalidReportSnapshot() from exc
