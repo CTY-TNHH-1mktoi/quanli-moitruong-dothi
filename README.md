@@ -12,7 +12,9 @@
 
 ## Cài đặt và chạy
 
-Cách chạy dưới đây dùng **Python 3.13**, **SQL Server**, **ODBC Driver 17 for SQL Server** và **Git LFS** để lấy trọng số. Cần Internet để lấy dữ liệu môi trường. Nếu chỉ sửa mã hoặc tài liệu, có thể dùng checkout thiếu model và chạy các bài mock; không cần SQL Server đang chạy. Node.js và Microsoft Edge chỉ cần cho các bài kiểm tra JavaScript/trình duyệt.
+Nếu đã có checkout và chỉ cần sửa mã, tài liệu hoặc chạy mock, vào thẳng [phần kiểm tra offline](docs/kiem-thu-offline.md#chuẩn-bị-đúng-môi-trường-và-thư-mục). Có thể dùng checkout thiếu model và runtime, bỏ qua bước lấy trọng số, tạo database và khởi động Flask. Node.js và Microsoft Edge chỉ cần cho các bài kiểm tra JavaScript/trình duyệt tương ứng.
+
+Cách cài ứng dụng đầy đủ bên dưới dùng **Python 3.13**, **SQL Server**, **ODBC Driver 17 for SQL Server** và **Git LFS** để lấy trọng số. Cần Internet để lấy dữ liệu môi trường.
 
 ### 1. Lấy mã nguồn và mô hình
 
@@ -26,14 +28,16 @@ git lfs pull
 ### 2. Cài thư viện
 
 ```powershell
-python -m venv .venv
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe --version
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+Nếu máy không có lệnh `py`, gọi trực tiếp `python.exe` của Python 3.13 với `-m venv .venv`. Nếu đã có `.venv`, kiểm tra phiên bản của Python trong đó trước khi cài gói.
 
 `pyodbc` là thư viện Python; ODBC Driver cần cài riêng trên Windows. Có thể kiểm tra môi trường mà chưa mở kết nối SQL hoặc nạp model:
 
 ```powershell
-.\.venv\Scripts\python.exe --version
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -B -c "import pyodbc; print(pyodbc.drivers())"
 ```
@@ -44,21 +48,26 @@ Nếu thiếu file hoặc gặp lỗi cài đặt, dùng [hướng dẫn chẩn 
 
 ### 3. Chuẩn bị database
 
-Mở [Demodatabase.sql](Demodatabase.sql) bằng SQL Server Management Studio để tạo database `GiamsatMT` và các bảng ban đầu. Chỉ chạy bước này khi cài mới. Các bảng bổ sung và cấu hình quyền SQL được mô tả trong [hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md#chọn-địa-điểm-và-lưu-database).
+Mở [Demodatabase.sql](Demodatabase.sql) bằng SQL Server Management Studio để tạo database `GiamsatMT` và các bảng ban đầu. Chỉ chạy bước này khi cài mới. Xem [các bảng bổ sung và quyền SQL](docs/huong-dan-chi-tiet.md#chuẩn-bị-schema-bổ-sung-trong-ssms) cho danh mục, báo cáo và bản đồ.
 
 ### 4. Khởi động
 
 Đổi `DB_SERVER` theo instance SQL Server trên máy. Ví dụ dùng Windows Authentication với SQL Express:
 
 ```powershell
+Remove-Item Env:DB_USER, Env:DB_PASSWORD -ErrorAction SilentlyContinue
 $env:DB_SERVER = '.\SQLEXPRESS'
 $env:DB_NAME = 'GiamsatMT'
 .\.venv\Scripts\python.exe app.py
 ```
 
+Lệnh đầu xóa cấu hình đăng nhập SQL của cửa sổ PowerShell hiện tại để dùng tài khoản Windows chạy Python. Nếu dùng tài khoản SQL Server hoặc cần kiểm tra biến còn sót, xem [cách chọn xác thực SQL](docs/chan-doan-moi-truong.md#kiểm-tra-cách-xác-thực-sql).
+
 Mở **http://127.0.0.1:5000**. Cấu hình SQL/model được đọc khi import module; đặt biến môi trường trước khi chạy, không dựa vào file `.env` vì repo không nạp file này trước bước đọc cấu hình. Mặc định ứng dụng nạp chatbot ở nền. Đặt `CHATBOT_PRELOAD=0` để hoãn đến câu hỏi cần model đầu tiên; đây không phải chế độ tắt chatbot.
 
-Trên Windows, `run_project.cmd` dùng llama.cpp với `models/xanhnon-style-v2-f16.gguf` và giới hạn 256 token. Nếu cần giữ cấu hình backend/model tự chọn, chạy `app.py` như trên. Xem [khác biệt giữa hai cách chạy](docs/huong-dan-chi-tiet.md#cách-chạy).
+Trên Windows, `run_project.cmd` dùng `.venv\Scripts\python.exe` trong repo và chọn llama.cpp với `models/xanhnon-style-v2-f16.gguf`. Nếu Python nằm ngoài repo hoặc cần giữ cấu hình backend/model tự chọn, gọi `app.py` bằng interpreter đã chuẩn bị. Xem [khác biệt giữa hai cách chạy](docs/huong-dan-chi-tiet.md#cách-chạy).
+
+Nếu mở lại trang cũ hoặc biến vừa đặt chưa có tác dụng, [kiểm tra ứng dụng đang giữ cổng 5000](docs/huong-dan-chi-tiet.md#khi-cổng-5000-đã-có-ứng-dụng).
 
 ```powershell
 curl.exe -i http://127.0.0.1:5000/api/health
@@ -121,6 +130,8 @@ Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem
 
 ## Nguồn dữ liệu và giới hạn
 
-Không khí/thời tiết lấy từ Open-Meteo; tiếng ồn lấy từ NoiseCapture. AQI hiển thị là **US AQI**. Dữ liệu mô hình và dữ liệu tiếng ồn lịch sử không thay thế số đo trực tiếp tại vị trí người dùng. Dữ liệu thiếu được giữ là thiếu; thời gian nguồn được trình bày riêng với giờ cập nhật dashboard.
+Không khí và thời tiết lấy từ Open-Meteo, còn tiếng ồn lấy từ NoiseCapture. AQI hiển thị là **US AQI**. Dữ liệu mô hình và dữ liệu tiếng ồn lịch sử không thay thế số đo trực tiếp tại vị trí người dùng. Dữ liệu thiếu được giữ là thiếu.
+
+**Cập nhật gần nhất** là giờ của snapshot. Giờ nguồn Open-Meteo có trong phản hồi API. Dashboard hiển thị riêng giờ đo NoiseCapture gần nhất khi có. Xem [chu kỳ tải và cách đọc giờ cập nhật](docs/dashboard-khi-tai-loi.md#chu-kỳ-cập-nhật-và-dữ-liệu-cache).
 
 Thư viện, runtime và mô hình đi kèm giữ giấy phép của nguồn trong thư mục tương ứng. Chi tiết nguồn, độ phân giải và giới hạn của từng phần nằm trong [hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md).

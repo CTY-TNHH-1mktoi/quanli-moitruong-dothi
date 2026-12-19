@@ -17,7 +17,7 @@ Các nhóm dưới đây kiểm tra những phần đã có mà không cần Fla
 Ví dụ tạo môi trường mới để kiểm tra cả backend và giao diện:
 
 ```powershell
-python -m venv .venv
+py -3.13 -m venv .venv
 $python = '.\.venv\Scripts\python.exe'
 & $python -m pip install -r requirements.txt -r requirements-dev.txt
 & $python -m pip check
@@ -37,6 +37,7 @@ Chọn từng file bằng `-p` như bên dưới. `unittest discover -s tests` k
 | `test_monitoring_api.py` | Bốn API đọc số liệu/cảnh báo/phân tích từ chối địa điểm rỗng hoặc không tồn tại trước schema/truy vấn | Schema và truy vấn SQL |
 | `test_environment_reports.py` | Thống kê bản ghi, dữ liệu thiếu, tiếng ồn, kỳ hợp lệ, lưu/mở báo cáo và lỗi SQL/JSON đã lưu | Repository/kết nối SQL giả; dữ liệu phân tích cố định |
 | `test_environment_source.py` | Số/giờ nguồn hợp lệ, dữ liệu thiếu, JSON sai và chặn lưu lô nguồn lỗi | HTTP thời tiết/không khí, NoiseCapture, SQL và dự đoán RF |
+| `test_source_time.py` | Từ chối chuỗi thiếu giờ hoặc ngày/offset sai, giữ đúng thời điểm của mốc lịch sử | Chuỗi giờ cố định, không cần thư viện ứng dụng hay SQL/HTTP/model |
 | `test_monitoring_snapshots.py` | Khôi phục snapshot đúng nơi, JSON hỏng/quá sâu, số không hữu hạn, hết hạn/giờ tương lai và lỗi SQL | Hàng SQL, đồng hồ, cache và hàm cập nhật |
 | `test_air_quality_map.py` | Giới hạn lưới, tọa độ, giờ nguồn, dữ liệu thiếu, lỗi nguồn và gộp yêu cầu đồng thời | Kết nối SQL và phản hồi HTTP nguồn |
 | `test_noise_data.py` | GeoJSON sai cấu trúc, ô không hợp lệ, số 0, giờ đo lịch sử và giữ cache cũ khi tải lỗi | ZIP trong bộ nhớ, HTTP giả và cache trong thư mục tạm |
@@ -60,11 +61,13 @@ $python = '.\.venv\Scripts\python.exe'
 & $python -B -m unittest discover -s tests -p test_chat_stream.py -v
 ```
 
-Mỗi lệnh cần kết thúc với `OK` và mã thoát 0. Ghi riêng số test bị skip, lỗi và thiếu thư viện; không tính skip là đã kiểm tra chức năng. Không cần chạy `app.py`, `run_project.cmd`, migration SQL hay script huấn luyện trước các nhóm này. Các timestamp trong fixture là dữ liệu kiểm thử cố định, không phải số đo mới.
+Đọc cả dòng `Ran N tests` và kết quả cuối lệnh. Nếu thấy `Ran 0 tests`, kiểm tra lại thư mục đang đứng, `-s tests` và tên file sau `-p`. Trong PowerShell, đọc `$LASTEXITCODE` ngay sau lệnh nếu cần ghi mã thoát. Với `OK (skipped=…)`, ghi riêng số bài đã qua và số bị bỏ qua. Ghi rõ lỗi import hoặc thiếu thư viện để phân biệt với lỗi assertion.
+
+Các nhóm này chạy trực tiếp, không cần mở `app.py`, `run_project.cmd`, chạy migration SQL hay huấn luyện. Các timestamp trong fixture là dữ liệu kiểm thử cố định, không phải số đo mới.
 
 Khi dùng API đọc giám sát, đối chiếu [hàng SQL đã lưu với snapshot cập nhật](api-hien-co.md#đọc-dữ-liệu-giám-sát-đã-lưu): `ChiTiet` của hàng mới nhất còn là chuỗi, lịch sử dùng thứ tự cũ → mới, còn cảnh báo/phân tích là mới → cũ. Chạy thêm `-p test_monitoring_api.py` khi sửa bước kiểm tra địa điểm; bài này không thử thứ tự trên SQL Server thật.
 
-Để kiểm tra phần lấy số đo và khôi phục cache, dùng [bốn nhóm dữ liệu nguồn](kiem-thu-du-lieu-nguon.md#chạy-đúng-nhóm-kiểm-tra). Hướng dẫn đối chiếu điều kiện dùng lại snapshot, cache ô bản đồ và file NoiseCapture; tách lỗi nguồn khỏi lỗi SQL và dữ liệu thiếu.
+Để kiểm tra phần lấy số đo và khôi phục cache, dùng [các nhóm dữ liệu nguồn](kiem-thu-du-lieu-nguon.md#chạy-đúng-nhóm-kiểm-tra). Hướng dẫn đối chiếu điều kiện dùng lại snapshot, cache ô bản đồ và file NoiseCapture; tách lỗi nguồn khỏi lỗi SQL và dữ liệu thiếu.
 
 Khi sửa đường truy vấn hoặc lưu dữ liệu, chạy thêm [kiểm tra kết nối và giao dịch SQL](kiem-thu-ket-noi-sql.md). Nhóm này kiểm tra đóng kết nối và cache sau lỗi commit bằng mock; không xác nhận rollback hoặc quyền SQL trên database thật.
 

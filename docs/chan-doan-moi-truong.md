@@ -27,6 +27,19 @@ $python = '.\.venv\Scripts\python.exe'
 
 `pip check` chỉ kiểm tra quan hệ phụ thuộc của những gói đã cài. Kết quả sạch không chứng minh đã cài đủ `requirements.txt`, kết nối được SQL hoặc chạy được model. `pyodbc.drivers()` liệt kê driver trên máy, không kiểm tra quyền đăng nhập.
 
+## Kiểm tra cách xác thực SQL
+
+Trong cửa sổ PowerShell sẽ dùng để chạy ứng dụng, kiểm tra chế độ xác thực mà tiến trình mới sẽ đọc. Lệnh chỉ in tên chế độ:
+
+```powershell
+if ($env:DB_USER) { 'SQL Authentication' } else { 'Windows Authentication' }
+```
+
+- **Windows Authentication.** Xóa `DB_USER` và `DB_PASSWORD` như trong [lệnh chạy ở README](../README.md#4-khởi-động). Python kết nối bằng tài khoản Windows chạy tiến trình. Nếu SSMS được mở bằng tài khoản khác, kết nối thành công trong SSMS chưa xác nhận quyền của tài khoản chạy Python.
+- **SQL Authentication.** Đặt cả `DB_USER` và `DB_PASSWORD` trong cùng cửa sổ trước khi chạy. Chỉ cần `DB_USER` còn giá trị, kể cả khi `DB_PASSWORD` đang trống, ứng dụng vẫn chọn đăng nhập SQL. Đối chiếu cả `DB_SERVER` và `DB_NAME` với nơi tài khoản đó được cấp quyền.
+
+Lệnh kiểm tra trên chỉ đọc cấu hình của cửa sổ hiện tại. Nếu cổng 5000 đã có tiến trình, xem [cách nhận biết ứng dụng đang chạy](huong-dan-chi-tiet.md#khi-cổng-5000-đã-có-ứng-dụng) trước khi đối chiếu trạng thái health.
+
 ## Phân biệt file thiếu và con trỏ LFS
 
 ```powershell
@@ -66,6 +79,6 @@ Danh sách trên gồm hai lựa chọn GGUF để chẩn đoán, không yêu c�
 | Lỗi `CHATBOT_PROMPT_PROFILE` | Chỉ nhận `legacy`, `grounded-v15` hoặc `grounded-v16` |
 | `/api/health` trả 503 | Kiểm tra server/instance, database, driver và cách xác thực; endpoint không công khai chi tiết kết nối. Xem [status, HEAD và timeout của health](huong-dan-chi-tiet.md#kiểm-tra-flask-và-sql) |
 | Health qua nhưng chat lỗi | Kiểm tra riêng file model, backend và runtime; health không nạp chatbot |
-| Đã đổi biến nhưng ứng dụng vẫn dùng giá trị cũ | Module đọc cấu hình khi import; tiến trình đang chạy giữ cấu hình cũ |
+| Đã đổi biến nhưng ứng dụng vẫn dùng giá trị cũ | Module đọc cấu hình khi import; xem [cách kiểm tra tiến trình đang giữ cổng 5000](huong-dan-chi-tiet.md#khi-cổng-5000-đã-có-ứng-dụng) nếu lệnh chạy mở lại bản cũ |
 
 Không in mật khẩu hoặc toàn bộ biến môi trường vào log/PR để chẩn đoán. Repo không tự nạp `.env` trước bước đọc cấu hình. `CHATBOT_PRELOAD=0` hoãn nạp model, còn `PORT` không đổi cổng Flask hiện được cố định tại 5000. Không mở thêm ứng dụng khi chỉ cần chạy mock.

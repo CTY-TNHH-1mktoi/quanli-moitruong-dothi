@@ -50,7 +50,27 @@ Kiểm tra quy tắc địa điểm bằng Flask test client, không mở server
 
 `test_monitoring_api.py` kiểm tra địa điểm sai bị chặn trước schema/truy vấn. `test_locations.py` kiểm tra tham số địa điểm được truyền vào bốn truy vấn, cùng cache và ngữ cảnh riêng từng nơi. Hai nhóm dùng SQL/API và sinh phản hồi giả lập; chúng không xác nhận schema, nội dung hay thứ tự hàng do SQL Server thật trả về. Thứ tự và cấu trúc ở trên được đối chiếu trực tiếp với route và `rows_to_dicts` trong [app.py](../app.py).
 
-## Phân trang và kỳ báo cáo
+## Tạo báo cáo bằng JSON
+
+Gửi `Content-Type: application/json` với một object có `days` là số nguyên `1`, `7` hoặc `30`. `location` là mã địa điểm trong object này. Chẳng hạn, yêu cầu tạo báo cáo 7 ngày cho TP.HCM có dạng:
+
+```http
+POST /api/baocao
+Content-Type: application/json
+
+{"days": 7, "location": "tphcm"}
+```
+
+| Yêu cầu | Kết quả |
+|---|---|
+| Body có `days` hợp lệ và `location: "tphcm"` | Tạo báo cáo TP.HCM, trả 201 kèm `MaBaoCao` nếu lưu thành công |
+| Body có `days` hợp lệ nhưng thiếu `location` hoặc đặt `null` | Dùng `hanoi`, kể cả khi URL có `?location=tphcm` |
+| Body có `location` rỗng hoặc mã không tồn tại, với `days` hợp lệ | Trả 400 lỗi địa điểm trước khi tạo báo cáo |
+| Body thiếu, JSON hỏng, form, JSON không phải object hoặc `days` sai | Trả 400 với `Chọn kỳ báo cáo 1, 7 hoặc 30 ngày.` trước khi tạo báo cáo. Chuỗi `"7"`, số thực `7.0` và boolean đều bị từ chối. |
+
+Khi liệt kê hoặc mở báo cáo bằng GET, truyền cùng mã qua `?location=...`. Kiểm tra bước tạo, mở lại và từ chối kỳ/địa điểm sai bằng `test_environment_reports.py` trong [hướng dẫn offline](kiem-thu-offline.md#chọn-nhóm-theo-phần-sửa). Các ca route dùng lớp lưu báo cáo giả lập nên có thể chạy mà không tạo bản ghi thật.
+
+## Phân trang và mở báo cáo
 
 | Endpoint | Tham số | Mặc định | Khoảng nhận sau khi giới hạn |
 |---|---|---|---|
@@ -61,12 +81,6 @@ Kiểm tra quy tắc địa điểm bằng Flask test client, không mở server
 | `GET /api/baocao` | `offset` | 0 | 0–1000000 |
 
 Các tham số trên được chuyển bằng `type=int`: không chuyển được thì dùng mặc định; số nguyên vượt khoảng bị giới hạn về biên. Ví dụ `limit=0` thành 1, `limit=9999` của lịch sử thành 500, `offset=-2` thành 0. Chúng không trả HTTP 400 chỉ vì vượt khoảng.
-
-Ngược lại, JSON tạo báo cáo phải có `days` là số nguyên đúng một trong `1`, `7`, `30`. Chuỗi `"7"`, số thực `7.0`, boolean và giá trị khác đều trả 400. Ví dụ dữ liệu yêu cầu, không phải lệnh kiểm tra trên database thật:
-
-```json
-{"days": 7, "location": "tphcm"}
-```
 
 Khi mở báo cáo vừa tạo, dùng `MaBaoCao` trong phản hồi và cùng `location`. ID không tồn tại, thuộc địa điểm khác hoặc ngoài khoảng SQL INT dương `1–2147483647` trả 404. Một báo cáo không có bản ghi trong kỳ vẫn có thể được lưu; đọc `TongQuan.SoBanGhi` và `GhiChu` trước khi kết luận về môi trường.
 
