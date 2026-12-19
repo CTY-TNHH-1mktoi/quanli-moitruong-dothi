@@ -214,13 +214,25 @@ class StoredReportTests(unittest.TestCase):
             {"LoaiCanhBao": "PM2.5", "SoCanhBao": 2, "SoCanhBaoCao": 1, "GanNhat": collected},
             {"LoaiCanhBao": None, "SoCanhBao": 2, "SoCanhBaoCao": 1, "GanNhat": None},
         ])
-        self.conn.commit.assert_called_once_with()
+        self.conn.commit.assert_not_called()
+        self.conn.__exit__.assert_called_once_with(None, None, None)
         insert = self.cursor.execute.call_args.args
         self.assertIn("INSERT INTO dbo.BaoCaoMT", insert[0])
         self.cursor.fetchone.return_value = (insert[-2],)
         reopened = self.client.get("/api/baocao/17")
         self.assertEqual(reopened.status_code, 200)
         self.assertEqual(reopened.get_json(), report)
+
+    def test_save_returns_503_when_the_transaction_commit_fails(self):
+        self.cursor.fetchone.return_value = (17,)
+        self.conn.__exit__.side_effect = pyodbc.Error("report commit failed")
+        with self.assertLogs(self.client.application.logger, level="ERROR"):
+            response = self.client.post("/api/baocao", json={"days": 1})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("MaBaoCao", response.get_json())
+        self.conn.commit.assert_not_called()
+        self.conn.__exit__.assert_called_once_with(None, None, None)
+        self.conn.close.assert_called_once_with()
 
     def test_corrupt_stored_content_returns_503_without_exposing_it(self):
         for content in (None, '{"private":', "null", "[]", "12", "true", '"private"',

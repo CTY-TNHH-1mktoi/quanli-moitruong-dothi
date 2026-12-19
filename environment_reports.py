@@ -204,7 +204,6 @@ class ReportRepository:
                 self.ensure_locations()
                 with closing(self.connection_factory()) as conn, conn:
                     conn.cursor().execute(sql)
-                    conn.commit()
                 self._schema_ready = True
 
     def create(self, days, location_id=DEFAULT_LOCATION):
@@ -230,7 +229,6 @@ class ReportRepository:
                            OUTPUT INSERTED.MaBaoCao VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         report["TieuDe"], start, now, now, days, len(rows), len(report["CanhBao"]), content, location_id)
             report_id = cur.fetchone()[0]
-            conn.commit()
         return {**report, "MaBaoCao": report_id}
 
     def list(self, limit, offset=0, location_id=DEFAULT_LOCATION):

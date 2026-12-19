@@ -99,8 +99,18 @@ class DatabaseConnectionTests(unittest.TestCase):
                     else:
                         run()
                     self.assert_closed_transaction(pyodbc.Error if failure else None)
+                    self.conn.commit.assert_not_called()
                     if operation == "schema":
                         self.assertEqual(repo._schema_ready, not failure)
+
+    def test_report_schema_stays_unready_when_commit_fails(self):
+        self.conn.__exit__.side_effect = pyodbc.Error("report schema commit failed")
+        repo = ReportRepository(lambda: self.conn, lambda cursor: [])
+        with self.assertRaisesRegex(pyodbc.Error, "report schema commit failed"):
+            repo.ensure_schema()
+        self.conn.commit.assert_not_called()
+        self.assert_closed_transaction()
+        self.assertFalse(repo._schema_ready)
 
     def test_location_schema_failure_closes_and_can_be_retried(self):
         store = LocationStore(lambda: self.conn)
@@ -111,9 +121,17 @@ class DatabaseConnectionTests(unittest.TestCase):
         self.assert_closed_transaction(pyodbc.Error)
         self.conn.reset_mock()
         self.cur.execute.side_effect = None
+        self.conn.__exit__.side_effect = pyodbc.Error("migration commit failed")
+        with self.assertRaisesRegex(pyodbc.Error, "migration commit failed"):
+            store.ensure_schema()
+        self.assertFalse(store.ready)
+        self.conn.commit.assert_not_called()
+        self.assert_closed_transaction()
+        self.conn.reset_mock()
+        self.conn.__exit__.side_effect = None
         store.ensure_schema()
         self.assertTrue(store.ready)
-        self.conn.commit.assert_called_once_with()
+        self.conn.commit.assert_not_called()
         self.assert_closed_transaction()
 
     def test_air_map_schema_and_read_close_on_sql_failure(self):
@@ -128,17 +146,35 @@ class DatabaseConnectionTests(unittest.TestCase):
                 self.assert_closed_transaction(pyodbc.Error)
                 self.assertEqual(repo.cache, {})
 
+    def test_air_map_schema_marks_ready_only_after_commit(self):
+        repo = AirMapRepository(lambda: self.conn)
+        self.conn.__exit__.side_effect = pyodbc.Error("map schema commit failed")
+        with self.assertRaisesRegex(pyodbc.Error, "map schema commit failed"):
+            repo._ensure_schema()
+        self.assertFalse(repo.ready)
+        self.conn.commit.assert_not_called()
+        self.assert_closed_transaction()
+        self.conn.reset_mock()
+        self.conn.__exit__.side_effect = None
+        repo._ensure_schema()
+        self.assertTrue(repo.ready)
+        self.conn.commit.assert_not_called()
+        self.assert_closed_transaction()
+
     def test_air_map_save_closes_without_caching_a_failed_transaction(self):
         repo = AirMapRepository(lambda: self.conn)
         repo.ready = True
         response = MagicMock()
         response.json.return_value = {"current": {"time": datetime(2026, 10, 7).isoformat(), "us_aqi": 75}}
-        self.conn.commit.side_effect = pyodbc.Error("map commit failed")
-        with patch("air_quality_map.requests.get", return_value=response), self.assertRaises(pyodbc.Error):
+        self.conn.__exit__.side_effect = [None, pyodbc.Error("map commit failed")]
+        with patch("air_quality_map.requests.get", return_value=response), \
+                self.assertRaisesRegex(pyodbc.Error, "map commit failed"):
             repo.get_samples([(21, 105)])
         self.assertEqual(repo.cache, {})
+        self.conn.commit.assert_not_called()
         self.assertEqual(self.conn.close.call_count, 2)  # cache read and attempted save
-        self.assertIs(self.conn.__exit__.call_args.args[0], pyodbc.Error)
+        self.assertEqual(self.conn.__exit__.call_count, 2)
+        self.conn.__exit__.assert_called_with(None, None, None)
 
 
 if __name__ == "__main__":

@@ -131,7 +131,6 @@ class AirMapRepository:
             return
         with closing(self.connection_factory()) as conn, conn:
             conn.cursor().execute(Path(__file__).with_name("air_map_schema.sql").read_text(encoding="utf-8"))
-            conn.commit()
         self.ready = True
 
     def get_samples(self, points):
@@ -198,7 +197,6 @@ class AirMapRepository:
                                 sample["MaViTri"], sample["ViDo"], sample["KinhDo"], now,
                                 sample["ThoiGianNguon"], sample["US_AQI"], sample["PM25"],
                                 content)
-                        conn.commit()
                     self.cache.update({sample["MaViTri"]: sample for sample in samples})
             if any(self.cache.get(key, {}).get("US_AQI") is None for key in keys):
                 warning = "Chưa tải đủ dữ liệu chất lượng không khí; các vùng thiếu được để trống."
