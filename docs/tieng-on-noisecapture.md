@@ -33,7 +33,7 @@ Timestamp nguồn cần có offset hợp lệ. Hai mốc được chọn theo th
 
 Một file `.runtime/noise-vietnam.zip` dùng chung cho các địa điểm; danh sách ô sau khi đọc được giữ trong bộ nhớ. Bộ tổng hợp lọc lại theo từng địa điểm, không dùng kết quả tổng hợp của nơi trước cho nơi mới.
 
-Khi có yêu cầu tiếng ồn, mã thử tải ZIP nếu tuổi file theo mtime ít nhất 24 giờ và lần thử trước cách ít nhất 600 giây. Đây là kiểm tra theo yêu cầu, không phải worker tự chạy mỗi ngày. Lệnh tải có timeout 120 giây; file mới được kiểm tra ZIP/GeoJSON trước khi thay file cũ. Hai thời hạn này khác cache snapshot 600 giây của `/api/capnhat`.
+Khi có yêu cầu tiếng ồn, mã thử tải ZIP nếu file bị thiếu, đã đủ 24 giờ tuổi hoặc có giờ sửa nằm trong tương lai. Hai lần thử cách nhau ít nhất 600 giây theo đồng hồ đơn điệu, kể cả khi giờ hệ thống thay đổi. Lệnh tải có timeout 120 giây. File mới được kiểm tra ZIP/GeoJSON trước khi thay file cũ. Cache snapshot của `/api/capnhat` có thời hạn riêng.
 
 | Tình huống | Dữ liệu trả về |
 |---|---|

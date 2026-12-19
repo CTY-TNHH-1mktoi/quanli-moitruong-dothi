@@ -131,7 +131,7 @@ class NoiseData:
         self.lock = Lock()
         self.cells = None
         self.loaded_mtime = None
-        self.last_attempt = 0
+        self.last_attempt = None
 
     def _cache_mtime(self):
         try:
@@ -142,11 +142,13 @@ class NoiseData:
 
     def get(self, location, radius):
         with self.lock:
-            now = time.time()
             try:
                 mtime = self._cache_mtime()
-                if now - (mtime or 0) >= 86400 and now - self.last_attempt >= 600:
-                    self.last_attempt = now
+                fresh = mtime is not None and 0 <= time.time() - mtime < 86400
+                attempt_time = time.monotonic()
+                can_retry = self.last_attempt is None or attempt_time - self.last_attempt >= 600
+                if not fresh and can_retry:
+                    self.last_attempt = attempt_time
                     try:
                         response = requests.get(URL, timeout=120)
                         response.raise_for_status()
