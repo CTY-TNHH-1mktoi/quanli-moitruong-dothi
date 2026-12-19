@@ -130,6 +130,8 @@ Với lỗi nguồn, snapshot SQL hỏng hoặc cache có giờ tương lai, xem
 
 ## Nguồn dữ liệu và giới hạn
 
-Không khí/thời tiết lấy từ Open-Meteo; tiếng ồn lấy từ NoiseCapture. AQI hiển thị là **US AQI**. Dữ liệu mô hình và dữ liệu tiếng ồn lịch sử không thay thế số đo trực tiếp tại vị trí người dùng. Dữ liệu thiếu được giữ là thiếu; thời gian nguồn được trình bày riêng với giờ cập nhật dashboard.
+Không khí và thời tiết lấy từ Open-Meteo, còn tiếng ồn lấy từ NoiseCapture. AQI hiển thị là **US AQI**. Dữ liệu mô hình và dữ liệu tiếng ồn lịch sử không thay thế số đo trực tiếp tại vị trí người dùng. Dữ liệu thiếu được giữ là thiếu.
+
+**Cập nhật gần nhất** là giờ của snapshot. Giờ nguồn Open-Meteo có trong phản hồi API. Dashboard hiển thị riêng giờ đo NoiseCapture gần nhất khi có. Xem [chu kỳ tải và cách đọc giờ cập nhật](docs/dashboard-khi-tai-loi.md#chu-kỳ-cập-nhật-và-dữ-liệu-cache).
 
 Thư viện, runtime và mô hình đi kèm giữ giấy phép của nguồn trong thư mục tương ứng. Chi tiết nguồn, độ phân giải và giới hạn của từng phần nằm trong [hướng dẫn chi tiết](docs/huong-dan-chi-tiet.md).

@@ -222,11 +222,10 @@ Ngoài ra backend còn có `GET /api/dulieu/moinhat` và `GET /api/phantich` (gi
 
 Các API đọc dữ liệu/báo cáo nhận `?location=<MaDiaDiem>`, ví dụ `/api/capnhat?location=tphcm`. API chat và tạo báo cáo nhận trường `"location"` trong JSON. Bỏ trường này thì dùng Hà Nội để giữ tương thích; mã không thuộc danh sách trả HTTP 400.
 
-- `/api/capnhat` gọi API môi trường, lưu vào 3 bảng `NguonDL`, `CanhBao`, `PhanTichAI` rồi trả kết quả.
-  Mỗi địa điểm có bộ nhớ đệm 10 phút riêng. Các yêu cầu đồng thời cho cùng địa điểm dùng chung một lần cập nhật. Khi khởi động lại, ứng dụng có thể dùng lại snapshot vừa lưu trong SQL Server.
+- `/api/capnhat` ưu tiên snapshot hợp lệ của đúng địa điểm còn dưới 600 giây, từ bộ nhớ hoặc bản lưu SQL. Dùng lại snapshot giữ nguyên `Manguon` và `ThoiGian`. Khi không có snapshot dùng được, backend gọi nguồn và lưu kết quả vào `NguonDL`, `CanhBao` và `PhanTichAI`. Các yêu cầu đồng thời cho cùng địa điểm trong một tiến trình dùng chung khóa cập nhật.
   Snapshot hỏng, sai địa điểm hoặc hết hạn được bỏ qua để cập nhật lại. Phản hồi nguồn sai JSON/cấu trúc, chỉ số sai kiểu, không hữu hạn hoặc âm (trừ nhiệt độ) trả HTTP 502 trước khi dự đoán và lưu số đo. Giá trị thiếu vẫn là `null`; thiếu US AQI thì phân tích trả `Chưa có dữ liệu`, không suy AQI từ PM2.5. Số đo và giờ nguồn hợp lệ được giữ nguyên.
 - Trường `DuDoanRF` trong phản hồi `/api/capnhat` chứa `ChatLuongKhongKhi` và `MucTiengOn` khi `TrangThai` là `ok`. Nếu thiếu một trong 5 chỉ số (`PM25`, `PM10`, `NhietDo`, `DoAm`, `TiengOn`), `TrangThai` là `thieu_du_lieu`; nếu không nạp/chạy được mô hình thì là `loi_mo_hinh`. Khi đó API vẫn trả dữ liệu và phân tích US AQI. Toàn bộ phản hồi, gồm dự đoán RF, AQI, các khí, thời gian nguồn và metadata tiếng ồn, được lưu vào `NguonDL.ChiTiet` dạng JSON Unicode.
-- Giao diện tự làm mới mỗi 10 phút.
+- Dashboard đặt lịch gọi lại mỗi 10 phút 5 giây. `ThoiGian` là giờ snapshot hiển thị ở **Cập nhật gần nhất**. Trong JSON, `DuLieu.ThoiGianNguonThoiTiet` và `DuLieu.ThoiGianNguonKhongKhi` giữ giờ nguồn Open-Meteo nếu hợp lệ. `DuLieu.TiengOn_ChiTiet.DoGanNhat` là giờ đo NoiseCapture gần nhất khi có và có thể thuộc dữ liệu lịch sử. Xem [chu kỳ cập nhật và dữ liệu cache](dashboard-khi-tai-loi.md#chu-kỳ-cập-nhật-và-dữ-liệu-cache) để biết khi nào nút cập nhật trả lại cùng snapshot.
 
 ## Lưu ý
 
