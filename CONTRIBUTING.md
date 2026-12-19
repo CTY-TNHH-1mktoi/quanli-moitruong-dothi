@@ -30,11 +30,17 @@ Chạy nhóm kiểm thử liên quan đến phần sửa. Ví dụ với API và
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_health.py -v
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_locations.py -v
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -p test_environment_reports.py -v
-node tests/test_air_overlay.cjs
-git diff --check
 ```
 
-Các nhóm Python trên dùng SQL giả lập. [Hướng dẫn kiểm tra offline](docs/kiem-thu-offline.md) chỉ rõ phần nào được mock và các bài có thể chạy khi thiếu model/runtime. Với giao diện, xem các kịch bản trong `tests/browser/` và [hướng dẫn kiểm thử tích hợp](docs/huong-dan-chi-tiet.md#kiểm-thử).
+Các nhóm Python trên dùng SQL giả lập. [Hướng dẫn kiểm tra offline](docs/kiem-thu-offline.md) ghi yêu cầu và phần được giả lập của từng nhóm Python/Node.js. Với giao diện, dùng [bảng chọn bài trình duyệt](docs/kiem-thu-trinh-duyet.md#server-mạng-và-lưu-trữ) để chọn script theo phần sửa và xác định script dùng server tĩnh, API thật hay nơi lưu tạm.
+
+Sau khi fetch và trước khi push, kiểm tra lỗi khoảng trắng trên cả diff PR vào `main` và hai phần thay đổi chưa commit:
+
+```powershell
+git diff --check origin/main...HEAD
+git diff --cached --check
+git diff --check
+```
 
 ## File và dữ liệu
 
