@@ -105,7 +105,8 @@ class FeedbackTrainingTests(unittest.TestCase):
         self.assertEqual(result["feedback"]["included"], 1)
         command = result["command"]
         self.assertIn(SOURCE, command)
-        self.assertEqual(command[command.index("--max-length") + 1], "1024")
+        # Feedback augments the reviewed corpus, which is prepared for 1536 tokens.
+        self.assertEqual(command[command.index("--max-length") + 1], "1536")
         self.assertEqual(Path(command[command.index("--data-dir") + 1]), Path(result["data_dir"]))
         self.assertFalse((self.root / "state.json").exists())
 
