@@ -378,6 +378,29 @@ def _mentions_other_location(message, location):
     return any(place['MaDiaDiem']!=location.get('MaDiaDiem') for _,_,place in mentions)
 
 
+_HISTORICAL_TIME = re.compile(r"\b(hom qua|hom kia|lich su|qua khu|truoc day|luc truoc|"
+                              r"(?:ngay|tuan|thang|nam) (?:truoc|roi))\b")
+
+
+def _historical_particle_request(message, history):
+    question = _plain_question(without_locations(message))
+    return (bool(_HISTORICAL_TIME.search(question))
+            and bool({"PM25", "PM10"}.intersection(_requested_fields(message, history) or ())))
+
+
+def _current_particle_location_reply(message, history, snapshot):
+    fields = _requested_fields(message, history)
+    if not fields or not {"PM25", "PM10"}.intersection(fields):
+        return None
+    selected = (snapshot or {}).get("DiaDiem") or get_location()
+    if not _mentions_other_location(message, selected):
+        return None
+    requested = named_location(message)
+    if requested is None:
+        return "Bạn muốn xem số liệu bụi hiện tại ở địa điểm nào trước?"
+    return f"Bạn chọn {requested['Ten']} trên bảng giám sát để mình xem số liệu bụi hiện tại ở đó nhé."
+
+
 def _weather_reply(message, history, snapshot):
     """Current weather facts need neither an LLM nor unrelated missing-data notes."""
     if _wants_detail(message, history) or future_period(message):
@@ -639,6 +662,8 @@ def needs_environment_data(message, history=()):
     if (_weather_forecast_topic(message, history) is not None
             or _air_forecast_topic(message, history) is not None):
         return False  # The forecast reader is independent of saved monitoring records.
+    if _historical_particle_request(message, history):
+        return False
     if advice_topic(message, history):
         return False
     if concept_answer(message, history) is not None:
@@ -711,6 +736,8 @@ _FOLLOWUP_READINGS = (
     (r'\b(nhiet do|bao nhieu do|temperature)\b', 'Nhiệt độ'),
     (r'\b(do am|humidity)\b', 'Độ ẩm'),
     (r'\b(chat luong khong khi|o nhiem khong khi|khong khi|us aqi|aqi|air quality)\b', 'US AQI'),
+    (r'\b(pm2 ?5|bui min)\b', 'PM2.5'),
+    (r'\bpm10\b', 'PM10'),
 )
 
 
@@ -747,6 +774,8 @@ def _reading_followup_question(message, history):
     _, mentions = location_mentions(message)
     if len({place['MaDiaDiem'] for _, _, place in mentions}) > 1:
         return None
+    readings = set(_requested_fields(label) or ())
+    particle_followup = bool(readings) and readings <= {"PM25", "PM10"}
     for index in range(len(history) - 1, -1, -1):
         turn = history[index]
         if turn.get('role') != 'user' or social_intent(turn['content']):
@@ -754,11 +783,13 @@ def _reading_followup_question(message, history):
         previous = _dialogue_question(turn['content'], history[:index])
         prior_text = _plain_question(without_locations(
             without_clock(previous) if explicit_clock(previous) else previous))
-        # Hypotheses, definitions and historical questions are not live readings.
+        past = _HISTORICAL_TIME.search(prior_text) if particle_followup else None
+        # Only particle follow-ups keep historical periods through this path.
         if (re.search(r'\b(gia su|gia dinh|neu|vi du|minh hoa|la gi|nghia la gi|'
-                      r'tai sao|vi sao|cach|so sanh|hom qua|lich su|truoc day)\b',
+                      r'tai sao|vi sao|cach|so sanh)\b',
                       prior_text)
-                or re.search(r'\b(?:us aqi|aqi|nhiet do|do am)\s*'
+                or (not past and re.search(r'\b(hom qua|lich su|truoc day)\b', prior_text))
+                or re.search(r'\b(?:us aqi|aqi|pm2 ?5|pm10|nhiet do|do am)\s*'
                              r'(?:(?:la|len|bang|o muc|=|:)\s*)?-?\d',
                              _plain_question(without_locations(without_time_choices(previous))))
                 or not (topic_kinds(previous) or is_activity_question(previous))
@@ -780,7 +811,7 @@ def _reading_followup_question(message, history):
         period = None if now_requested else future_period(message)
         if not period and not now_requested:
             period = ('hôm nay' if re.search(r'\bhom nay\b', question)
-                      else None if unresolved_time else future_period(previous))
+                      else None if unresolved_time else past[0] if past else future_period(previous))
         clock = None if now_requested else (explicit_clock(message) or
                                             (None if unresolved_time or has_day_period(message) or relative_duration(message)
                                              else explicit_clock(previous)))
@@ -819,16 +850,15 @@ def _dialogue_question(message, history):
                 text=without_locations(without_time_choices(previous) if unresolved_time
                                        else without_clock(previous) if clock else previous)
                 time_text=without_locations(message)
-                now_requested=current_time_reply(time_text)
+                today_requested=bool(re.search(r'\bhom nay\b', _plain_question(time_text)))
+                now_requested=current_time_reply(time_text) and not today_requested
                 period=future_period(message)
-                has_time=bool(period or now_requested or new_clock)
-                if (unresolved_time and not period and not now_requested
-                        and not re.search(r'\bhom nay\b', _plain_question(message))):
+                has_time=bool(period or today_requested or now_requested or new_clock)
+                if unresolved_time and not (period or today_requested or now_requested):
                     return (without_locations(without_time_choices(previous)) + ' tại ' + place['Ten']
                             + ' ' + time_choice_references(previous)
                             + (' lúc ' + clock_label(new_clock) if new_clock else ''))
-                if has_time and (not new_clock or period
-                                 or re.search(r'\bhom nay\b',_plain_question(message))):
+                if has_time and (not new_clock or period or today_requested):
                     text=strip_time_references(text)
                 resolved=text+' tại '+place['Ten']
                 if has_time:
@@ -1117,6 +1147,10 @@ def _generate_raw(message, history, snapshot, on_text=None, cancelled=None):
         }[help_intent]
     elif not is_environment_question(message, history):
         return _conversation_reply(message, history, detailed, on_text, cancelled)
+    elif _historical_particle_request(message, history):
+        place = named_location(message)
+        where = f" ở {place['Ten']}" if place else ""
+        grounded = f"Mình chưa tra được số liệu bụi lịch sử{where} cho thời gian bạn hỏi."
     else:
         grounded = _provided_aqi_reply(message)
         if grounded is None:
@@ -1135,6 +1169,8 @@ def _generate_raw(message, history, snapshot, on_text=None, cancelled=None):
             grounded = _weather_reply(message, history, snapshot)
         if grounded is None:
             grounded = _grounded_reply(message, history, snapshot)
+        if grounded is None:
+            grounded = _current_particle_location_reply(message, history, snapshot)
     if grounded is not None:
         if on_text is not None and (cancelled is None or not cancelled.is_set()):
             on_text(grounded)

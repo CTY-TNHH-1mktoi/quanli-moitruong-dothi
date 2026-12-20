@@ -29,13 +29,17 @@ class DailyTrainingTests(unittest.TestCase):
 
     def test_prepared_advice_examples_have_checked_sources_and_real_measures(self):
         root = Path(__file__).resolve().parents[1] / "data/xanhnon"
-        advice = []
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
         for split in ["train", "validation"]:
+            count = 0
             for line in (root / f"{split}.jsonl").read_text(encoding="utf-8").splitlines():
                 record = json.loads(line)
                 if record["source"] == "environment_advice":
-                    advice.append(record)
+                    count += 1
                     self.assertEqual(record["review"], "source_checked_project_examples")
                     self.assertTrue(record["source_ids"])
                     self.assertGreater(len(record["messages"][-1]["content"].split()), 20)
-        self.assertEqual(len(advice), 30)
+            with self.subTest(split=split):
+                expected = manifest["counts"][split]["environment_advice"]
+                self.assertGreater(expected, 0)
+                self.assertEqual(count, expected)
