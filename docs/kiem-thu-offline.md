@@ -2,17 +2,24 @@
 
 [Về README](../README.md) · [Mục lục tài liệu](README.md)
 
-Các nhóm dưới đây kiểm tra những phần đã có mà không cần Flask chạy ở cổng 5000, SQL Server, API môi trường hay trọng số Xanh Non. Chúng vẫn cần thư viện Python trong `requirements.txt`; bài stream dùng tensor PyTorch với model giả, không nạp trọng số. Chạy từ thư mục gốc repo, bằng Python của môi trường đã cài thư viện.
+Các nhóm dưới đây chạy trực tiếp từ thư mục gốc repo. Cài `requirements.txt` cho các bài kiểm tra Flask và các bài dùng thư viện bên thứ ba của ứng dụng. Các bài dùng dữ liệu hoặc thành phần giả lập khi cần đến SQL Server, API môi trường hay mô hình Xanh Non. Bài stream dùng tensor PyTorch với model giả.
 
 ## Chuẩn bị đúng môi trường và thư mục
 
 | Nhóm kiểm tra | Yêu cầu để chạy |
 |---|---|
 | Python/Flask với SQL và nguồn giả | Python đã cài `requirements.txt`; không cần SQL Server hoạt động hoặc file trọng số |
+| Kiểm tra giờ nguồn (`test_source_time.py`) | Python 3.13 với thư viện chuẩn |
 | JavaScript thuần (`test_air_overlay.cjs`, `test_air_grid.cjs`, `test_frontend_time.cjs`) | Node.js; không cần môi trường Python hoặc Microsoft Edge |
 | Giao diện trên server tĩnh với API mock | Python có `requirements-dev.txt` và Microsoft Edge; chọn script trong [bảng trình duyệt](kiem-thu-trinh-duyet.md#server-mạng-và-lưu-trữ) |
 
-`requirements-dev.txt` chỉ bổ sung Playwright, không cài các thư viện ứng dụng. Nếu chạy cả unittest và trình duyệt, cài cả hai file vào cùng interpreter. Các file `requirements-train.txt` và `requirements-convert.txt` dành cho tác vụ khác; không cần chúng để chạy các nhóm trên. Không phải mọi script trình duyệt đều dùng server tĩnh: bài góp ý/tích lũy còn import Flask và ghi SQLite tạm.
+`requirements-dev.txt` chỉ bổ sung Playwright, không cài các thư viện ứng dụng. Nếu chạy cả nhóm Flask và nhóm trình duyệt, cài cả hai file vào cùng interpreter. Các file `requirements-train.txt` và `requirements-convert.txt` dành cho tác vụ khác; không cần chúng để chạy các nhóm trên. Không phải mọi script trình duyệt đều dùng server tĩnh: bài góp ý/tích lũy còn import Flask và ghi SQLite tạm.
+
+Để chỉ kiểm tra cách đọc giờ nguồn, chạy trực tiếp bằng Python 3.13 từ thư mục gốc repo.
+
+```powershell
+py -3.13 -B -m unittest discover -s tests -p test_source_time.py -v
+```
 
 Ví dụ tạo môi trường mới để kiểm tra cả backend và giao diện:
 

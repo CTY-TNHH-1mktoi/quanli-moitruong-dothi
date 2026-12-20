@@ -246,7 +246,7 @@ Tên khu vực NoiseCapture giữ nguyên theo bộ dữ liệu, có thể là t
 
 ### Chuẩn bị schema bổ sung trong SSMS
 
-Sau khi có các bảng gốc, người quản trị có thể chuẩn bị trước các bảng bổ sung. Chọn database khớp `DB_NAME` trong SSMS vì ba file dưới đây chạy trên database đang chọn.
+Sau khi có các bảng gốc, nếu schema bổ sung còn thiếu bảng, cột hoặc chỉ mục và tài khoản chạy ứng dụng thiếu quyền tạo hoặc sửa chúng, người quản trị SQL cần chạy ba file dưới đây trước lần đầu dùng các API liên quan. Trong SSMS, chọn database khớp `DB_NAME` vì cả ba file đều chạy trên database đang chọn.
 
 | Thứ tự | File | Thành phần |
 |---|---|---|
@@ -254,7 +254,7 @@ Sau khi có các bảng gốc, người quản trị có thể chuẩn bị trư
 | 2 | [`report_schema.sql`](../report_schema.sql) | Báo cáo đã lưu theo địa điểm |
 | 3 | [`air_map_schema.sql`](../air_map_schema.sql) | Mẫu AQI của bản đồ |
 
-Ứng dụng vẫn chạy bước chuẩn bị schema ở lần đầu dùng từng nhóm API trong mỗi tiến trình. Tài khoản chạy ứng dụng cần quyền đọc và ghi để cập nhật danh mục, gắn địa điểm cho bản ghi cũ và lưu số liệu, mẫu AQI hoặc báo cáo. Đối chiếu quyền cho từng bước với người quản trị SQL. Kết quả 200 từ `/api/health` chỉ xác nhận truy vấn `SELECT 1`.
+Ứng dụng vẫn chạy các script ở lần đầu dùng từng nhóm API trong mỗi tiến trình. Tài khoản chạy ứng dụng cần quyền đọc và ghi để cập nhật danh mục, gắn địa điểm cho bản ghi cũ và lưu số liệu, mẫu AQI hoặc báo cáo. Kết quả 200 từ `/api/health` chỉ xác nhận truy vấn `SELECT 1`.
 
 ## Bản đồ theo địa điểm
 
