@@ -99,14 +99,28 @@ def run():
                 payload["ChiSo"][0].update(TrungBinh=0, ThapNhat=0, CaoNhat=0, GanNhat=0, ThayDoi=-2)
                 payload["ChiSo"][1].update(TrungBinh=None, ThapNhat=None, CaoNhat=None, GanNhat=None)
                 del payload["ChiSo"][1]["ThayDoi"]
+                payload["TongQuan"].update(SoCanhBao=2, SoCanhBaoCao=1)
+                payload["CanhBaoTheoLoai"] = [
+                    {"LoaiCanhBao": None, "SoCanhBao": 1, "SoCanhBaoCao": 1},
+                    {"LoaiCanhBao": "PM2.5", "SoCanhBao": 1, "SoCanhBaoCao": 0},
+                ]
+                payload["CanhBao"] = [
+                    {"Manguon": 1, "LoaiCanhBao": None, "MucDo": "Cao", "ThoiGian": None},
+                    {"Manguon": 1, "LoaiCanhBao": "PM2.5", "MucDo": None, "ThoiGian": None},
+                ]
                 history.locator('[data-report-id="30"]').click()
                 expect(page.locator("#reportTitle")).to_contain_text("#30")
                 expect(page.locator("#reportError")).to_be_hidden()
                 expect(page.locator("#reportMetrics tr").nth(1)).to_contain_text("—")
+                expect(page.locator("#reportAlertSummary span")).to_have_text([
+                    "—: 1 cảnh báo · 1 mức cao", "PM2.5: 1 cảnh báo · 0 mức cao",
+                ])
+                expect(page.locator("#reportAlerts strong")).to_have_text(["— · Cao", "PM2.5 · —"])
                 filename, contents = download_csv()
                 assert filename == "bao-cao-hanoi-30.csv"
                 row = list(csv.reader(io.StringIO(contents.decode("utf-8-sig"))))[1]
                 assert row[10:15] == ["0", "", "-3.5", "100", ""], row
+                assert row[15:17] == ["2", "1"], row
                 page.screenshot(path=str(OUTPUT / f"report-numbers-{width}.png"))
                 assert not errors, errors
                 assert all(method == "GET" or path == "/api/baocao" and method == "POST"
@@ -115,6 +129,7 @@ def run():
                 results.append({"width": width, "invalid_reports_rejected": len(invalid),
                                 "visible_report_and_csv_preserved": True, "mock_save_checked": True,
                                 "zero_negative_missing_preserved": True, "recovery": True,
+                                "nullable_alert_labels": True,
                                 "no_page_errors": True})
                 context.close()
         finally:

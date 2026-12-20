@@ -202,13 +202,17 @@
 
     const summary = byId('reportAlertSummary');
     summary.replaceChildren();
-    report.CanhBaoTheoLoai.forEach((item) => summary.append(node('span', `${item.LoaiCanhBao}: ${item.SoCanhBao} cảnh báo · ${item.SoCanhBaoCao} mức cao`)));
+    report.CanhBaoTheoLoai.forEach((item) => {
+      const type = item.LoaiCanhBao ?? '—';
+      summary.append(node('span', `${type}: ${item.SoCanhBao} cảnh báo · ${item.SoCanhBaoCao} mức cao`));
+    });
     if (!report.CanhBaoTheoLoai.length) summary.append(node('p', overview.SoBanGhi ? 'Không có cảnh báo đã lưu gắn với các bản ghi trong kỳ.' : 'Chưa có dữ liệu để đánh giá cảnh báo.'));
     const alerts = byId('reportAlerts');
     alerts.replaceChildren();
     report.CanhBao.slice(0, 10).forEach((alert) => {
       const entry = node('li');
-      entry.append(node('strong', `${alert.LoaiCanhBao} · ${alert.MucDo}`), node('p', alert.NoiDung), node('small', date(alert.ThoiGian)));
+      entry.append(node('strong', `${alert.LoaiCanhBao ?? '—'} · ${alert.MucDo ?? '—'}`),
+        node('p', alert.NoiDung), node('small', date(alert.ThoiGian)));
       alerts.append(entry);
     });
     if (report.CanhBao.length > 10) alerts.append(node('li', `Hiển thị 10/${report.CanhBao.length} cảnh báo gần nhất; số liệu tổng hợp tính toàn bộ kỳ.`));
