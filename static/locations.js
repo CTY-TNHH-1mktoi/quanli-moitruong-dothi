@@ -20,7 +20,9 @@
     select.disabled = busy || !places.length;
     select.setAttribute('aria-busy', String(catalogueLoading));
     retry.disabled = busy;
-    locate.disabled = busy || locating || !places.length;
+    // Keep keyboard focus on the button through geolocation and the resulting refresh.
+    locate.disabled = !places.length;
+    locate.setAttribute('aria-disabled', String(select.disabled || locating));
     locate.setAttribute('aria-busy', String(locating));
     locateLabel.textContent = locating ? 'Đang định vị…' : 'Lấy vị trí hiện tại';
     const available = !select.disabled;
@@ -73,7 +75,7 @@
   }
 
   function locateNearest() {
-    if (locate.disabled) return;
+    if (locate.getAttribute('aria-disabled') === 'true') return;
     resetGeolocation();
     if (!window.isSecureContext) {
       showGeolocationStatus('Hãy mở trang bằng HTTPS hoặc localhost để lấy vị trí.', 'error');

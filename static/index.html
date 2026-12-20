@@ -264,9 +264,12 @@
             </select>
             <button type="submit" class="report-primary" id="reportCreate">Tạo & lưu báo cáo</button>
           </form>
-          <div class="report-exports">
-            <button type="button" id="reportCsv" disabled>Tải dữ liệu CSV</button>
-            <button type="button" id="reportPrint" disabled>In / Lưu PDF</button>
+          <div class="report-exports" role="group" aria-labelledby="reportExportContext">
+            <p id="reportExportContext">Mở hoặc tạo báo cáo để xuất.</p>
+            <div class="report-export-actions">
+              <button type="button" id="reportCsv" disabled>Tải dữ liệu CSV</button>
+              <button type="button" id="reportPrint" disabled>In / Lưu PDF</button>
+            </div>
           </div>
         </div>
         <p id="reportStatus" class="report-status" role="status">Đang tải lịch sử báo cáo…</p>

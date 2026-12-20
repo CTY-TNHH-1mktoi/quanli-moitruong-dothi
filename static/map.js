@@ -18,10 +18,16 @@
   let failedTiles = 0;
   let airLayer;
   let airData = null;
+  let airPopup;
   let airTimer;
   let airRequest;
   let airVersion = 0;
   let cityLabels;
+  let needsFrame = true;
+
+  function mapHasSize() {
+    return container.clientWidth > 0 && container.clientHeight > 0;
+  }
 
   function sourceTime(value) {
     const parsed = window.EnvironmentTime.parse(value);
@@ -42,7 +48,7 @@
     clearTimeout(airTimer);
     airRequest?.abort();
     const version = ++airVersion;
-    if (!airToggle.checked || !map || !selected || !container.getClientRects().length) return;
+    if (!airToggle.checked || !map || !selected || needsFrame || !mapHasSize()) return;
     airTimer = setTimeout(() => loadAirData(version), delay);
   }
 
@@ -73,6 +79,7 @@
       // Keep both the painted layer and popup data intact until validation succeeds.
       airData = result;
       airLayer.setData(result);
+      airPopup?.update();
       if (!result.SoDiem) {
         airStatus.textContent = 'Chưa có dữ liệu AQI phủ vùng đang xem. Lớp màu hiện hỗ trợ Việt Nam và khu vực lân cận.';
         return;
@@ -115,6 +122,18 @@
     return box;
   }
 
+  function airPopupContent({lat, lng}) {
+    const value = window.EnvironmentAirQuality.sampleGrid(airData, lat, lng);
+    if (value == null) {
+      return popup('Chưa có dữ liệu AQI tại đây', [lat, lng], 'Vùng này chưa có đủ điểm mô hình để nội suy.');
+    }
+    const rounded = Math.round(value);
+    const level = rounded <= 50 ? 'Tốt' : rounded <= 100 ? 'Trung bình' : rounded <= 150 ? 'Kém'
+      : rounded <= 200 ? 'Xấu' : rounded <= 300 ? 'Rất xấu' : 'Nguy hại';
+    return popup(`US AQI ước tính: ${rounded} · ${level}`, [lat, lng],
+      `Nội suy từ các điểm mô hình, không phải số đo tại chỗ. Dữ liệu từ ${sourceTime(airData.ThoiGianNguonDau)} đến ${sourceTime(airData.ThoiGianNguonCuoi)} (giờ Việt Nam).`);
+  }
+
   function icon(kind) {
     return L.divIcon({
       className: `map-pin ${kind}`,
@@ -124,10 +143,11 @@
   }
 
   function frameSelected() {
-    if (!map || !selected) return;
+    if (!map || !selected || !mapHasSize()) return;
     map.stop();
-    map.invalidateSize({pan: false});
+    map.invalidateSize();
     const point = coordinates(selected);
+    needsFrame = false;
     if (airToggle.checked) {
       map.setView(point, 8, {animate: false});
     } else if (noisePoint) {
@@ -135,6 +155,12 @@
     } else {
       map.setView(point, selected.TepTiengOn ? 14 : 12, {animate: false});
     }
+  }
+
+  function syncMapSize() {
+    if (!map || !mapHasSize()) return;
+    if (needsFrame) frameSelected();
+    else map.invalidateSize();
   }
 
   function showLocation(place) {
@@ -149,6 +175,7 @@
       airData = null;
       airLayer?.setData(null);
       map.closePopup();
+      airPopup = null;
       marker?.remove();
       marker = L.marker(point, {icon: icon('environment'), title: place.Ten, keyboard: true}).addTo(map)
         .bindPopup(popup(place.Ten, point, 'Vị trí tham chiếu thời tiết và không khí của địa điểm đang chọn.'));
@@ -165,7 +192,8 @@
       }
       document.getElementById('mapNoiseLegend').hidden = !noisePoint;
       recenter.disabled = false;
-      frameSelected();
+      needsFrame = true;
+      syncMapSize();
       queueAirLoad(0);
     } catch (error) {
       status.textContent = error.message;
@@ -182,7 +210,8 @@
       retry.hidden = false;
       return;
     }
-    map = L.map(container, {scrollWheelZoom: false, zoomControl: false, minZoom: 5,
+    // Keep Leaflet's last visible size while another dashboard section is open.
+    map = L.map(container, {scrollWheelZoom: false, zoomControl: false, trackResize: false, minZoom: 5,
       maxBounds: [[3, 96], [29, 119]], maxBoundsViscosity: .75});
     L.control.zoom({zoomInTitle: 'Phóng to', zoomOutTitle: 'Thu nhỏ'}).addTo(map);
     tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -220,25 +249,22 @@
     if (airToggle.checked) cityLabels.addTo(map);
     map.attributionControl.addAttribution('<a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo / CAMS</a>');
     map.on('moveend', () => queueAirLoad());
-    map.on('click', (event) => {
+    map.on('click', ({latlng}) => {
       if (!airToggle.checked || !airData) return;
-      const value = window.EnvironmentAirQuality.sampleGrid(airData, event.latlng.lat, event.latlng.lng);
-      const rounded = Math.round(value);
-      const level = rounded <= 50 ? 'Tốt' : rounded <= 100 ? 'Trung bình' : rounded <= 150 ? 'Kém'
-        : rounded <= 200 ? 'Xấu' : rounded <= 300 ? 'Rất xấu' : 'Nguy hại';
-      const title = value == null ? 'Chưa có dữ liệu AQI tại đây' : `US AQI ước tính: ${rounded} · ${level}`;
-      L.popup().setLatLng(event.latlng).setContent(popup(title, [event.latlng.lat, event.latlng.lng],
-        value == null ? 'Vùng này chưa có đủ điểm mô hình để nội suy.'
-          : `Nội suy từ các điểm mô hình, không phải số đo tại chỗ. Dữ liệu từ ${sourceTime(airData.ThoiGianNguonDau)} đến ${sourceTime(airData.ThoiGianNguonCuoi)} (giờ Việt Nam).`)).openOn(map);
+      airPopup = L.popup().setLatLng(latlng).setContent(() => airPopupContent(latlng)).openOn(map);
+      // Fit the popup on opening and leave the viewport in place on data refresh.
+      L.setOptions(airPopup, {autoPan: false});
     });
     if (window.ResizeObserver) {
-      new ResizeObserver(() => map.invalidateSize({pan: false})).observe(container);
+      new ResizeObserver(syncMapSize).observe(container);
+    } else {
+      window.addEventListener('resize', syncMapSize);
     }
   }
 
   document.addEventListener('locationchange', (event) => showLocation(event.detail));
   document.addEventListener('dashboardviewchange', () => {
-    if (container.getClientRects().length) frameSelected();
+    syncMapSize();
     queueAirLoad(0);
   });
   recenter.addEventListener('click', frameSelected);
@@ -270,7 +296,7 @@
   });
   document.addEventListener('fullscreenchange', () => {
     fullscreen.textContent = document.fullscreenElement ? 'Thoát toàn màn hình ⛶' : 'Toàn màn hình ⛶';
-    map?.invalidateSize({pan: false});
+    syncMapSize();
   });
   setInterval(() => { if (!document.hidden) queueAirLoad(0); }, 10 * 60 * 1000);
   retry.addEventListener('click', () => {
