@@ -43,7 +43,7 @@ Yêu cầu đọc/lưu báo cáo có giới hạn 30 giây ở trình duyệt. N
 
 Nếu hiện **Báo cáo đã lưu, nhưng chưa tải lại được lịch sử**, thao tác tạo đã nhận phản hồi thành công; lỗi nằm ở bước đọc danh sách tiếp theo. Tải lại lịch sử thay vì bấm tạo thêm chỉ để làm mới danh sách.
 
-Mở lại một báo cáo đọc nguyên nội dung đã lưu, không tính lại từ số liệu vừa cập nhật. Bản không có bản ghi vẫn có thể được lưu; đọc ghi chú và số bản ghi trước khi kết luận về môi trường. Xem [hợp đồng API báo cáo](api-hien-co.md#phân-trang-và-kỳ-báo-cáo) để phân biệt đọc danh sách, mở bản đã lưu và tạo bản mới.
+Mở lại một báo cáo đọc nguyên nội dung đã lưu, không tính lại từ số liệu vừa cập nhật. Bản không có bản ghi vẫn có thể được lưu. Đọc ghi chú và số bản ghi trước khi kết luận về môi trường. Xem [cách phân trang và mở bản lưu qua API](api-hien-co.md#phân-trang-và-mở-báo-cáo) và [cách gửi yêu cầu tạo báo cáo](api-hien-co.md#tạo-báo-cáo-bằng-json).
 
 ## Đọc số bản ghi hợp lệ và thiếu
 

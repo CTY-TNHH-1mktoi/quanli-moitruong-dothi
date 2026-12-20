@@ -24,7 +24,7 @@ Trọng số còn lại là **85%** sau khi bỏ cá nhân hóa. Nếu quy đổ
 
 Kho kiến thức có 26 chủ đề, bao gồm 6 nhóm biện pháp thực hành với nguồn EPA, NIH/NIDCD và CDC: giảm bụi vào nhà, phòng ẩm mốc, giảm tiếp xúc tiếng ồn, giảm rác, dùng máy lọc và điều chỉnh hoạt động khi nóng. Câu hỏi thực hành rõ nghĩa được trả lời bằng các biện pháp đã kiểm tra, không chỉ bằng câu dẫn hứa liệt kê. Nếu mô hình vẫn kết thúc ngay sau một câu dẫn ở chủ đề khác, phản hồi được đánh dấu chưa hoàn chỉnh để giữ khả năng viết tiếp.
 
-Bổ sung 30 mẫu huấn luyện `environment_advice`: 25 mẫu train và 5 mẫu validation, giữ nguyên phân chia của dữ liệu cũ. Tác vụ tự huấn luyện chọn cả `environment_style` và `environment_advice`; có dữ liệu mới nhưng chưa đủ 3 GiB RAM trống thì ghi nhận chờ, không tuyên bố đã train.
+Bộ dữ liệu ban đầu có 30 mẫu `environment_advice`, gồm 25 mẫu train và 5 mẫu validation. Bộ dữ liệu đã rà soát ngày 27/10/2026 giữ 16 mẫu train và 4 mẫu validation từ nhóm này. Xem [dữ liệu Xanh Non](../data/xanhnon/README.md).
 
 - Dữ liệu hiện tại: bộ nhớ ứng dụng, bản ghi SQL của đúng địa điểm, rồi truy vấn không khí chỉ đọc khi thiếu/cũ.
 - Cache không có giờ cập nhật hợp lệ được coi là cũ; timestamp không có offset được hiểu theo giờ Việt Nam. Thiếu PM2.5/PM10 đang hỏi thì lấy lại đúng nguồn không khí, không dùng AQI còn mới để che phần thiếu; PM hợp lệ vẫn dùng được khi nguồn không có AQI.

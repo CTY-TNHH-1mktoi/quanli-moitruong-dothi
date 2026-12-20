@@ -9,7 +9,7 @@ Backend Flask gọi Open-Meteo và NoiseCapture, lưu vào SQL Server; frontend 
 
 ## Dữ liệu và kiến thức Xanh Non
 
-Đã bổ sung bộ hội thoại tiếng Việt có lọc và mẫu hỏi đáp môi trường tại `data/xanhnon/`. Chatbot tra cứu 20 chủ đề có nguồn qua `chat_knowledge.py`; số đo hiện tại vẫn đọc từ bảng giám sát. Hai bộ hội thoại gốc dùng cho fine-tune, không làm nguồn khẳng định về AQI. Chuẩn bị dữ liệu không tự thay trọng số mô hình. Xem [hướng dẫn dữ liệu và LoRA](../data/xanhnon/README.md).
+Đã bổ sung bộ hội thoại tiếng Việt có lọc và mẫu hỏi đáp môi trường tại `data/xanhnon/`. Chatbot tra cứu 26 mục có nguồn qua `chat_knowledge.py`, gồm 6 mục hướng dẫn biện pháp thực hành. Số đo hiện tại vẫn đọc từ bảng giám sát. Hai bộ hội thoại gốc dùng cho fine-tune, không làm nguồn khẳng định về AQI. Chuẩn bị dữ liệu không tự thay trọng số mô hình. Xem [hướng dẫn dữ liệu và LoRA](../data/xanhnon/README.md).
 
 [Manifest mô hình](../models/xanhnon-active.json) ghi bản **XanhNon-Style-v2**, kích hoạt ngày 19/10/2026: 60 bước học hỗn hợp và 21 bước tập trung cách diễn đạt. Kết quả 11/11 tình huống hồi quy qua luồng ứng dụng và 8/11 ở phần sinh tự do thuộc lần đánh giá trước; các câu so sánh bụi, tiếp nối về phổi và phân loại AQI giả định sử dụng kiến thức/quy tắc đã kiểm chứng. Các kết quả này không xác nhận model đang được nạp trên máy hiện tại; cần kiểm tra file và cấu hình runtime bên dưới.
 
@@ -96,13 +96,13 @@ Khi chọn chatbot, biến `CHATBOT_MODEL_DIR` và `CHATBOT_GGUF_PATH` được 
 
 ## Cách chạy
 
+Tạo `.venv` bằng Python 3.13 và cài thư viện theo [README](../README.md#2-cài-thư-viện). Nếu đã có môi trường, kiểm tra phiên bản và thư viện của interpreter sẽ dùng trước khi chạy.
+
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
 ```
 
-Nếu `.venv` đã tồn tại thì bỏ bước tạo môi trường, cài thư viện và chạy lại các kiểm tra ở trên. `requirements.txt` ghim `scikit-learn==1.8.0` để khớp với file mô hình; không giả định môi trường sẵn có đã đủ thư viện.
+`requirements.txt` ghim `scikit-learn==1.8.0` để khớp với file mô hình. Với môi trường Python nằm ngoài repo, đổi đường dẫn `python.exe` trong lệnh và chạy từ gốc repo.
 
 Đặt cấu hình bằng `$env:TEN_BIEN = 'gia_tri'` trong cùng cửa sổ PowerShell trước khi chạy. Các module đọc cấu hình SQL/model khi import; repo không có bước nạp `.env` trước đó. `DB_USER` có giá trị thì dùng SQL Authentication, còn để trống thì dùng Windows Authentication. Khi dùng Windows Authentication, tài khoản Windows chạy Python cần quyền vào database.
 
@@ -111,9 +111,9 @@ Hai cách chạy có cấu hình khác nhau:
 | Lệnh | Cách chọn chatbot |
 |---|---|
 | `.\.venv\Scripts\python.exe app.py` | Giữ biến môi trường đã đặt; nếu không có thì đọc manifest rồi dùng đường dẫn dự phòng |
-| `.\run_project.cmd` | Đặt `CHATBOT_BACKEND=llama_cpp`, `CHATBOT_GGUF_PATH` tới `models/xanhnon-style-v2-f16.gguf` và `CHATBOT_MAX_NEW_TOKENS=256` trước khi gọi Python |
+| `.\run_project.cmd` | Dùng `.venv\Scripts\python.exe` trong repo, đặt `CHATBOT_BACKEND=llama_cpp`, `CHATBOT_GGUF_PATH` tới `models/xanhnon-style-v2-f16.gguf` và `CHATBOT_MAX_NEW_TOKENS=256` cho câu trả lời thường |
 
-`run_project.cmd` mở trang đang có nếu `/api/chat/status` trả HTTP thành công; thao tác đó không áp dụng cấu hình mới và không xác nhận SQL hay model đã sẵn sàng. `app.py` cũng kiểm tra ứng dụng tại cổng 5000 trước khi khởi động. Mã hiện dùng cố định `127.0.0.1:5000`, không đọc biến `PORT`.
+Hai lệnh đều dò ứng dụng đang chạy trước khi khởi động. Mã hiện dùng cố định `127.0.0.1:5000`, không đọc biến `PORT`.
 
 Mặc định `CHATBOT_PRELOAD=1` nạp model ở nền. Đặt `0` chỉ hoãn nạp tới câu hỏi cần model đầu tiên. Khi chỉ kiểm tra mã bằng mock, dùng lệnh unittest, không cần chạy `app.py`.
 
@@ -123,6 +123,22 @@ Lần đầu tiên backend phải tải file dữ liệu tiếng ồn `Vietnam.z
 Sau đó file được giữ ở `.runtime/noise-vietnam.zip`, dùng chung cho các địa điểm và làm mới sau 24 giờ; khi tải lại thất bại, ứng dụng tiếp tục dùng file đã có.
 Xem [cách đọc tiếng ồn và cache NoiseCapture](tieng-on-noisecapture.md) để phân biệt tuổi file với giờ đo, ô ngoài phạm vi và dữ liệu rỗng hợp lệ. Việc làm mới được thử khi có yêu cầu, không có worker tự tải mỗi ngày.
 Mô hình được nạp từ `environment_rf.joblib` trong thư mục dự án ở lần dự đoán đầu tiên; chỉ dùng file mô hình từ nguồn tin cậy.
+
+### Khi cổng 5000 đã có ứng dụng
+
+`run_project.cmd` thử gọi `/api/chat/status` trong tối đa 2 giây. Nếu curl thành công thì script mở trình duyệt và kết thúc, không đọc JSON. `app.py` cũng gọi endpoint đó với `timeout=2`; nó chỉ kết thúc sớm khi phản hồi HTTP thành công và JSON có `state` là `cold`, `loading`, `ready`, `training` hoặc `error`.
+
+Khi hai lệnh nhận ra tiến trình cũ, các biến vừa đặt không được áp dụng. Phản hồi `state: error` vẫn có thể khiến lệnh dùng lại tiến trình đó. `/api/chat/status` chỉ đọc trạng thái chatbot, không gọi SQL hoặc nạp model.
+
+Trên Windows, hai lệnh sau giúp xem địa chỉ đang lắng nghe, PID và phản hồi nếu có ở cổng đó:
+
+```powershell
+Get-NetTCPConnection -LocalPort 5000 -State Listen -ErrorAction SilentlyContinue |
+    Select-Object LocalAddress, LocalPort, OwningProcess
+curl.exe -i --max-time 2 http://127.0.0.1:5000/api/chat/status
+```
+
+Nếu tiến trình đó là bản Xanh Non do bạn khởi động và cần áp dụng cấu hình mới, dừng nó trong cửa sổ đã chạy rồi mở lại với biến đã đặt. Nếu cổng thuộc ứng dụng khác, xác định tiến trình qua `OwningProcess` trước khi xử lý lỗi cổng. Dùng `/api/health` bên dưới để kiểm tra riêng Flask và SQL sau khi khởi động.
 
 ## Kiểm tra Flask và SQL
 
@@ -168,7 +184,7 @@ Chạy từ gốc repo với Python đã cài `requirements.txt`, không cần k
 |---|---|---|
 | `DB_SERVER` | `LAPTOP-2HSL339M` | Tên server SQL Server (xem trong SSMS, ví dụ `.\SQLEXPRESS`) |
 | `DB_NAME` | `GiamsatMT` | Tên database |
-| `DB_USER` / `DB_PASSWORD` | để trống | Để trống = dùng Windows Authentication |
+| `DB_USER` / `DB_PASSWORD` | để trống | `DB_USER` trống dùng Windows Authentication. Khi có `DB_USER`, ứng dụng gửi cả tên và mật khẩu để đăng nhập SQL. [Cách kiểm tra chế độ trong PowerShell](chan-doan-moi-truong.md#kiểm-tra-cách-xác-thực-sql). |
 | `DB_DRIVER` | `ODBC Driver 17 for SQL Server` | Tên ODBC driver |
 | `DB_CONNECT_TIMEOUT` | `5` | Giới hạn đăng nhập SQL theo giây, tối thiểu 1; health API dùng cùng giá trị cho query timeout |
 | `NOISE_RADIUS_KM` | `2` | Bán kính lấy dữ liệu tiếng ồn quanh tọa độ tiếng ồn của địa điểm đang chọn |
@@ -206,11 +222,10 @@ Ngoài ra backend còn có `GET /api/dulieu/moinhat` và `GET /api/phantich` (gi
 
 Các API đọc dữ liệu/báo cáo nhận `?location=<MaDiaDiem>`, ví dụ `/api/capnhat?location=tphcm`. API chat và tạo báo cáo nhận trường `"location"` trong JSON. Bỏ trường này thì dùng Hà Nội để giữ tương thích; mã không thuộc danh sách trả HTTP 400.
 
-- `/api/capnhat` gọi API môi trường, lưu vào 3 bảng `NguonDL`, `CanhBao`, `PhanTichAI` rồi trả kết quả.
-  Mỗi địa điểm có bộ nhớ đệm 10 phút riêng. Các yêu cầu đồng thời cho cùng địa điểm dùng chung một lần cập nhật. Khi khởi động lại, ứng dụng có thể dùng lại snapshot vừa lưu trong SQL Server.
+- `/api/capnhat` ưu tiên snapshot hợp lệ của đúng địa điểm còn dưới 600 giây, từ bộ nhớ hoặc bản lưu SQL. Dùng lại snapshot giữ nguyên `Manguon` và `ThoiGian`. Khi không có snapshot dùng được, backend gọi nguồn và lưu kết quả vào `NguonDL`, `CanhBao` và `PhanTichAI`. Các yêu cầu đồng thời cho cùng địa điểm trong một tiến trình dùng chung khóa cập nhật.
   Snapshot hỏng, sai địa điểm hoặc hết hạn được bỏ qua để cập nhật lại. Phản hồi nguồn sai JSON/cấu trúc, chỉ số sai kiểu, không hữu hạn hoặc âm (trừ nhiệt độ) trả HTTP 502 trước khi dự đoán và lưu số đo. Giá trị thiếu vẫn là `null`; thiếu US AQI thì phân tích trả `Chưa có dữ liệu`, không suy AQI từ PM2.5. Số đo và giờ nguồn hợp lệ được giữ nguyên.
 - Trường `DuDoanRF` trong phản hồi `/api/capnhat` chứa `ChatLuongKhongKhi` và `MucTiengOn` khi `TrangThai` là `ok`. Nếu thiếu một trong 5 chỉ số (`PM25`, `PM10`, `NhietDo`, `DoAm`, `TiengOn`), `TrangThai` là `thieu_du_lieu`; nếu không nạp/chạy được mô hình thì là `loi_mo_hinh`. Khi đó API vẫn trả dữ liệu và phân tích US AQI. Toàn bộ phản hồi, gồm dự đoán RF, AQI, các khí, thời gian nguồn và metadata tiếng ồn, được lưu vào `NguonDL.ChiTiet` dạng JSON Unicode.
-- Giao diện tự làm mới mỗi 10 phút.
+- Dashboard đặt lịch gọi lại mỗi 10 phút 5 giây. `ThoiGian` là giờ snapshot hiển thị ở **Cập nhật gần nhất**. Trong JSON, `DuLieu.ThoiGianNguonThoiTiet` và `DuLieu.ThoiGianNguonKhongKhi` giữ giờ nguồn Open-Meteo nếu hợp lệ. `DuLieu.TiengOn_ChiTiet.DoGanNhat` là giờ đo NoiseCapture gần nhất khi có và có thể thuộc dữ liệu lịch sử. Xem [chu kỳ cập nhật và dữ liệu cache](dashboard-khi-tai-loi.md#chu-kỳ-cập-nhật-và-dữ-liệu-cache) để biết khi nào nút cập nhật trả lại cùng snapshot.
 
 ## Lưu ý
 
@@ -227,7 +242,19 @@ Bộ chọn có **86 lựa chọn**: 9 thành phố tham chiếu (Hà Nội, TP.
 
 Tên khu vực NoiseCapture giữ nguyên theo bộ dữ liệu, có thể là tên hành chính cũ. Không khí ở Việt Nam sử dụng mô hình CAMS Global theo ô lưới khoảng 45 km; các nơi gần nhau có thể nhận cùng chỉ số, theo [tài liệu chất lượng không khí Open-Meteo](https://open-meteo.com/en/docs/air-quality-api). Một địa điểm không có ô tiếng ồn trong bán kính được trả `TiengOn: null`; không lấy tiếng ồn Hà Nội hay địa điểm khác để điền vào, và RF báo thiếu dữ liệu khi cần.
 
-`location_schema.sql` tự chạy một lần khi cần: tạo bảng `dbo.DiaDiem` chứa mã, tên, nhóm, tọa độ và toàn bộ metadata JSON của danh mục; thêm `MaDiaDiem` và `ChiTiet` vào `NguonDL`. Bản ghi cũ có nguồn chính xác `Open-Meteo Hà Nội` được gắn `hanoi`; các nguồn khác không được tự gán. Báo cáo được lưu cùng mã địa điểm; các báo cáo tạo trước bộ chọn được giữ và gắn Hà Nội. Có thể chạy `location_schema.sql` rồi `report_schema.sql` trong SSMS nếu tài khoản ứng dụng không có quyền thay đổi schema.
+`location_schema.sql` chuẩn bị bảng `dbo.DiaDiem` và thêm `MaDiaDiem`, `ChiTiet` vào `NguonDL`. Bản ghi cũ có nguồn chính xác `Open-Meteo Hà Nội` được gắn `hanoi`. Các nguồn khác giữ nguyên. Báo cáo được lưu cùng mã địa điểm. Báo cáo tạo trước bộ chọn được giữ và gắn Hà Nội.
+
+### Chuẩn bị schema bổ sung trong SSMS
+
+Sau khi có các bảng gốc, nếu schema bổ sung còn thiếu bảng, cột hoặc chỉ mục và tài khoản chạy ứng dụng thiếu quyền tạo hoặc sửa chúng, người quản trị SQL cần chạy ba file dưới đây trước lần đầu dùng các API liên quan. Trong SSMS, chọn database khớp `DB_NAME` vì cả ba file đều chạy trên database đang chọn.
+
+| Thứ tự | File | Thành phần |
+|---|---|---|
+| 1 | [`location_schema.sql`](../location_schema.sql) | Danh mục địa điểm và trường snapshot trong `NguonDL` |
+| 2 | [`report_schema.sql`](../report_schema.sql) | Báo cáo đã lưu theo địa điểm |
+| 3 | [`air_map_schema.sql`](../air_map_schema.sql) | Mẫu AQI của bản đồ |
+
+Ứng dụng vẫn chạy các script ở lần đầu dùng từng nhóm API trong mỗi tiến trình. Tài khoản chạy ứng dụng cần quyền đọc và ghi để cập nhật danh mục, gắn địa điểm cho bản ghi cũ và lưu số liệu, mẫu AQI hoặc báo cáo. Kết quả 200 từ `/api/health` chỉ xác nhận truy vấn `SELECT 1`.
 
 ## Bản đồ theo địa điểm
 
