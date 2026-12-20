@@ -95,5 +95,4 @@ class LocationStore:
                                        (MaDiaDiem, Ten, Nhom, ViDo, KinhDo, ViDoTiengOn, KinhDoTiengOn, TenKhuVucTiengOn, ChiTiet)
                                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                                 place["MaDiaDiem"], *values, place["MaDiaDiem"], place["MaDiaDiem"], *values)
-                conn.commit()
             self.ready = True

@@ -106,7 +106,7 @@ class EnvironmentSourceTests(unittest.TestCase):
         self.assertIsNone(saved["DuLieu"]["ThoiGianNguonThoiTiet"])
         self.assertIsNone(saved["DuLieu"]["ThoiGianNguonKhongKhi"])
         self.assertEqual(saved["DuLieu"]["PM25"], 15.7)
-        conn.commit.assert_called_once_with()
+        conn.__exit__.assert_called_once_with(None, None, None)
         conn.close.assert_called_once_with()
 
     def test_missing_values_remain_none_without_an_aqi_estimate(self):

@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import json
+import math
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -24,6 +25,21 @@ class AirGridTests(unittest.TestCase):
         self.assertGreaterEqual(lats[-1], 22)
         self.assertLessEqual(lons[0], 103)
         self.assertGreaterEqual(lons[-1], 109)
+
+    def test_aligned_bounds_keep_full_resolution_at_the_point_limit(self):
+        lats, lons, step = make_grid((20.4, 103.2, 25.6, 108.4))
+
+        self.assertEqual(step, .4)
+        self.assertEqual(len(lats) * len(lons), MAX_POINTS)
+        self.assertEqual((lats[0], lons[0], lats[-1], lons[-1]), (20.4, 103.2, 25.6, 108.4))
+
+    def test_distinct_bounds_next_to_grid_lines_keep_two_samples_per_axis(self):
+        lats, lons, step = make_grid((6.8, 103.2, math.nextafter(6.8, math.inf),
+                                      math.nextafter(103.2, math.inf)))
+
+        self.assertEqual(step, .4)
+        self.assertEqual(lats, [6.8, 7.2])
+        self.assertEqual(lons, [103.2, 103.6])
 
     def test_invalid_and_outside_bounds_do_not_trigger_country_wide_sampling(self):
         for bounds in [(True, 100, 22, 108), (float('nan'), 100, 22, 108), (24, 100, 20, 108), (20, 100, 91, 108)]:
@@ -300,6 +316,24 @@ class AirStoredSampleTests(unittest.TestCase):
             samples, _ = self.repo.get_samples([(21, 105), (22, 106)])
         self.assertEqual(samples[second['MaViTri']], second)
         self.assertEqual(get.call_args.kwargs['params']['latitude'], '21')
+
+    def test_corrupt_newest_row_reuses_latest_good_sample_in_the_same_hour(self):
+        newest_good = {**self.sample, 'ThoiGianLay': (self.now - timedelta(minutes=5)).isoformat()}
+        older_good = normalize_samples([(21, 105)], {'current': {'us_aqi': 85}},
+                                       self.now - timedelta(minutes=10))[0]
+        self.cursor.fetchall.return_value = [
+            (self.key, '{'), (self.key, json.dumps(newest_good)), (self.key, json.dumps(older_good)),
+        ]
+
+        with patch('air_quality_map.requests.get', side_effect=requests.ConnectionError('offline')) as get:
+            samples, warning = self.repo.get_samples([(21, 105)])
+
+        get.assert_not_called()
+        self.assertIsNone(warning)
+        self.assertEqual(samples[self.key], newest_good)
+        self.assertEqual(self.repo.cache[self.key], newest_good)
+        query = self.cursor.execute.call_args.args[0]
+        self.assertIn('ORDER BY MaViTri, ThoiGianLay DESC, MaMau DESC', query)
 
     def test_future_memory_sample_is_not_served_after_clock_moves_back(self):
         self.repo.cache[self.key] = {**self.sample, 'ThoiGianLay': (self.now + timedelta(seconds=1)).isoformat()}

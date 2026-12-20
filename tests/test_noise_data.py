@@ -3,12 +3,16 @@
 from copy import deepcopy
 import io
 import json
+import lzma
 import math
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 import zipfile
+import zlib
 
 import requests
 
@@ -51,6 +55,16 @@ class NoiseGeoJSONTests(unittest.TestCase):
                 with zipfile.ZipFile(io.BytesIO(archive_bytes(document))) as archive:
                     with self.assertRaises(ValueError):
                         read_cells(archive)
+
+    def test_unreadable_areas_members_are_reported_as_bad_source_data(self):
+        raw = archive_bytes({'features': []})
+        errors = (EOFError, lzma.LZMAError, RuntimeError, zlib.error)
+        for error in errors:
+            with self.subTest(error=error), zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                with patch.object(archive, 'read', side_effect=error('unreadable member')):
+                    with self.assertRaises(ValueError) as caught:
+                        read_cells(archive)
+                self.assertIsInstance(caught.exception.__cause__, error)
 
     def test_zip_without_an_areas_geojson_file_is_not_valid_noise_data(self):
         for files in ({}, {'README.txt': 'private response'}, {'track.geojson': '{"features": []}'}):
@@ -193,6 +207,65 @@ class NoiseGeoJSONTests(unittest.TestCase):
             self.assertEqual(result['DoGanNhat'], '2023-01-02T00:00:00Z')
             self.assertEqual(result['SoLanDo'], 2)
 
+    def test_future_cache_retries_by_elapsed_time_and_keeps_history_on_failure(self):
+        cached = archive_bytes({'features': [self.feature]})
+        updated_feature = deepcopy(self.feature)
+        updated_feature['properties'].update(laeq=64, last_measure_ISO_8601='2023-02-01T00:00:00Z')
+        replacement = archive_bytes({'features': [updated_feature]})
+        response = MagicMock(content=replacement)
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(cached)
+            mtime = 1_700_000_000
+            os.utime(store.path, (mtime, mtime))
+            with patch('noise_data.time.time', return_value=mtime - 60) as wall_clock, \
+                    patch('noise_data.time.monotonic', return_value=0) as elapsed_clock, \
+                    patch('noise_data.requests.get', side_effect=[requests.ConnectionError('offline'), response]) as get:
+                with self.assertLogs('noise_data', level='ERROR'):
+                    original = store.get(location, 2)
+                get.assert_called_once()
+                self.assertEqual((original['TiengOn'], original['DoGanNhat']), (60, '2023-01-02T00:00:00Z'))
+                self.assertEqual(store.path.read_bytes(), cached)
+
+                wall_clock.return_value = mtime + 86400 + 1200
+                elapsed_clock.return_value = 599
+                self.assertEqual(store.get(location, 2), original)
+                get.assert_called_once()
+
+                wall_clock.return_value = mtime - 120
+                elapsed_clock.return_value = 600
+                refreshed = store.get(location, 2)
+                self.assertEqual(get.call_count, 2)
+                self.assertEqual((refreshed['TiengOn'], refreshed['DoGanNhat']), (64, '2023-02-01T00:00:00Z'))
+                self.assertEqual(store.path.read_bytes(), replacement)
+
+    def test_unreadable_download_keeps_the_previous_cache_and_its_historical_times(self):
+        cached = archive_bytes({'features': [self.feature]})
+        response = MagicMock(content=archive_bytes({'features': []}))
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        read = zipfile.ZipFile.read
+
+        def read_member(archive, name):
+            if archive.filename is None:
+                raise zlib.error('damaged compression stream')
+            return read(archive, name)
+
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(cached)
+            now = store.path.stat().st_mtime + 86401
+            with patch('noise_data.time.time', return_value=now), \
+                    patch('noise_data.requests.get', return_value=response) as get, \
+                    patch.object(zipfile.ZipFile, 'read', autospec=True, side_effect=read_member), \
+                    self.assertLogs('noise_data', level='ERROR'):
+                result = store.get(location, 2)
+            get.assert_called_once()
+            self.assertEqual(store.path.read_bytes(), cached)
+            self.assertEqual((result['TiengOn'], result['DoGanNhat']), (60, '2023-01-02T00:00:00Z'))
+
     def test_unrelated_zip_download_does_not_replace_a_usable_cache(self):
         cached = archive_bytes({'type': 'FeatureCollection', 'features': [self.feature]})
         stream = io.BytesIO()
@@ -226,9 +299,17 @@ class NoiseGeoJSONTests(unittest.TestCase):
                     patch('noise_data.requests.get') as get:
                 expected = store.get(location, 2)
                 cells = store.cells
-                store.path.write_bytes(b'corrupt zip')
+                with zipfile.ZipFile(store.path, 'w') as archive:
+                    depth = sys.getrecursionlimit() * 2
+                    archive.writestr('test.areas.geojson', '[' * depth + '0' + ']' * depth)
                 # Force a reload even on filesystems with coarse mtime resolution.
                 store.loaded_mtime = -1
+                with self.assertLogs('noise_data', level='ERROR'):
+                    self.assertEqual(store.get(location, 2), expected)
+                self.assertIs(store.cells, cells)
+                self.assertEqual(store.loaded_mtime, -1)
+
+                store.path.write_bytes(b'corrupt zip')
                 with self.assertLogs('noise_data', level='ERROR'):
                     self.assertEqual(store.get(location, 2), expected)
                 self.assertIs(store.cells, cells)
@@ -253,7 +334,8 @@ class NoiseGeoJSONTests(unittest.TestCase):
             store.path = Path(folder) / 'noise.zip'
             store.path.write_bytes(cached)
             now = store.path.stat().st_mtime + 10
-            with patch('noise_data.time.time', return_value=now):
+            with patch('noise_data.time.time', return_value=now), \
+                    patch('noise_data.time.monotonic', return_value=100):
                 expected = store.get(location, 2)
                 store.path.unlink()
                 with patch('noise_data.requests.get', side_effect=requests.ConnectionError('offline')) as get:
@@ -265,8 +347,43 @@ class NoiseGeoJSONTests(unittest.TestCase):
 
                 cold = NoiseData()
                 cold.path = store.path
-                cold.last_attempt = now
+                cold.last_attempt = store.last_attempt
                 self.assertIsNone(cold.get(location, 2))
+
+    def test_cache_metadata_error_keeps_loaded_cells(self):
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            store.path.write_bytes(archive_bytes({'features': [self.feature]}))
+            mtime = store.path.stat().st_mtime
+            with patch('noise_data.time.time', return_value=mtime + 10), \
+                    patch('noise_data.requests.get') as get:
+                expected = store.get(location, 2)
+                self.assertEqual(expected['TiengOn'], 60)
+                cells = store.cells
+                with patch.object(type(store.path), 'stat', side_effect=PermissionError('cache unavailable')), \
+                        self.assertLogs('noise_data', level='ERROR'):
+                    self.assertEqual(store.get(location, 2), expected)
+                self.assertIs(store.cells, cells)
+                self.assertEqual(store.loaded_mtime, mtime)
+                self.assertEqual(store.get(location, 2), expected)
+                get.assert_not_called()
+
+    def test_successful_download_populates_disk_and_loaded_cells(self):
+        raw = archive_bytes({'features': [self.feature]})
+        response = MagicMock(content=raw)
+        location = {'ViDo': 21, 'KinhDo': 105, 'TenKhuVucTiengOn': 'Khu thử'}
+        with tempfile.TemporaryDirectory() as folder:
+            store = NoiseData()
+            store.path = Path(folder) / 'noise.zip'
+            with patch('noise_data.requests.get', return_value=response) as get:
+                result = store.get(location, 2)
+                self.assertEqual((result['TiengOn'], result['DoGanNhat']), (60, '2023-01-02T00:00:00Z'))
+                self.assertEqual(store.path.read_bytes(), raw)
+                self.assertEqual(store.loaded_mtime, store.path.stat().st_mtime)
+                self.assertEqual(store.get(location, 2), result)
+                get.assert_called_once()
 
     def test_corrupt_disk_without_loaded_cells_still_means_missing_noise(self):
         with tempfile.TemporaryDirectory() as folder:

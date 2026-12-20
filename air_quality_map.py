@@ -1,5 +1,6 @@
 """Regional model samples for a georeferenced AQI overlay, cached in SQL."""
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 import json
 import math
 import logging
@@ -45,15 +46,17 @@ def make_grid(bounds):
     north, east = min(north, COVERAGE[2]), min(east, COVERAGE[3])
     if south >= north or west >= east:
         return [], [], .4
-    step = .4
+    # Preserve decimal grid lines and bounds when choosing the enclosing indices.
+    south, west, north, east = (Decimal(str(bound)) for bound in (south, west, north, east))
+    step = Decimal("0.4")
     while True:
         first_lat, last_lat = math.floor(south / step), math.ceil(north / step)
         first_lon, last_lon = math.floor(west / step), math.ceil(east / step)
         if (last_lat - first_lat + 1) * (last_lon - first_lon + 1) <= MAX_POINTS:
             break
         step *= 2
-    return ([round(i * step, 6) for i in range(first_lat, last_lat + 1)],
-            [round(i * step, 6) for i in range(first_lon, last_lon + 1)], step)
+    return ([float(i * step) for i in range(first_lat, last_lat + 1)],
+            [float(i * step) for i in range(first_lon, last_lon + 1)], float(step))
 
 
 def point_key(lat, lon):
@@ -128,7 +131,6 @@ class AirMapRepository:
             return
         with closing(self.connection_factory()) as conn, conn:
             conn.cursor().execute(Path(__file__).with_name("air_map_schema.sql").read_text(encoding="utf-8"))
-            conn.commit()
         self.ready = True
 
     def get_samples(self, points):
@@ -142,24 +144,26 @@ class AirMapRepository:
             # Reuse this hour's samples across places, pans and server restarts.
             self.cache = {key: value for key, value in self.cache.items()
                           if valid_cached_sample(key, value, hour, now)}
-            unknown = [key for key in keys if key not in self.cache]
+            unknown = set(keys).difference(self.cache)
             if unknown:
                 with closing(self.connection_factory()) as conn, conn:
                     cur = conn.cursor()
                     placeholders = ",".join("?" for _ in unknown)
-                    cur.execute(f"""WITH latest AS (
-                        SELECT MaViTri, ChiTiet, ROW_NUMBER() OVER
-                            (PARTITION BY MaViTri ORDER BY ThoiGianLay DESC, MaMau DESC) AS rn
+                    cur.execute(f"""SELECT MaViTri, ChiTiet
                         FROM dbo.MauBanDoKhongKhi WHERE ThoiGianLay >= ? AND ThoiGianLay <= ?
-                            AND MaViTri IN ({placeholders})
-                    ) SELECT MaViTri, ChiTiet FROM latest WHERE rn = 1""", hour, now, *unknown)
+                            AND US_AQI IS NOT NULL AND MaViTri IN ({placeholders})
+                        ORDER BY MaViTri, ThoiGianLay DESC, MaMau DESC""", hour, now, *unknown)
+                    # A corrupt newer row can hide a usable sample from the same hour.
                     for key, content in cur.fetchall():
+                        if key not in unknown:
+                            continue
                         try:
                             sample = json.loads(content)
                         except (ValueError, TypeError, RecursionError):
                             continue
-                        if key in unknown and valid_cached_sample(key, sample, hour, now):
+                        if valid_cached_sample(key, sample, hour, now):
                             self.cache[key] = sample
+                            unknown.remove(key)
             missing = [point for point in points if point_key(*point) not in self.cache]
             warning = None
             if missing:
@@ -193,7 +197,6 @@ class AirMapRepository:
                                 sample["MaViTri"], sample["ViDo"], sample["KinhDo"], now,
                                 sample["ThoiGianNguon"], sample["US_AQI"], sample["PM25"],
                                 content)
-                        conn.commit()
                     self.cache.update({sample["MaViTri"]: sample for sample in samples})
             if any(self.cache.get(key, {}).get("US_AQI") is None for key in keys):
                 warning = "Chưa tải đủ dữ liệu chất lượng không khí; các vùng thiếu được để trống."

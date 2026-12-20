@@ -183,12 +183,56 @@ class StoredReportTests(unittest.TestCase):
         self.conn = MagicMock()
         self.conn.__enter__.return_value = self.conn
         self.cursor = self.conn.cursor.return_value
+        self.convert_rows = MagicMock(return_value=[])
         application = Flask(__name__)
-        application.register_blueprint(create_report_blueprint(lambda: self.conn, lambda cursor: []))
+        application.register_blueprint(create_report_blueprint(lambda: self.conn, self.convert_rows))
         self.client = application.test_client()
         schema = patch("environment_reports.ReportRepository.ensure_schema")
         schema.start()
         self.addCleanup(schema.stop)
+
+    def test_alerts_with_missing_types_and_times_can_be_saved_and_reopened(self):
+        collected = "2026-12-16T09:00:00"
+        rows = [{"Manguon": 9, "TenNguon": "Open-Meteo Hà Nội", "ThoiGian": collected}]
+        alerts = [
+            {"Macanhbao": 4, "Manguon": 9, "LoaiCanhBao": None, "MucDo": "Cao", "ThoiGian": None},
+            {"Macanhbao": 3, "Manguon": 9, "LoaiCanhBao": "PM2.5", "MucDo": "Cao", "ThoiGian": collected},
+            {"Macanhbao": 2, "Manguon": 9, "LoaiCanhBao": "PM2.5", "MucDo": None, "ThoiGian": None},
+            {"Macanhbao": 1, "Manguon": 9, "LoaiCanhBao": None, "MucDo": None, "ThoiGian": None},
+        ]
+        self.convert_rows.side_effect = [rows, alerts]
+        self.cursor.fetchone.return_value = (17,)
+        with patch("environment_reports.datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime(2026, 12, 16, 10)
+            response = self.client.post("/api/baocao", json={"days": 1})
+
+        self.assertEqual(response.status_code, 201)
+        report = response.get_json()
+        self.assertEqual(report["CanhBao"], [alerts[1], alerts[0], *alerts[2:]])
+        self.assertEqual(report["TongQuan"]["SoCanhBao"], 4)
+        self.assertEqual(report["CanhBaoTheoLoai"], [
+            {"LoaiCanhBao": "PM2.5", "SoCanhBao": 2, "SoCanhBaoCao": 1, "GanNhat": collected},
+            {"LoaiCanhBao": None, "SoCanhBao": 2, "SoCanhBaoCao": 1, "GanNhat": None},
+        ])
+        self.conn.commit.assert_not_called()
+        self.conn.__exit__.assert_called_once_with(None, None, None)
+        insert = self.cursor.execute.call_args.args
+        self.assertIn("INSERT INTO dbo.BaoCaoMT", insert[0])
+        self.cursor.fetchone.return_value = (insert[-2],)
+        reopened = self.client.get("/api/baocao/17")
+        self.assertEqual(reopened.status_code, 200)
+        self.assertEqual(reopened.get_json(), report)
+
+    def test_save_returns_503_when_the_transaction_commit_fails(self):
+        self.cursor.fetchone.return_value = (17,)
+        self.conn.__exit__.side_effect = pyodbc.Error("report commit failed")
+        with self.assertLogs(self.client.application.logger, level="ERROR"):
+            response = self.client.post("/api/baocao", json={"days": 1})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("MaBaoCao", response.get_json())
+        self.conn.commit.assert_not_called()
+        self.conn.__exit__.assert_called_once_with(None, None, None)
+        self.conn.close.assert_called_once_with()
 
     def test_corrupt_stored_content_returns_503_without_exposing_it(self):
         for content in (None, '{"private":', "null", "[]", "12", "true", '"private"',
@@ -239,6 +283,23 @@ class StoredReportTests(unittest.TestCase):
                     response = self.client.get("/api/baocao/17")
                 self.assertEqual(response.status_code, 503)
                 self.assertNotIn("private", response.get_data(as_text=True))
+
+    def test_malformed_saved_analysis_sections_are_not_returned(self):
+        report = build_report([], [], 7, datetime(2026, 12, 16, 10))
+        object_lists = ("ChiSo", "XuHuong", "CanhBaoTheoLoai", "QuyHoach", "XuLySuCo", "Nguon")
+        invalid_sections = [(field, value) for field in object_lists for value in ({}, ["private"])]
+        invalid_sections += [("TongQuan", None), ("TongQuan", []), ("GhiChu", {}), ("GhiChu", [{}])]
+        for field, value in invalid_sections:
+            with self.subTest(field=field, value=value):
+                saved = {**report, field: value}
+                self.cursor.fetchone.return_value = (json.dumps(saved),)
+                self.conn.reset_mock()
+                with self.assertLogs(level="ERROR"):
+                    response = self.client.get("/api/baocao/17")
+                self.assertEqual(response.status_code, 503)
+                self.assertNotIn("private", response.get_data(as_text=True))
+                self.conn.close.assert_called_once_with()
+                self.conn.commit.assert_not_called()
 
     def test_matching_and_legacy_measurements_keep_their_saved_values(self):
         for rows in ([], [{"MaDiaDiem": "tphcm", "PM25": 0,
