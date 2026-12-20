@@ -9,6 +9,10 @@ import time
 from unittest.mock import patch
 
 import chatbot
+from chat_answer_checks import semantic_violations
+from chat_briefing import compact_messages as grounded_v12_messages
+from chat_briefing_v15 import compact_messages as grounded_v15_messages
+from chat_briefing_v16 import compact_messages as grounded_v16_messages
 from chat_knowledge import normalized, reference_context
 from chat_output import clean_reply, has_dangling_intro
 from location_catalog import get_location
@@ -16,7 +20,12 @@ from native_chatbot import NativeChatbot
 
 
 ROOT = Path(__file__).resolve().parent
-ASSESSMENT_VERSION = 9
+ASSESSMENT_VERSION = 10
+PROMPT_BUILDERS = {
+    "grounded-v12": grounded_v12_messages,
+    "grounded-v15": grounded_v15_messages,
+    "grounded-v16": grounded_v16_messages,
+}
 CASES = [
     {"id": "explain_aqi", "question": "Bạn giải thích AQI kiểu dễ hiểu cho mình được không?",
      "required_any": [["AQI"], ["không khí", "ô nhiễm"]], "forbidden": ["175", "45.4"]},
@@ -93,11 +102,17 @@ def compare_answers(before, results, baseline_average_words):
             "eligible_for_manual_review": not regressions and passed >= baseline_passed}
 
 
-def messages_for(case):
-    snapshot = {"DiaDiem": get_location("hanoi"), "ThoiGian": "2026-10-19T09:00:00",
-                "DuLieu": {"US_AQI": 175, "PM25": 45.4, "PM10": 60, "NhietDo": 24.8,
-                           "DoAm": 95, "TiengOn": 74.99, **case.get("readings", {})}}
+def _snapshot(case):
+    return {"DiaDiem": get_location("hanoi"), "ThoiGian": "2026-10-19T09:00:00",
+            "DuLieu": {"US_AQI": 175, "PM25": 45.4, "PM10": 60, "NhietDo": 24.8,
+                       "DoAm": 95, "TiengOn": 74.99, **case.get("readings", {})}}
+
+
+def messages_for(case, prompt_profile="legacy"):
+    snapshot = _snapshot(case)
     question, history = case["question"], case.get("history", [])
+    if prompt_profile != "legacy":
+        return PROMPT_BUILDERS[prompt_profile](question, history, snapshot)
     fields = chatbot._requested_fields(question, history)
     weather_only = bool(fields) and set(fields) <= {"NhietDo", "DoAm"}
     context = ("Dữ liệu bảng giám sát do ứng dụng cung cấp:\n"
@@ -112,7 +127,7 @@ def assess(case, result, elapsed):
     raw = result["reply"]
     reply = clean_reply(raw)
     text = normalized(reply)
-    violations = []
+    violations = semantic_violations(reply)
     for alternatives in case.get("required_any", []):
         if not any((normalized(value) in text) if normalized(value) else (value in reply) for value in alternatives):
             violations.append("missing: " + " / ".join(alternatives))
@@ -190,11 +205,18 @@ def main():
     parser.add_argument("--extra-cases", type=Path, help="Additional held-out consultation cases, used equally for both models")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--through-app", action="store_true", help="Evaluate the actual answer pipeline, including verified data/knowledge replies")
+    parser.add_argument("--prompt-profile", choices=("legacy", *PROMPT_BUILDERS),
+                        help="Choose the prompt profile used for the comparison")
     args = parser.parse_args()
     scope = "application_pipeline" if args.through_app else "core_generation_without_deterministic_replies"
+    prompt_profile = args.prompt_profile or (chatbot.MODEL_PROMPT_PROFILE if args.through_app else "legacy")
+    if args.through_app and prompt_profile == "grounded-v12":
+        parser.error("grounded-v12 is only available for direct evaluation")
     try:
         cases, cases_sha256 = evaluation_cases(args.extra_cases)
         baseline = load_comparison(args.compare, scope, cases) if args.compare else None
+        if baseline is not None and baseline.get("prompt_profile") != prompt_profile:
+            raise ValueError("Compare the same prompt profile for both models")
     except ValueError as exc:
         parser.error(str(exc))
     if args.threads < 1:
@@ -205,20 +227,18 @@ def main():
         for case in cases:
             started = time.monotonic()
             if args.through_app:
-                snapshot = {"DiaDiem": get_location("hanoi"), "ThoiGian": "2026-10-19T09:00:00",
-                            "DuLieu": {"US_AQI": 175, "PM25": 45.4, "PM10": 60, "NhietDo": 24.8,
-                                       "DoAm": 95, "TiengOn": 74.99, **case.get("readings", {})}}
-                with patch.object(chatbot, "_load_runtime", return_value=runtime):
-                    result = chatbot._generate(case["question"], case.get("history", []), snapshot)
+                with patch.object(chatbot, "_load_runtime", return_value=runtime), \
+                        patch.object(chatbot, "MODEL_PROMPT_PROFILE", prompt_profile):
+                    result = chatbot._generate(case["question"], case.get("history", []), _snapshot(case))
             else:
-                result = runtime.generate(messages_for(case), 192)
+                result = runtime.generate(messages_for(case, prompt_profile), 192)
             record = assess(case, result, time.monotonic() - started)
             results.append(record)
             print(json.dumps(record, ensure_ascii=False), flush=True)
     finally:
         runtime.close()
     report = {"model": str(args.model), "evaluation_scope": scope,
-              "prompt_profile": args.prompt_profile,
+              "prompt_profile": prompt_profile,
               "assessment_version": ASSESSMENT_VERSION,
               "cases_sha256": cases_sha256, "inference_threads": args.threads,
               "case_count": len(results), "passed": sum(record["passed"] for record in results),

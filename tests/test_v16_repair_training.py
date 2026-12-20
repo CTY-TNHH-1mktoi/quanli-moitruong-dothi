@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -8,7 +9,7 @@ from prepare_xanhnon_v16_repair import new_rows,LOCATIONS
 from train_xanhnon import adapter_metadata
 
 
-DATA=Path('D:/XanhNon-auto-training/qwen3-4b-v16-repair-data-20261024-reviewed')
+DATA = Path(os.getenv('XANHNON_TEST_FIXTURES', 'D:/XanhNon-auto-training')) / 'qwen3-4b-v16-repair-data-20261024-reviewed'
 
 
 class RepairTrainingTests(unittest.TestCase):

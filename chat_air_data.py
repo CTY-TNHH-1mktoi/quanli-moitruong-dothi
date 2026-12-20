@@ -33,7 +33,7 @@ def local_now():
 def source_moment(value):
     """Parse a source clock without rounding sub-microsecond values or dates."""
     if not isinstance(value, str) or not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?", value):
+            r"\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?", value):
         return None
     try:
         moment = datetime.fromisoformat(value)
@@ -42,16 +42,21 @@ def source_moment(value):
         return None
 
 
+def is_current_source_time(value, now=None):
+    """Accept source clocks from less than an hour ago, in Vietnam time."""
+    moment = source_moment(value)
+    if moment is None:
+        return False
+    age = ((now or local_now()).astimezone(VN_TIME) - moment).total_seconds()
+    return 0 <= age < CURRENT_MAX_AGE_SECONDS
+
+
 def current_air(data, now=None):
     """Use the source clock, rather than fetch time, to accept current readings."""
     current = data.get("current") if isinstance(data, dict) else None
-    if not isinstance(current, dict):
-        return {}
-    moment = source_moment(current.get("time"))
-    if moment is None:
-        return {}
-    age = ((now or local_now()).astimezone(VN_TIME) - moment).total_seconds()
-    return current if 0 <= age < CURRENT_MAX_AGE_SECONDS else {}
+    if isinstance(current, dict) and is_current_source_time(current.get("time"), now):
+        return current
+    return {}
 
 
 def number(value):

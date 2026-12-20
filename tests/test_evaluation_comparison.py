@@ -1,8 +1,12 @@
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import evaluate_xanhnon as evaluation
 from evaluate_xanhnon import evaluation_cases, load_comparison, assess, compare_answers
 
 
@@ -114,6 +118,33 @@ class EvaluationComparisonTests(unittest.TestCase):
                 load_comparison(path, "application_pipeline", cases)
             with self.assertRaisesRegex(ValueError, "same evaluation scope"):
                 load_comparison(path, "core_generation_without_deterministic_replies", cases)
+
+    def test_direct_evaluation_reports_and_uses_selected_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "evaluation.json"
+            argv = ["evaluate_xanhnon.py", "--model", str(Path(directory) / "mock.gguf"),
+                    "--output", str(output), "--prompt-profile", "grounded-v15"]
+            with patch("sys.argv", argv), patch.object(evaluation, "NativeChatbot") as factory, \
+                    redirect_stdout(io.StringIO()):
+                runtime = factory.return_value
+                runtime.generate.return_value = {"reply": "Dữ liệu kiểm tra.", "truncated": False}
+                evaluation.main()
+            cases, _ = evaluation_cases()
+            self.assertEqual(runtime.generate.call_count, len(cases))
+            for call, case in zip(runtime.generate.call_args_list, cases, strict=True):
+                self.assertEqual(call.args, (evaluation.messages_for(case, "grounded-v15"), 192))
+            runtime.close.assert_called_once()
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["prompt_profile"], "grounded-v15")
+            self.assertEqual(report["assessment_version"], evaluation.ASSESSMENT_VERSION)
+
+    def test_weather_units_do_not_borrow_a_label_from_the_previous_sentence(self):
+        case = next(case for case in evaluation_cases()[0] if case["id"] == "current_weather")
+        for reply in ("Độ ẩm khá cao. Trời đang 24,8 °C, độ ẩm 95%.",
+                      "Nhiệt độ khá cao. Giá trị 95% là số đo độ ẩm. Trời đang 24.8 °C."):
+            with self.subTest(reply=reply):
+                result = assess(case, {"reply": reply, "truncated": False}, 0)
+                self.assertTrue(result["passed"], result["violations"])
 
 
 if __name__ == "__main__":
