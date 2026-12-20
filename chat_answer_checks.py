@@ -14,9 +14,9 @@ def semantic_violations(reply):
     result = []
     if re.search(r'\bpm25\b\s+(?:la|chinh la|duoc hieu la)\s+(?:(?:chi so|muc|gia tri|ti le|phan tram)\s+)?do am\b', text):
         result.append('incorrect_PM25_identified_as_humidity')
-    if re.search(r'\bdo am\b(?:(?!\bnhiet do\b|%|[;!?\n]).){0,55}?-?\d+(?:[.,]\d+)?\s*(?:°\s*c|do c\b)', factual):
+    if re.search(r'\bdo am\b(?:(?!\bnhiet do\b|%|[;!?\n]|\.\s).){0,55}?-?\d+(?:[.,]\d+)?\s*(?:°\s*c|do c\b)', factual):
         result.append('incorrect_temperature_unit_assigned_to_humidity')
-    if re.search(r'\bnhiet do\b(?:(?!\bdo am\b|°|[;!?\n]).){0,55}?-?\d+(?:[.,]\d+)?\s*%', factual):
+    if re.search(r'\bnhiet do\b(?:(?!\bdo am\b|°|[;!?\n]|\.\s).){0,55}?-?\d+(?:[.,]\d+)?\s*%', factual):
         result.append('incorrect_humidity_unit_assigned_to_temperature')
     if re.search(r'\bepa (?:la )?(?:trung tam|bo y te|vien y te)\b', text):
         result.append('invented_EPA_agency_name')
