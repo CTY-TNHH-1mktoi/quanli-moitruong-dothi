@@ -378,12 +378,14 @@ def _mentions_other_location(message, location):
     return any(place['MaDiaDiem']!=location.get('MaDiaDiem') for _,_,place in mentions)
 
 
+_HISTORICAL_TIME = re.compile(r"\b(hom qua|hom kia|lich su|qua khu|truoc day|luc truoc|"
+                              r"(?:ngay|tuan|thang|nam) (?:truoc|roi))\b")
+
+
 def _historical_particle_request(message, history):
     question = _plain_question(without_locations(message))
-    if not re.search(r"\b(hom qua|hom kia|lich su|qua khu|truoc day|luc truoc|"
-                     r"(?:ngay|tuan|thang|nam) (?:truoc|roi))\b", question):
-        return False
-    return bool({"PM25", "PM10"}.intersection(_requested_fields(message, history) or ()))
+    return (bool(_HISTORICAL_TIME.search(question))
+            and bool({"PM25", "PM10"}.intersection(_requested_fields(message, history) or ())))
 
 
 def _current_particle_location_reply(message, history, snapshot):
@@ -772,6 +774,8 @@ def _reading_followup_question(message, history):
     _, mentions = location_mentions(message)
     if len({place['MaDiaDiem'] for _, _, place in mentions}) > 1:
         return None
+    readings = set(_requested_fields(label) or ())
+    particle_followup = bool(readings) and readings <= {"PM25", "PM10"}
     for index in range(len(history) - 1, -1, -1):
         turn = history[index]
         if turn.get('role') != 'user' or social_intent(turn['content']):
@@ -779,10 +783,12 @@ def _reading_followup_question(message, history):
         previous = _dialogue_question(turn['content'], history[:index])
         prior_text = _plain_question(without_locations(
             without_clock(previous) if explicit_clock(previous) else previous))
-        # Hypotheses, definitions and historical questions are not live readings.
+        past = _HISTORICAL_TIME.search(prior_text) if particle_followup else None
+        # Only particle follow-ups keep historical periods through this path.
         if (re.search(r'\b(gia su|gia dinh|neu|vi du|minh hoa|la gi|nghia la gi|'
-                      r'tai sao|vi sao|cach|so sanh|hom qua|lich su|truoc day)\b',
+                      r'tai sao|vi sao|cach|so sanh)\b',
                       prior_text)
+                or (not past and re.search(r'\b(hom qua|lich su|truoc day)\b', prior_text))
                 or re.search(r'\b(?:us aqi|aqi|pm2 ?5|pm10|nhiet do|do am)\s*'
                              r'(?:(?:la|len|bang|o muc|=|:)\s*)?-?\d',
                              _plain_question(without_locations(without_time_choices(previous))))
@@ -805,7 +811,7 @@ def _reading_followup_question(message, history):
         period = None if now_requested else future_period(message)
         if not period and not now_requested:
             period = ('hôm nay' if re.search(r'\bhom nay\b', question)
-                      else None if unresolved_time else future_period(previous))
+                      else None if unresolved_time else past[0] if past else future_period(previous))
         clock = None if now_requested else (explicit_clock(message) or
                                             (None if unresolved_time or has_day_period(message) or relative_duration(message)
                                              else explicit_clock(previous)))

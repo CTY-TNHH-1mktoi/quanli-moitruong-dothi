@@ -85,11 +85,14 @@ class CurrentWeatherMissingTests(unittest.TestCase):
                 self.assertEqual(self.snapshot, original)
 
     def test_weather_source_time_just_inside_one_hour_is_kept_with_original_offset(self):
-        stamp = (self.now - timedelta(seconds=3599)).astimezone(timezone.utc).isoformat()
-        self.snapshot["DuLieu"]["ThoiGianNguonThoiTiet"] = stamp
-        result = backend.chat_snapshot(get_location("hanoi"), "Nhiệt độ hiện tại bao nhiêu?", [])
-        self.assertEqual(result["DuLieu"]["ThoiGianNguonThoiTiet"], stamp)
-        self.assertEqual(result["DuLieu"]["NhietDo"], -3)
+        clock = (self.now - timedelta(seconds=3599)).astimezone(timezone.utc)
+        for separator in ("T", "t", " "):
+            with self.subTest(separator=separator):
+                stamp = clock.isoformat(sep=separator)
+                self.snapshot["DuLieu"]["ThoiGianNguonThoiTiet"] = stamp
+                result = backend.chat_snapshot(get_location("hanoi"), "Nhiệt độ hiện tại bao nhiêu?", [])
+                self.assertEqual(result["DuLieu"]["ThoiGianNguonThoiTiet"], stamp)
+                self.assertEqual(result["DuLieu"]["NhietDo"], -3)
 
 
 if __name__ == "__main__":
