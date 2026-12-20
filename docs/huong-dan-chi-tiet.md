@@ -9,7 +9,7 @@ Backend Flask gọi Open-Meteo và NoiseCapture, lưu vào SQL Server; frontend 
 
 ## Dữ liệu và kiến thức Xanh Non
 
-Đã bổ sung bộ hội thoại tiếng Việt có lọc và mẫu hỏi đáp môi trường tại `data/xanhnon/`. Chatbot tra cứu 20 chủ đề có nguồn qua `chat_knowledge.py`; số đo hiện tại vẫn đọc từ bảng giám sát. Hai bộ hội thoại gốc dùng cho fine-tune, không làm nguồn khẳng định về AQI. Chuẩn bị dữ liệu không tự thay trọng số mô hình. Xem [hướng dẫn dữ liệu và LoRA](../data/xanhnon/README.md).
+Đã bổ sung bộ hội thoại tiếng Việt có lọc và mẫu hỏi đáp môi trường tại `data/xanhnon/`. Chatbot tra cứu 26 mục có nguồn qua `chat_knowledge.py`, gồm 6 mục hướng dẫn biện pháp thực hành. Số đo hiện tại vẫn đọc từ bảng giám sát. Hai bộ hội thoại gốc dùng cho fine-tune, không làm nguồn khẳng định về AQI. Chuẩn bị dữ liệu không tự thay trọng số mô hình. Xem [hướng dẫn dữ liệu và LoRA](../data/xanhnon/README.md).
 
 [Manifest mô hình](../models/xanhnon-active.json) ghi bản **XanhNon-Style-v2**, kích hoạt ngày 19/10/2026: 60 bước học hỗn hợp và 21 bước tập trung cách diễn đạt. Kết quả 11/11 tình huống hồi quy qua luồng ứng dụng và 8/11 ở phần sinh tự do thuộc lần đánh giá trước; các câu so sánh bụi, tiếp nối về phổi và phân loại AQI giả định sử dụng kiến thức/quy tắc đã kiểm chứng. Các kết quả này không xác nhận model đang được nạp trên máy hiện tại; cần kiểm tra file và cấu hình runtime bên dưới.
 
