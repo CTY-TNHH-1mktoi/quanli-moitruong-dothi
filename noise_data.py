@@ -3,11 +3,14 @@ import json
 from datetime import timezone
 from fractions import Fraction
 import logging
+import lzma
 import math
 from pathlib import Path
+from stat import S_ISREG
 from threading import Lock
 import time
 import zipfile
+import zlib
 
 import requests
 
@@ -65,7 +68,11 @@ def read_cells(archive):
     if not names:
         raise ValueError("NoiseCapture thiếu tệp .areas.geojson.")
     for name in names:
-        document = json.loads(archive.read(name))
+        try:
+            document = json.loads(archive.read(name))
+        except (EOFError, RuntimeError, lzma.LZMAError, zlib.error) as exc:
+            # ZIP read failures and excessive JSON nesting invalidate the archive.
+            raise ValueError("Không đọc được nội dung GeoJSON của NoiseCapture.") from exc
         if not isinstance(document, dict) or not isinstance(document.get("features"), list):
             raise ValueError("NoiseCapture thiếu danh sách features hợp lệ.")
         for feature in document["features"]:
@@ -124,33 +131,42 @@ class NoiseData:
         self.lock = Lock()
         self.cells = None
         self.loaded_mtime = None
-        self.last_attempt = 0
+        self.last_attempt = None
+
+    def _cache_mtime(self):
+        try:
+            metadata = self.path.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        return metadata.st_mtime if S_ISREG(metadata.st_mode) else None
 
     def get(self, location, radius):
         with self.lock:
-            now = time.time()
-            mtime = self.path.stat().st_mtime if self.path.is_file() else 0
-            if now - mtime >= 86400 and now - self.last_attempt >= 600:
-                self.last_attempt = now
-                try:
-                    response = requests.get(URL, timeout=120)
-                    response.raise_for_status()
-                    import io
-                    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
-                        read_cells(archive)  # Validate before replacing the last usable file.
-                    self.path.parent.mkdir(parents=True, exist_ok=True)
-                    temp = self.path.with_suffix(".tmp")
-                    temp.write_bytes(response.content)
-                    temp.replace(self.path)
-                    mtime = self.path.stat().st_mtime
-                except (requests.RequestException, zipfile.BadZipFile, ValueError, OSError):
-                    logging.getLogger(__name__).exception("Không cập nhật được NoiseCapture; giữ dữ liệu hiện có")
-            if self.path.is_file() and (self.cells is None or mtime != self.loaded_mtime):
-                try:
+            try:
+                mtime = self._cache_mtime()
+                fresh = mtime is not None and 0 <= time.time() - mtime < 86400
+                attempt_time = time.monotonic()
+                can_retry = self.last_attempt is None or attempt_time - self.last_attempt >= 600
+                if not fresh and can_retry:
+                    self.last_attempt = attempt_time
+                    try:
+                        response = requests.get(URL, timeout=120)
+                        response.raise_for_status()
+                        import io
+                        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+                            read_cells(archive)  # Validate before replacing the last usable file.
+                        self.path.parent.mkdir(parents=True, exist_ok=True)
+                        temp = self.path.with_suffix(".tmp")
+                        temp.write_bytes(response.content)
+                        temp.replace(self.path)
+                        mtime = self._cache_mtime()
+                    except (requests.RequestException, zipfile.BadZipFile, ValueError, OSError):
+                        logging.getLogger(__name__).exception("Không cập nhật được NoiseCapture; giữ dữ liệu hiện có")
+                if mtime is not None and (self.cells is None or mtime != self.loaded_mtime):
                     with zipfile.ZipFile(self.path) as archive:
                         self.cells = read_cells(archive)
                     self.loaded_mtime = mtime
-                except (zipfile.BadZipFile, ValueError, OSError):
-                    logging.getLogger(__name__).exception("Không đọc được NoiseCapture")
+            except (zipfile.BadZipFile, ValueError, OSError):
+                logging.getLogger(__name__).exception("Không đọc được NoiseCapture")
             cells = self.cells
         return aggregate_noise(cells, location, radius) if cells is not None else None

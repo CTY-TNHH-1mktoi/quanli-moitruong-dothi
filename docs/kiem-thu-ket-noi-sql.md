@@ -37,12 +37,12 @@ Mỗi lệnh cần mã thoát 0 và `OK`; ghi riêng test bị skip hoặc lỗi
 | Phần có sẵn | Tình huống và điều cần giữ |
 |---|---|
 | `app.query()` | Thành công, lỗi SQL và lỗi lúc thoát ngữ cảnh giao dịch đều gọi đóng kết nối |
-| `app.update_environment()` | Lỗi ghi cảnh báo, phân tích, snapshot hoặc `commit()` trả 503; không đưa snapshot mới vào cache. Khi thành công, gọi commit rồi mới có snapshot trong cache của địa điểm |
-| `ReportRepository` | Chuẩn bị schema, tạo, liệt kê và đọc báo cáo đều đóng kết nối khi thành công hoặc khi câu SQL lỗi; schema lỗi không được đánh dấu sẵn sàng |
-| `LocationStore.ensure_schema()` | Schema lỗi vẫn đóng kết nối, giữ `ready` là `False`; lần gọi sau có thể thử lại và đánh dấu sẵn sàng sau khi thành công |
+| `app.update_environment()` | Lỗi ghi cảnh báo, phân tích, snapshot hoặc lỗi commit khi thoát giao dịch trả 503. Khi thoát giao dịch thành công, snapshot mới được đưa vào cache của địa điểm |
+| `ReportRepository` | Lỗi SQL hoặc lỗi commit khi tạo báo cáo trả 503 và không trả mã báo cáo. Lỗi khi chuẩn bị schema giữ trạng thái chưa sẵn sàng |
+| `LocationStore.ensure_schema()` | Lỗi chạy lệnh SQL hoặc lỗi commit vẫn đóng kết nối, giữ `ready` là `False` để lần sau thử lại |
 | `AirMapRepository` | Lỗi chuẩn bị schema hoặc đọc mẫu vẫn đóng kết nối. Lỗi commit khi lưu mẫu mới không đưa lô chưa lưu vào cache |
 
-Mã dùng `with closing(connection) as conn, conn:` để vừa thoát ngữ cảnh giao dịch vừa đóng kết nối. Bài test kiểm tra lời gọi `__exit__()` với đúng kiểu lỗi và `close()`, kể cả khi bước thoát giao dịch ném lỗi. Đây là kiểm tra cách mã dùng kết nối giả, chưa xác nhận rollback, tính nguyên vẹn dữ liệu hoặc hết rò rỉ kết nối trên SQL Server thật.
+Mã dùng `with closing(connection) as conn, conn:` để kết thúc giao dịch rồi đóng kết nối. Giao dịch ghi được commit một lần khi thoát ngữ cảnh kết nối thành công. Bài test kiểm tra `__exit__()` và `close()`, kể cả khi bước thoát giao dịch ném lỗi. Đây là kiểm tra với kết nối giả, chưa xác nhận rollback, tính nguyên vẹn dữ liệu hoặc hết rò rỉ kết nối trên SQL Server thật.
 
 Đối chiếu các hàm trong [app.py](../app.py), [location_catalog.py](../location_catalog.py), [environment_reports.py](../environment_reports.py) và [air_quality_map.py](../air_quality_map.py) khi sửa đường ghi. Lỗi nguồn trả 502 trước bước lưu là trường hợp khác; xem [kiểm tra dữ liệu nguồn và cache](kiem-thu-du-lieu-nguon.md).
 
