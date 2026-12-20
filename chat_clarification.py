@@ -12,7 +12,7 @@ from chat_scope import (expand_shorthand, future_period, has_day_period, is_envi
 
 _TOPICS = {
     "weather": r"\b(thoi tiet|nhiet do|bao nhieu do|do am|weather|temperature|humidity)\b",
-    "air": r"\b(chat luong khong khi|o nhiem khong khi|khong khi|us aqi|aqi|pm25|pm10|bui min|khoi bui|bui|air quality)\b",
+    "air": r"\b(chat luong khong khi|o nhiem khong khi|khong khi|us aqi|aqi|pm2 ?5|pm10|bui min|khoi bui|bui|air quality)\b",
 }
 
 
