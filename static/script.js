@@ -290,10 +290,12 @@ function renderTrend(rows) {
       if (!date) {
         const unknown = el('span', '', '—');
         unknown.setAttribute('aria-label', 'Chưa rõ thời gian');
+        unknown.dataset.pointIndex = idx;
         labels.append(unknown);
         return;
       }
       const marker = el('time');
+      marker.dataset.pointIndex = idx;
       marker.dateTime = stamp;
       marker.title = formatFull(stamp);
       marker.setAttribute('aria-label', marker.title);
@@ -341,8 +343,10 @@ function drawTrend() {
     left: Math.max(36, Math.ceil(ctx.measureText(max.toLocaleString('vi-VN')).width) + 14) };
   const chartW = width - pad.left - pad.right;
   const chartH = height - pad.top - pad.bottom;
-  $('#chartLabels').style.paddingLeft = `${pad.left}px`;
-  $('#chartLabels').style.paddingRight = `${pad.right}px`;
+  const pointX = (index) => pad.left + chartW * (values.length === 1 ? .5 : index / (values.length - 1));
+  for (const label of $('#chartLabels').children) {
+    label.style.left = `${pointX(Number(label.dataset.pointIndex))}px`;
+  }
   const description = trendPoints.length
     ? `Biểu đồ xu hướng PM2.5 gồm ${trendPoints.length} bản ghi, gần nhất là ${formatNumber(values[values.length - 1], 1)} µg/m³. ${$('#trendTime').textContent}`
     : 'Biểu đồ xu hướng PM2.5, chưa có dữ liệu';
@@ -379,7 +383,7 @@ function drawTrend() {
   }
 
   const points = values.map((value, i) => ({
-    x: values.length === 1 ? pad.left + chartW / 2 : pad.left + (chartW * i) / (values.length - 1),
+    x: pointX(i),
     y: pad.top + chartH - (value / max) * chartH,
   }));
 
@@ -449,36 +453,68 @@ function updateAlertState(status, count = 0) {
 }
 
 function renderAlertsLoading() {
-  $('#warningHistory').replaceChildren(el('p', 'notification-empty', 'Đang tải lịch sử cảnh báo…'));
+  const box = $('#warningHistory');
+  if (box.contains(document.activeElement) && document.activeElement !== box) {
+    box.focus({preventScroll: true});
+  }
   updateAlertState('loading');
+  box.replaceChildren(el('p', 'notification-empty', 'Đang tải lịch sử cảnh báo…'));
 }
 
 function renderAlerts(list) {
   if (!isRowList(list)) throw invalidData();
   const box = $('#warningHistory');
   box.replaceChildren();
-  updateAlertState('ready', list.length);
 
   if (!list.length) {
     box.append(historyItem('normal', '✓', 'Chưa có cảnh báo đã lưu', 'Chưa ghi nhận cảnh báo cho địa điểm đang chọn.'));
-    return;
+  } else {
+    list.forEach((a) => {
+      const high = a.MucDo === 'Cao';
+      box.append(historyItem(
+        high ? 'danger' : 'warning',
+        '!',
+        `${a.LoaiCanhBao} ${high ? 'ở mức nguy hiểm' : 'cần theo dõi'}`,
+        a.NoiDung,
+        formatShort(a.ThoiGian),
+      ));
+    });
   }
-  list.forEach((a) => {
-    const high = a.MucDo === 'Cao';
-    box.append(historyItem(
-      high ? 'danger' : 'warning',
-      '!',
-      `${a.LoaiCanhBao} ${high ? 'ở mức nguy hiểm' : 'cần theo dõi'}`,
-      a.NoiDung,
-      formatShort(a.ThoiGian),
-    ));
-  });
+  updateAlertState('ready', list.length);
 }
 
 function renderAlertsFailed(message) {
-  const box = $('#warningHistory');
-  box.replaceChildren(historyItem('warning', '!', 'Không tải được lịch sử cảnh báo', message));
+  const item = historyItem('warning', '!', 'Không tải được lịch sử cảnh báo', message);
+  const retry = el('button', 'map-button notification-retry', 'Thử lại');
+  retry.type = 'button';
+  retry.setAttribute('aria-label', 'Thử lại tải lịch sử cảnh báo');
+  retry.addEventListener('click', retryAlertHistory);
+  item.append(retry);
+  $('#warningHistory').replaceChildren(item);
   updateAlertState('error');
+}
+
+function getAlertHistory(identifier, signal) {
+  return getJSON(window.EnvironmentLocation.query('/api/canhbao?limit=8', identifier), signal);
+}
+
+async function retryAlertHistory() {
+  if (loading || activeAlertRetry) return;
+  const identifier = window.EnvironmentLocation.current.MaDiaDiem;
+  const controller = new AbortController();
+  activeAlertRetry = controller;
+  const isCurrent = () => !controller.signal.aborted && identifier === window.EnvironmentLocation.current.MaDiaDiem;
+
+  renderAlertsLoading();
+  try {
+    const list = await getAlertHistory(identifier, controller.signal);
+    if (isCurrent()) renderAlerts(list);
+  } catch (error) {
+    if (isCurrent()) renderAlertsFailed(error.message);
+  } finally {
+    if (activeAlertRetry === controller) activeAlertRetry = null;
+  }
+  if (isCurrent()) renderRefreshStatus();
 }
 
 // ---------------------------------------------------------------------------
@@ -488,19 +524,40 @@ let loading = false;
 let hasCurrentData = false;         // đã từng lấy được dữ liệu hiện tại chưa (để giữ số cũ nếu lần sau lỗi)
 let refreshVersion = 0;
 let activeRefresh = null;
+let activeAlertRetry = null;
+let lastRefreshChecks;
+
+function renderRefreshStatus() {
+  if (!lastRefreshChecks.currentOk) {
+    setStatus('error', 'Chưa lấy được dữ liệu mới');
+    return;
+  }
+  const failedSections = [];
+  if (!lastRefreshChecks.trendOk) failedSections.push('lịch sử PM2.5');
+  if ($('#warningHistory').dataset.alertStatus === 'error') failedSections.push('lịch sử cảnh báo');
+  if (failedSections.length) {
+    setStatus('error', 'Chưa tải đủ dữ liệu');
+    showError(`Đã tải chỉ số hiện tại, nhưng chưa tải được ${failedSections.join(' và ')}. Hãy thử cập nhật lại.`);
+  } else {
+    setStatus('ok', 'Hệ thống hoạt động');
+    hideError();
+  }
+}
 
 async function loadAll(changed = false) {
   await window.EnvironmentLocation.ready;
   if (loading && !changed) return;
+  activeAlertRetry?.abort();
+  activeAlertRetry = null;
   if (changed) {
     activeRefresh?.abort();
     hasCurrentData = false;
     renderCurrent({DuLieu: {}});
     renderCurrentFailed();
     renderTrendFailed();
-    renderAlertsLoading();
     hideError();
   }
+  if (changed || $('#warningHistory').dataset.alertStatus === 'error') renderAlertsLoading();
   const version = ++refreshVersion;
   const identifier = window.EnvironmentLocation.current.MaDiaDiem;
   const controller = new AbortController();
@@ -531,31 +588,27 @@ async function loadAll(changed = false) {
   // 2) Sau đó đọc lịch sử và cảnh báo từ DB (hai phần độc lập, lỗi phần nào hiện phần đó)
   const [history, alerts] = await Promise.allSettled([
     getJSON(window.EnvironmentLocation.query('/api/dulieu/lichsu?limit=12', identifier), controller.signal),
-    getJSON(window.EnvironmentLocation.query('/api/canhbao?limit=8', identifier), controller.signal),
+    getAlertHistory(identifier, controller.signal),
   ]);
   if (version !== refreshVersion) { clearTimeout(slowTimer); return; }
-  const failedSections = [];
+  let trendOk = true;
   try {
     if (history.status === 'rejected') throw history.reason;
     renderTrend(history.value);
   } catch (error) {
     renderTrendFailed();
-    failedSections.push('lịch sử PM2.5');
+    trendOk = false;
   }
   try {
     if (alerts.status === 'rejected') throw alerts.reason;
     renderAlerts(alerts.value);
   } catch (error) {
     renderAlertsFailed(error.message);
-    failedSections.push('lịch sử cảnh báo');
   }
 
   clearTimeout(slowTimer);
-  if (!currentOk) setStatus('error', 'Chưa lấy được dữ liệu mới');
-  else if (failedSections.length) {
-    setStatus('error', 'Chưa tải đủ dữ liệu');
-    showError(`Đã tải chỉ số hiện tại, nhưng chưa tải được ${failedSections.join(' và ')}. Hãy thử cập nhật lại.`);
-  } else setStatus('ok', 'Hệ thống hoạt động');
+  lastRefreshChecks = {currentOk, trendOk};
+  renderRefreshStatus();
   $('#mainContent').setAttribute('aria-busy', 'false');
   loading = false;
 }

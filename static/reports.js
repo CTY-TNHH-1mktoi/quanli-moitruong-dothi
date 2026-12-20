@@ -8,6 +8,7 @@
   const create = byId('reportCreate');
   const csv = byId('reportCsv');
   const print = byId('reportPrint');
+  const exportContext = byId('reportExportContext');
   const status = byId('reportStatus');
   const history = byId('reportHistory');
   const more = byId('reportHistoryMore');
@@ -39,6 +40,20 @@
       : parsed.toLocaleDateString('vi-VN', zone);
   };
   const periodLabel = (days) => days === 1 ? '24 giờ' : `${days} ngày`;
+
+  function updateReportSelection() {
+    let label = 'Mở hoặc tạo báo cáo để xuất.';
+    if (current) {
+      label = `Xuất báo cáo #${current.MaBaoCao} · ${periodLabel(current.SoNgay)}`;
+      if (!current.TongQuan.SoBanGhi) label += ' · Không có bản ghi để tải CSV.';
+    }
+    exportContext.textContent = label;
+    history.querySelectorAll('[data-report-id]').forEach((button) => {
+      const active = Number(button.dataset.reportId) === current?.MaBaoCao;
+      button.setAttribute('aria-current', String(active));
+      button.parentElement.querySelector('.report-history-current').hidden = !active;
+    });
+  }
 
   function setBusy(value) {
     busy = value;
@@ -187,13 +202,17 @@
 
     const summary = byId('reportAlertSummary');
     summary.replaceChildren();
-    report.CanhBaoTheoLoai.forEach((item) => summary.append(node('span', `${item.LoaiCanhBao}: ${item.SoCanhBao} cảnh báo · ${item.SoCanhBaoCao} mức cao`)));
+    report.CanhBaoTheoLoai.forEach((item) => {
+      const type = item.LoaiCanhBao ?? '—';
+      summary.append(node('span', `${type}: ${item.SoCanhBao} cảnh báo · ${item.SoCanhBaoCao} mức cao`));
+    });
     if (!report.CanhBaoTheoLoai.length) summary.append(node('p', overview.SoBanGhi ? 'Không có cảnh báo đã lưu gắn với các bản ghi trong kỳ.' : 'Chưa có dữ liệu để đánh giá cảnh báo.'));
     const alerts = byId('reportAlerts');
     alerts.replaceChildren();
     report.CanhBao.slice(0, 10).forEach((alert) => {
       const entry = node('li');
-      entry.append(node('strong', `${alert.LoaiCanhBao} · ${alert.MucDo}`), node('p', alert.NoiDung), node('small', date(alert.ThoiGian)));
+      entry.append(node('strong', `${alert.LoaiCanhBao ?? '—'} · ${alert.MucDo ?? '—'}`),
+        node('p', alert.NoiDung), node('small', date(alert.ThoiGian)));
       alerts.append(entry);
     });
     if (report.CanhBao.length > 10) alerts.append(node('li', `Hiển thị 10/${report.CanhBao.length} cảnh báo gần nhất; số liệu tổng hợp tính toàn bộ kỳ.`));
@@ -201,6 +220,7 @@
     notes.replaceChildren(...report.GhiChu.map((text) => node('li', text)));
     notes.append(node('li', `Nguồn có trong kỳ: ${report.Nguon.map((source) => `${source.TenNguon} (${source.SoBanGhi} bản ghi)`).join('; ') || 'chưa có'}.`));
     current = report;
+    updateReportSelection();
     status.textContent = `Đã lưu báo cáo #${report.MaBaoCao}. Dữ liệu được giữ nguyên theo thời điểm tạo.`;
   }
 
@@ -219,7 +239,10 @@
     reports.filter((report) => !loaded.has(report.MaBaoCao)).forEach((report) => {
       const entry = node('div', undefined, 'report-history-item');
       const copy = node('div');
+      const marker = node('span', 'Đang xem', 'report-history-current');
+      marker.setAttribute('aria-hidden', 'true');
       copy.append(node('strong', `Báo cáo #${report.MaBaoCao} · ${periodLabel(report.SoNgay)}`),
+        marker,
         node('p', `${date(report.ThoiGianTao)} · ${report.SoBanGhi} bản ghi · ${report.SoCanhBao} cảnh báo`));
       const open = node('button', 'Mở');
       open.type = 'button';
@@ -230,6 +253,7 @@
       history.append(entry);
     });
     if (!reports.length && !append) history.append(node('p', `Chưa có báo cáo đã lưu cho ${selectedLocation().Ten}. Chọn kỳ và bấm Tạo & lưu báo cáo.`, 'report-description'));
+    updateReportSelection();
     historyOffset = offset + reports.length;
     more.hidden = reports.length < 10;
     return reports;
@@ -344,6 +368,7 @@
       history.replaceChildren();
       more.hidden = true;
       byId('reportOutput').hidden = true;
+      updateReportSelection();
     }
     setBusy(true);
     byId('reportError').hidden = true;
@@ -351,12 +376,21 @@
       const reports = await loadHistory();
       if (!current && reports.length) {
         const id = reports[0].MaBaoCao;
-        render(await request(scoped(`/api/baocao/${id}`)), id);
+        try {
+          render(await request(scoped(`/api/baocao/${id}`)), id);
+        } catch (error) {
+          showError(error.message);
+          status.textContent = `Đã tải lịch sử báo cáo. Chưa mở được báo cáo #${id}.`
+            + (reports.length > 1 ? ' Hãy chọn một bản khác trong danh sách.' : '');
+          return;
+        }
       } else if (!current) status.textContent = `${selectedLocation().Ten}: chọn kỳ để tạo và lưu báo cáo đầu tiên.`;
       else status.textContent = `Đã tải ${reports.length} báo cáo đã lưu. Đang hiển thị báo cáo #${current.MaBaoCao}.`;
       focusTarget = history.querySelector('[data-report-id]') || period;
-    } catch (error) { showError(error.message); status.textContent = 'Chưa tải được lịch sử báo cáo.'; }
-    finally {
+    } catch (error) {
+      showError(error.message);
+      status.textContent = 'Chưa tải được lịch sử báo cáo.';
+    } finally {
       setBusy(false);
       restoreFocus(focusTarget, trigger);
     }
