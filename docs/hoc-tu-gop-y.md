@@ -59,4 +59,4 @@ Kiểm tra tác vụ train, không bắt đầu huấn luyện:
 .\.venv\Scripts\python.exe daily_train_xanhnon.py --check
 ```
 
-Khi có dữ liệu phản hồi đã duyệt và không bị loại do trùng/holdout, lệnh chuẩn bị dữ liệu dưới `D:\XanhNon-auto-training\feedback-data` và hiển thị đường dẫn, fingerprint, số mẫu được nhận/bỏ qua. Nếu đang train hoặc còn hàng đợi, nó chờ. Lần train có nguồn feedback dùng ngữ cảnh 1024 token, giữ 2 luồng CPU và các điều kiện RAM/đĩa hiện có. Bản đang phục vụ tiếp tục dùng mô hình đã kích hoạt trước đó.
+Khi có dữ liệu phản hồi đã duyệt và không bị loại do trùng/holdout, lệnh chuẩn bị dữ liệu dưới `D:\XanhNon-auto-training\feedback-data` và hiển thị đường dẫn, fingerprint, số mẫu được nhận/bỏ qua. Nếu đang train hoặc còn hàng đợi, nó chờ. Tác vụ huấn luyện dùng `--max-length 1536`, 2 luồng CPU và các điều kiện RAM/đĩa hiện có. Giới hạn 1.536 token giữ được các hội thoại đầy đủ trong tập validation đã phục hồi. Tác vụ giữ tập validation này khi thêm mẫu góp ý. Bản đang phục vụ tiếp tục dùng mô hình đã kích hoạt trước đó. Xem [kết quả kiểm tra dữ liệu phục hồi](archive/RESTORED_FEATURES.md#dữ-liệu-huấn-luyện).

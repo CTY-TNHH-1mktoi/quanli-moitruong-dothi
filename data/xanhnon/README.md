@@ -1,32 +1,34 @@
 # Dữ liệu Xanh Non
 
-## Đã nạp
+## Bộ dữ liệu đã rà soát
 
-250 mẫu Vietnamese Chatting, 400 hội thoại Vietnamese Multi-turn, 118 mẫu môi trường nền, 101 mẫu luyện cách diễn đạt và 30 mẫu biện pháp tư vấn có nguồn: tổng 899 mẫu, gồm 812 train và 87 validation. Số lượng từng tập và nguồn nằm trong `manifest.json`. Chuẩn bị các mẫu mới không đồng nghĩa đã huấn luyện hay thay mô hình đang dùng.
+Bộ dữ liệu được chọn ngày 27/10/2026 có **576 mẫu**, gồm 452 mẫu train và 124 mẫu validation. Nhóm `environment_advice` có 16 mẫu train và 4 mẫu validation. Số lượng theo nguồn và SHA-256 từng tập được ghi trong [manifest](manifest.json).
 
 - `train.jsonl`, `validation.jsonl`: dùng cho fine-tune, gồm `messages`, nguồn, mã nhóm và mức kiểm tra.
 - `knowledge.json`: 26 chủ đề có nguồn, được chatbot tra cứu trực tiếp bằng `chat_knowledge.py`.
 - `LICENSE-APACHE-2.0.txt`, `NOTICE.md`: giấy phép và ghi nhận dữ liệu gốc.
 
-## Chất lượng và tách tập
+## Bộ dữ liệu ban đầu
 
-Bộ lọc giữ tối đa ba lượt hỏi/đáp hoàn chỉnh và câu trả lời bên ngoài không quá 80 từ. Loại mẫu quá dài thay vì cắt ngang; loại danh tính chatbot khác, lời hứa thực hiện thao tác không có trong ứng dụng, một số chủ đề ngoài phạm vi và lỗi dịch dễ nhận biết. Ưu tiên ví dụ liên quan môi trường.
+Trước đợt phục hồi, bộ dữ liệu có 899 mẫu (812 train, 87 validation), gồm 250 mẫu Vietnamese Chatting, 400 hội thoại Vietnamese Multi-turn, 118 mẫu môi trường nền, 101 mẫu luyện cách diễn đạt và 30 mẫu biện pháp tư vấn có nguồn.
+
+Quy trình chuẩn bị ban đầu giữ tối đa ba lượt hỏi/đáp hoàn chỉnh và câu trả lời bên ngoài không quá 80 từ. Loại mẫu quá dài thay vì cắt ngang; loại danh tính chatbot khác, lời hứa thực hiện thao tác không có trong ứng dụng, một số chủ đề ngoài phạm vi và lỗi dịch dễ nhận biết. Ưu tiên ví dụ liên quan môi trường.
 
 Các mẫu bên ngoài được lọc tự động, chưa được kiểm chứng từng câu. Chúng chỉ dùng luyện giao tiếp, không làm nguồn kiến thức môi trường trong RAG. Các biến thể cùng chủ đề, cùng nhóm tình huống AQI và hội thoại trùng cặp hỏi/đáp được giữ cùng tập. Mỗi nguồn đều có nhóm dành riêng cho validation.
 
 Kiến thức môi trường tham khảo [AirNow AQI Basics](https://www.airnow.gov/aqi/aqi-basics/), [EPA/AirNow Particle Pollution Guide](https://www.airnow.gov/sites/default/files/2023-03/air-quality-guide-for-particle-pollution_0.pdf) và [EPA PM Basics](https://www.epa.gov/pm-pollution/particulate-matter-pm-basics). Các mục thiếu dữ liệu, địa điểm, thời gian và nguồn API là quy tắc ứng dụng, không gán thành kết luận của EPA.
 
-Nhóm `environment_advice` bổ sung biện pháp từ EPA về bụi trong nhà, máy lọc, ẩm mốc và giảm rác; NIH/NIDCD về giảm tiếp xúc tiếng ồn; CDC về hoạt động trong thời tiết nóng. URL và nguồn của từng mẫu được ghi trong `knowledge.json` và `manifest.json`. 30 mẫu được giữ theo nhóm chủ đề: 25 train, 5 validation; các mẫu cũ giữ nguyên tập bằng `--preserve-split`.
+Nhóm `environment_advice` bổ sung biện pháp từ EPA về bụi trong nhà, máy lọc, ẩm mốc và giảm rác; NIH/NIDCD về giảm tiếp xúc tiếng ồn; CDC về hoạt động trong thời tiết nóng. Mỗi mẫu ghi mã nguồn tham khảo. URL tương ứng nằm trong `knowledge.json`. Trong bộ ban đầu, 30 mẫu được tách theo nhóm chủ đề thành 25 mẫu train và 5 mẫu validation.
 
-## Tạo lại dữ liệu
+## Chạy lại quy trình chuẩn bị ban đầu
 
-Chạy từ thư mục dự án bằng PowerShell:
+`prepare_xanhnon_data.py` ghi đè `train.jsonl`, `validation.jsonl` và `manifest.json` trong `data/xanhnon/`. Dùng checkout riêng để chạy quy trình này và giữ bộ dữ liệu đã rà soát trong checkout đang dùng.
 
 ```powershell
 .\.venv\Scripts\python.exe prepare_xanhnon_data.py
 ```
 
-Script tải đúng commit ghi trong manifest; cache dữ liệu gốc và README nguồn tại `.runtime/xanhnon-data/raw/` (khoảng 70 MB). Sau lần đầu có thể dùng `--offline`. Chuẩn bị dữ liệu không tự cập nhật trọng số mô hình.
+Script dùng các phiên bản nguồn đã ghim trong mã và lưu dữ liệu gốc cùng README nguồn tại `.runtime/xanhnon-data/raw/` (khoảng 70 MB). Sau lần đầu có thể dùng `--offline`. Cờ `--preserve-split` giữ tập cũ cho các mẫu được tạo lại có cùng ID.
 
 ## Kiểm tra và huấn luyện
 
